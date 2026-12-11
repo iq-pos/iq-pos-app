@@ -1,0 +1,1077 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../constants/app_constants.dart';
+import '../data/business_details_sqlite.dart';
+import '../data/user_sqlite.dart';
+import '../models/business_module_config.dart';
+import '../models/location_model.dart';
+import '../models/terminal_model.dart';
+import '../models/user_model.dart';
+import '../services/auth_service.dart';
+import '../services/business_module_service.dart';
+import '../services/cash_float_service.dart';
+import '../services/location_service.dart';
+import '../services/session.dart';
+import '../services/settings_service.dart';
+import '../services/terminal_service.dart';
+import '../widgets/api_error_toaster.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/cash_float/open_shift_dialog.dart';
+import '../widgets/cash_float/register_closed_dialog.dart';
+import '../widgets/license_expired_dialog.dart';
+
+/// Sits between sign-in and the POS: the cashier says which station this
+/// device is before any order can be rung up.
+///
+/// The choice is not cosmetic. Picking the Primary terminal enables live order
+/// auto-printing for orders coming from external devices (pos_subterminal_app and
+/// Smart Ordering); picking a Sub terminal allows direct printing of local orders
+/// while preventing external auto-printing duplicates. That is why there is no "skip"
+/// — an unidentified device would be able to place orders that no report could
+/// attribute.
+class TerminalSelectionScreen extends StatefulWidget {
+  const TerminalSelectionScreen({super.key});
+
+  @override
+  State<TerminalSelectionScreen> createState() =>
+      _TerminalSelectionScreenState();
+}
+
+class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
+  List<LocationModel> _locations = [];
+  LocationModel? _selectedLocation;
+  bool _locationsSupported = false;
+  bool _noAuthorizedLocations = false;
+
+  List<TerminalModel> _terminals = [];
+  UserModel? _user;
+  bool _isLoading = true;
+  bool _isLoadingTerminals = false;
+  bool _isSelecting = false;
+  String? _error;
+  String? _startupNotice;
+  int? _pendingId;
+  int _loadGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _startupNotice = TerminalService.instance.consumeStartupNotice();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final gen = ++_loadGeneration;
+    setState(() {
+      _isLoading = true;
+      _isLoadingTerminals = false;
+      _noAuthorizedLocations = false;
+      _error = null;
+    });
+
+    final user = await AuthService.instance.getStoredUser();
+    final locResult = await LocationService.instance.fetchActiveLocations(
+      businessId: user?.businessId,
+    );
+
+    if (!mounted || gen != _loadGeneration) return;
+
+    if (locResult.unauthorized) {
+      setState(() {
+        _user = user;
+        _isLoading = false;
+        _locations = [];
+        _selectedLocation = null;
+        _locationsSupported = true;
+        _error = locResult.message ??
+            'You are not authorized to access locations for this business.';
+      });
+      return;
+    }
+
+    final initialLoc = LocationService.instance.pickInitialLocation(
+      locResult.locations,
+      serverDefaultId: locResult.defaultLocationId,
+    );
+
+    if (locResult.supported && locResult.locations.isEmpty) {
+      setState(() {
+        _user = user;
+        _locationsSupported = true;
+        _locations = [];
+        _selectedLocation = null;
+        _noAuthorizedLocations = true;
+        _terminals = [];
+        _isLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _user = user;
+      _locationsSupported = locResult.supported;
+      _locations = locResult.locations;
+      _selectedLocation = initialLoc;
+      _isLoading = false;
+      _isLoadingTerminals = true;
+    });
+
+    await _fetchTerminalsForSelectedLocation(gen: gen);
+  }
+
+  Future<void> _fetchTerminalsForSelectedLocation({required int gen}) async {
+    final result = await TerminalService.instance.fetchTerminals(
+      locationId: _selectedLocation?.id,
+    );
+
+    if (!mounted || gen != _loadGeneration) return;
+    setState(() {
+      _isLoadingTerminals = false;
+      if (result['success'] == true) {
+        _terminals = (result['terminals'] as List).cast<TerminalModel>();
+        _error = null;
+      } else {
+        _terminals = [];
+        _error = result['message'] as String?;
+      }
+    });
+  }
+
+  Future<void> _onLocationChanged(LocationModel nextLocation) async {
+    if (_isSelecting || nextLocation.id == _selectedLocation?.id) return;
+    final gen = ++_loadGeneration;
+    setState(() {
+      _selectedLocation = nextLocation;
+      _terminals = [];
+      _isLoadingTerminals = true;
+      _error = null;
+    });
+    await _fetchTerminalsForSelectedLocation(gen: gen);
+  }
+
+  Future<void> _select(TerminalModel terminal) async {
+    final effectiveLocation = _selectedLocation ??
+        ((terminal.locationId != null && terminal.locationId! > 0)
+            ? LocationModel(
+                id: terminal.locationId!,
+                businessId: terminal.businessId,
+                name: terminal.locationName ?? 'Location #${terminal.locationId}',
+                locationCode: terminal.locationCode ?? '',
+              )
+            : null);
+
+    setState(() {
+      _isSelecting = true;
+      _pendingId = terminal.id;
+    });
+
+    // Check Cash Register status BEFORE finalizing terminal session / sockets.
+    // Primary Terminal requires an active (or newly opened) Cash Register before
+    // allowing access to /main.
+    final cashStatus = await CashFloatService.instance.checkStatus(
+      terminalId: terminal.id,
+      locationId: effectiveLocation?.id,
+    );
+    if (!mounted) return;
+
+    if (!cashStatus.requestSucceeded) {
+      setState(() {
+        _isSelecting = false;
+        _pendingId = null;
+      });
+      if (!ApiErrorToaster.showIfStandardFailure(
+        context,
+        message: cashStatus.errorMessage,
+      )) {
+        ApiErrorToaster.show(context);
+      }
+      return;
+    }
+
+    if (terminal.isSub && !cashStatus.isOpen) {
+      await TerminalService.instance.clearTerminal();
+      if (!mounted) return;
+      setState(() {
+        _isSelecting = false;
+        _pendingId = null;
+      });
+      final branchMsg = effectiveLocation != null && effectiveLocation.name.isNotEmpty
+          ? 'The Cash Register for ${effectiveLocation.name} is currently closed. Please ask a Primary Terminal in that branch to open the register first.'
+          : null;
+      await RegisterClosedDialog.show(context, customMessage: branchMsg);
+      return;
+    }
+
+    final resolvedBizId = terminal.businessId.isNotEmpty
+        ? terminal.businessId
+        : (_user?.businessId ?? '');
+
+    // Load the selected location's independent license & POS module config before opening /main
+    if (effectiveLocation != null &&
+        effectiveLocation.id > 0 &&
+        resolvedBizId.isNotEmpty) {
+      BusinessModuleConfig? locModuleConfig;
+      try {
+        locModuleConfig = await BusinessModuleService.instance
+            .refreshFromBackend(
+              resolvedBizId,
+              locationId: effectiveLocation.id,
+            )
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {}
+
+      final localLocDetails = locModuleConfig ??
+          await BusinessDetailsSqlite.instance.getBusinessDetails(
+            resolvedBizId,
+            locationId: effectiveLocation.id,
+          );
+      final locExpDate =
+          localLocDetails?.expirationDate ?? effectiveLocation.expirationDate;
+      final isLocExpired = (localLocDetails?.isLicenseExpired == true) ||
+          AuthService.instance.isLicenseExpired(locExpDate);
+
+      if (isLocExpired) {
+        if (!mounted) return;
+        setState(() {
+          _isSelecting = false;
+          _pendingId = null;
+        });
+        final serverChallenge = await AuthService.instance
+            .validateLocationLicense(effectiveLocation.id);
+        if (!mounted) return;
+        final baseBizName =
+            localLocDetails?.companyName.trim().isNotEmpty == true
+                ? localLocDetails!.companyName.trim()
+                : (_user?.companyName ?? '');
+        await LicenseExpiredDialog.show(
+          context,
+          response: serverChallenge ??
+              {
+                'expiration_date': locExpDate,
+                'business_name': baseBizName.isNotEmpty
+                    ? '$baseBizName (${effectiveLocation.name})'
+                    : effectiveLocation.name,
+                'customer_id': _user?.customerId,
+                'location_id': effectiveLocation.id,
+                'location_name': effectiveLocation.name,
+                'can_renew': _user?.isAdmin == true,
+                'renewal_status': effectiveLocation.renewalStatus,
+              },
+        );
+        return;
+      }
+    }
+
+    var didSwitchBranch = false;
+    if (effectiveLocation != null && effectiveLocation.id > 0 && resolvedBizId.isNotEmpty) {
+      didSwitchBranch = await switchLocationCacheIfNeeded(
+        businessId: resolvedBizId,
+        newLocationId: effectiveLocation.id,
+        isDefaultLocation: effectiveLocation.isDefault,
+      );
+    }
+
+    await TerminalService.instance.selectTerminal(
+      terminal,
+      location: effectiveLocation,
+    );
+    if (!mounted) return;
+
+    if (terminal.isPrimary && !cashStatus.isOpen) {
+      setState(() {
+        _isSelecting = false;
+        _pendingId = null;
+      });
+      final opened =
+          await OpenShiftDialog.show(context, barrierDismissible: false);
+      if (opened != true || !CashFloatService.instance.isOpen.value) {
+        // User canceled or failed to open the Cash Register: roll back terminal
+        // selection and block login into the POS app.
+        await TerminalService.instance.clearTerminal();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Cash Register must be opened before logging into the POS.',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: AppConstants.posOrange,
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _isSelecting = true;
+        _pendingId = terminal.id;
+      });
+    }
+
+    // Ensure active location's module flags & settings stay synced cleanly
+    if (resolvedBizId.isNotEmpty) {
+      unawaited(
+        BusinessModuleService.instance.refreshFromBackend(
+          resolvedBizId,
+          locationId: effectiveLocation?.id,
+        ),
+      );
+      if (didSwitchBranch) {
+        unawaited(SettingsService.instance.syncSettings());
+      }
+    }
+
+    // Persist the newly active user (`is_active = 1`) once terminal selection
+    // completes, automatically deactivating any previously active user (`is_active = 0`).
+    await AuthService.instance.markCurrentUserActive();
+
+    // Start terminal runtime services and load existing products and images
+    // from SQLite/local storage without triggering Product/Image API syncs.
+    await startActiveTerminalServices();
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed('/main');
+  }
+
+  Future<void> _logout() async {
+    await signOut();
+    final hasUsers = await UserSqlite.instance.hasUsers();
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      hasUsers ? '/user-selection' : '/login',
+      (_) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6FAF7),
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _TerminalSelectionBackgroundPainter(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                _buildFixedHeader(context),
+                Expanded(
+                  child: _buildScrollableTerminalArea(context),
+                ),
+                _buildFixedFooter(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFixedHeader(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 640;
+    final showLocationSelector =
+        (_locationsSupported || _locations.isNotEmpty) &&
+            !_noAuthorizedLocations &&
+            !_isLoading;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, compact ? 14 : 26, 24, compact ? 8 : 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: compact ? 50 : 66,
+            height: compact ? 50 : 66,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppConstants.posGreen.withValues(alpha: 0.45),
+                width: 1.4,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppConstants.posGreen.withValues(alpha: 0.22),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              'assets/images/iq_logo_transparent_corners.png',
+              fit: BoxFit.contain,
+            ),
+          ),
+          SizedBox(height: compact ? 10 : 16),
+          Text(
+            'Select Your Terminal',
+            style: GoogleFonts.inter(
+              fontSize: compact ? 23 : 29,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF111827),
+              letterSpacing: -0.6,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Choose the station this device is running as',
+            style: GoogleFonts.inter(
+              fontSize: compact ? 13.5 : 14.5,
+              color: const Color(0xFF6B7280),
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (showLocationSelector) ...[
+            SizedBox(height: compact ? 10 : 16),
+            _buildLocationSelector(compact: compact),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationSelector({required bool compact}) {
+    final items = _locations
+        .map(
+          (loc) => AppDropdownItem<LocationModel>(
+            value: loc,
+            label: loc.displayLabel,
+            trailing: loc.isDefault ? 'Default' : null,
+          ),
+        )
+        .toList();
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 400),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Business Location',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF374151),
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+                if (_locations.length > 1) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${_locations.length} active locations',
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          AppDropdown<LocationModel>(
+            key: const Key('terminal_location_dropdown'),
+            value: _selectedLocation,
+            items: items,
+            onChanged: _onLocationChanged,
+            hint: 'Select business location',
+            icon: Icons.storefront_rounded,
+            height: compact ? 42 : 46,
+            searchable: _locations.length > 5,
+            searchHint: 'Search locations...',
+            emptyText: 'No locations match',
+            enabled: !_isSelecting && _locations.length > 1,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScrollableTerminalArea(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, viewportConstraints) {
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            key: const Key('terminal_list_scroll_view'),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (viewportConstraints.maxHeight - 28)
+                    .clamp(0.0, double.infinity),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: _buildBody(),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading || _isLoadingTerminals) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 60),
+        child: CircularProgressIndicator(color: AppConstants.posGreen),
+      );
+    }
+
+    if (_error != null) {
+      return _buildMessageCard(
+        icon: Icons.wifi_off_rounded,
+        color: AppConstants.posRed,
+        title: 'Could not load terminals',
+        message: _error!,
+        actionLabel: 'Try Again',
+        onAction: _load,
+      );
+    }
+
+    if (_noAuthorizedLocations) {
+      return _buildMessageCard(
+        icon: Icons.location_off_rounded,
+        color: AppConstants.posOrange,
+        title: 'No authorized locations',
+        message:
+            'No active branch locations are assigned to your account. Please ask an administrator '
+            'to assign at least one active location, then reload.',
+        actionLabel: 'Reload',
+        onAction: _load,
+      );
+    }
+
+    if (_terminals.isEmpty) {
+      final locLabel = _selectedLocation != null
+          ? 'for ${_selectedLocation!.name}'
+          : 'for this business';
+      return _buildMessageCard(
+        icon: Icons.desktop_access_disabled_rounded,
+        color: AppConstants.posOrange,
+        title: 'No active terminals',
+        message:
+            'No terminals have been set up $locLabel yet. Select another location above '
+            'or add them in the Terminal Management portal, then reload this page.',
+        actionLabel: 'Reload',
+        onAction: () => _fetchTerminalsForSelectedLocation(gen: ++_loadGeneration),
+      );
+    }
+
+    final terminalGrid = LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth < 560 ? 1 : 2;
+        return Wrap(
+          spacing: 18,
+          runSpacing: 18,
+          alignment: WrapAlignment.center,
+          children: _terminals.map((terminal) {
+            final width = columns == 1
+                ? constraints.maxWidth
+                : (constraints.maxWidth - 18) / 2;
+            return SizedBox(
+              width: width,
+              child: _buildTerminalCard(terminal),
+            );
+          }).toList(),
+        );
+      },
+    );
+
+    if (_startupNotice == null) {
+      return terminalGrid;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildStartupNoticeBanner(_startupNotice!),
+        const SizedBox(height: 16),
+        terminalGrid,
+      ],
+    );
+  }
+
+  Widget _buildStartupNoticeBanner(String notice) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              notice,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () => setState(() => _startupNotice = null),
+            icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF92400E)),
+            tooltip: 'Dismiss',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTerminalCard(TerminalModel terminal) {
+    final isPrimary = terminal.isPrimary;
+    const primaryGreen = AppConstants.posGreen;
+    const subViolet = Color(0xFF6366F1);
+    final accent = isPrimary ? primaryGreen : subViolet;
+    final iconBg = isPrimary
+        ? const Color(0xFFDCFCE7)
+        : const Color(0xFFF3F0FF);
+    final iconColor = isPrimary ? const Color(0xFF16A34A) : subViolet;
+    final isPending = _isSelecting && _pendingId == terminal.id;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        // Guarded rather than hidden: a second tap while the first is still
+        // saving would push two routes onto the navigator.
+        onTap: _isSelecting ? null : () => _select(terminal),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isPending
+                  ? accent
+                  : (isPrimary ? primaryGreen : const Color(0xFFE5E7EB)),
+              width: isPending ? 2 : (isPrimary ? 1.5 : 1),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isPrimary
+                    ? primaryGreen.withValues(alpha: 0.12)
+                    : Colors.black.withValues(alpha: 0.05),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _TerminalCardCornerWavePainter(
+                      color: accent,
+                      isPrimary: isPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        isPrimary
+                            ? Icons.point_of_sale_rounded
+                            : Icons.tablet_mac_rounded,
+                        color: iconColor,
+                        size: 27,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            terminal.terminalName,
+                            style: GoogleFonts.inter(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF111827),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              _buildTypeChip(terminal.terminalType),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  terminal.terminalCode,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF4B5563),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            isPrimary
+                                ? 'Printing, kitchen tickets and live order alerts'
+                                : 'Order entry station with direct receipt and kitchen printing',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: const Color(0xFF6B7280),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isPrimary
+                            ? const Color(0xFFDCFCE7)
+                            : const Color(0xFFF3F4F6),
+                      ),
+                      child: Center(
+                        child: isPending
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: accent,
+                                ),
+                              )
+                            : Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                                color: isPrimary
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFF374151),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypeChip(String type) {
+    final isPrimary = type == TerminalModel.typePrimary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: isPrimary ? AppConstants.posGreen : const Color(0xFFEDE9FE),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        isPrimary ? 'Primary' : 'Sub',
+        style: GoogleFonts.inter(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: isPrimary ? Colors.white : const Color(0xFF6366F1),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessageCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: AppConstants.posSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: color),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppConstants.posTextDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              color: AppConstants.posTextMedium,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: onAction,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(actionLabel),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppConstants.posGreen,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFixedFooter() {
+    // Without this the screen is a dead end for anyone who signed in as the
+    // wrong user — there is nothing else to navigate to from here.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 22),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 6,
+        children: [
+          Text(
+            _user == null ? 'Signed in' : 'Signed in as ${_user!.username}',
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              color: const Color(0xFF4B5563),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 15,
+            color: const Color(0xFFD1D5DB),
+          ),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: _logout,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.logout_rounded,
+                    size: 16,
+                    color: Color(0xFF16A34A),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Sign out',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF16A34A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paints the soft mint background wash and sweeping green corner curves.
+class _TerminalSelectionBackgroundPainter extends CustomPainter {
+  const _TerminalSelectionBackgroundPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final basePaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFFEFF9F1),
+          Color(0xFFFCFDFC),
+          Color(0xFFEAF7EE),
+        ],
+        stops: [0.0, 0.5, 1.0],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), basePaint);
+
+    // Top-left soft outer glow wave
+    final topOuter = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.28, 0)
+      ..cubicTo(w * 0.18, h * 0.16, w * 0.08, h * 0.14, 0, h * 0.34)
+      ..close();
+    canvas.drawPath(
+      topOuter,
+      Paint()
+        ..color = const Color(0xFF4ADE80).withValues(alpha: 0.20)
+        ..style = PaintingStyle.fill,
+    );
+
+    // Top-left vivid lime-green accent wave
+    final topInner = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.16, 0)
+      ..cubicTo(w * 0.10, h * 0.10, w * 0.04, h * 0.10, 0, h * 0.20)
+      ..close();
+    canvas.drawPath(
+      topInner,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF84EA4A), Color(0xFF33BA37)],
+        ).createShader(Rect.fromLTWH(0, 0, w * 0.2, h * 0.25)),
+    );
+
+    // Bottom-right soft outer glow wave
+    final bottomOuter = Path()
+      ..moveTo(w * 0.56, h)
+      ..cubicTo(w * 0.72, h * 0.90, w * 0.85, h * 0.82, w, h * 0.62)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      bottomOuter,
+      Paint()
+        ..color = const Color(0xFF4ADE80).withValues(alpha: 0.22)
+        ..style = PaintingStyle.fill,
+    );
+
+    // Bottom-right vivid sweeping green wave
+    final bottomInner = Path()
+      ..moveTo(w * 0.66, h)
+      ..cubicTo(w * 0.78, h * 0.92, w * 0.90, h * 0.86, w, h * 0.72)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      bottomInner,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: [Color(0xFF82E949), Color(0xFF2CB83A)],
+        ).createShader(Rect.fromLTWH(w * 0.6, h * 0.68, w * 0.4, h * 0.32)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Paints the subtle translucent corner wave inside each terminal card.
+class _TerminalCardCornerWavePainter extends CustomPainter {
+  final Color color;
+  final bool isPrimary;
+
+  const _TerminalCardCornerWavePainter({
+    required this.color,
+    required this.isPrimary,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final outer = Path()
+      ..moveTo(w * 0.58, h)
+      ..cubicTo(w * 0.74, h * 0.92, w * 0.87, h * 0.84, w, h * 0.66)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..color = color.withValues(alpha: isPrimary ? 0.14 : 0.10)
+        ..style = PaintingStyle.fill,
+    );
+
+    final inner = Path()
+      ..moveTo(w * 0.72, h)
+      ..cubicTo(w * 0.83, h * 0.94, w * 0.92, h * 0.88, w, h * 0.76)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..color = color.withValues(alpha: isPrimary ? 0.34 : 0.22)
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TerminalCardCornerWavePainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.isPrimary != isPrimary;
+}

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Devices that make Android offer to open the POS when they are attached.
+
+  Accepting that prompt also grants the app persistent USB permission for the
+  device, so hardware plugged in before the app is opened is already usable.
+
+  Class 7 is the USB printer class and covers any conforming receipt printer.
+  The vendor entries below it are the thermal printer makers whose units
+  announce themselves as vendor-specific (0xFF) instead; they are listed one by
+  one rather than matched by class so that plugging in a phone or a card reader
+  does not prompt for this app. Keep this list in step with PRINTER_VENDOR_IDS
+  in UsbPrinterChannel.kt.
+
+  Barcode scanners are listed by vendor for the same reason, and deliberately
+  NOT by HID class 3: that class covers every keyboard, mouse and touchpad, so
+  matching it would pop this app's prompt whenever anyone plugged a keyboard
+  into the till. Keep the scanner list in step with SCANNER_VENDOR_IDS in
+  ScannerChannel.kt and _knownVendors in barcode_scanner_service.dart.
+-->
+<resources>
+    <usb-device class="7" />
+
+    <usb-device vendor-id="1208" />  <!-- 0x04b8 Epson -->
+    <usb-device vendor-id="1305" />  <!-- 0x0519 Star Micronics -->
+    <usb-device vendor-id="5380" />  <!-- 0x1504 Bixolon -->
+    <usb-device vendor-id="7568" />  <!-- 0x1d90 Citizen -->
+    <usb-device vendor-id="3540" />  <!-- 0x0dd4 Custom / Bematech -->
+    <usb-device vendor-id="1046" />  <!-- 0x0416 Winbond — Xprinter, generic -->
+    <usb-device vendor-id="1155" />  <!-- 0x0483 STMicro — generic ESC/POS -->
+    <usb-device vendor-id="8401" />  <!-- 0x20d1 Rongta -->
+    <usb-device vendor-id="26728" /> <!-- 0x6868 Zjiang / Goojprt -->
+    <usb-device vendor-id="4070" />  <!-- 0x0fe6 ICS Advent — POS58 -->
+    <usb-device vendor-id="10473" /> <!-- 0x28e9 GD32 — generic ESC/POS -->
+
+    <!-- Barcode scanner makers seen most often on a POS counter. -->
+    <usb-device vendor-id="3118" />  <!-- 0x0c2e Honeywell -->
+    <usb-device vendor-id="1334" />  <!-- 0x0536 Honeywell / HHP -->
+    <usb-device vendor-id="1504" />  <!-- 0x05e0 Symbol / Zebra -->
+    <usb-device vendor-id="1529" />  <!-- 0x05f9 Datalogic -->
+    <usb-device vendor-id="7851" />  <!-- 0x1eab Newland -->
+    <usb-device vendor-id="6790" />  <!-- 0x1a86 Netum -->
+    <usb-device vendor-id="11734" /> <!-- 0x2dd6 Inateck -->
+    <usb-device vendor-id="9450" />  <!-- 0x24ea Tera -->
+</resources>

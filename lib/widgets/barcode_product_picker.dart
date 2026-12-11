@@ -1,0 +1,814 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../constants/app_constants.dart';
+import '../models/printer_settings_model.dart';
+import '../models/product_model.dart';
+import 'barcode_view.dart';
+
+// ══════════════════════════════════════════════════════
+//  BARCODE PRODUCT PICKER
+//
+//  The "which products?" step shared by Print Barcode and Export Barcode.
+//
+//  One widget, two entry points. The two features are independent in what they
+//  do with the answer — one drives a printer, the other writes a PDF — but the
+//  question they ask is identical, and two copies of a checkbox list would
+//  drift the moment one of them gained a search box.
+//
+//  Products without a usable SKU are shown rather than hidden, greyed and
+//  unselectable, with the reason on the row. Hiding them would leave an
+//  operator hunting for an item that is on the menu, in the inventory, and
+//  simply absent from this list.
+// ══════════════════════════════════════════════════════
+
+/// What the picker was opened for. Changes only the wording and label-specific controls.
+enum BarcodePickerMode { print, export, label }
+
+extension _PickerModeInfo on BarcodePickerMode {
+  String get title => switch (this) {
+        BarcodePickerMode.print => 'Print Barcode',
+        BarcodePickerMode.export => 'Export Barcode',
+        BarcodePickerMode.label => 'Print Label',
+      };
+
+  String get confirmLabel => switch (this) {
+        BarcodePickerMode.print => 'Print',
+        BarcodePickerMode.export => 'Export PDF',
+        BarcodePickerMode.label => 'Print Label',
+      };
+
+  IconData get icon => switch (this) {
+        BarcodePickerMode.print => Icons.print_rounded,
+        BarcodePickerMode.export => Icons.picture_as_pdf_rounded,
+        BarcodePickerMode.label => Icons.label_outline_rounded,
+      };
+
+  String get emptySelectionMessage => switch (this) {
+        BarcodePickerMode.print =>
+          'Please select at least one product to print.',
+        BarcodePickerMode.export =>
+          'Please select at least one product to export.',
+        BarcodePickerMode.label =>
+          'Please select at least one product to print labels.',
+      };
+
+  String get unusableReason => switch (this) {
+        BarcodePickerMode.print =>
+          'No SKU — cannot be printed as a barcode.',
+        BarcodePickerMode.export =>
+          'No SKU — cannot be exported as a barcode.',
+        BarcodePickerMode.label =>
+          'No SKU — cannot be printed as a barcode label.',
+      };
+}
+
+/// What the picker hands back. Null when the operator cancelled.
+class BarcodePickerSelection {
+  final List<ProductModel> products;
+
+  /// Per-product label quantities (used in [BarcodePickerMode.label]).
+  final Map<int, int> quantities;
+
+  /// Which printer to send to. Always null in export mode.
+  final PrinterSettings? printer;
+
+  /// Selected barcode label size (used in [BarcodePickerMode.label]).
+  final UsbLabelSize? labelSize;
+
+  const BarcodePickerSelection({
+    required this.products,
+    this.quantities = const {},
+    this.printer,
+    this.labelSize,
+  });
+
+  List<({ProductModel product, int quantity})> get itemsWithQuantities => [
+        for (final p in products)
+          (product: p, quantity: (quantities[p.id] ?? 1).clamp(1, 999)),
+      ];
+}
+
+/// Opens the picker. Returns null on Cancel.
+Future<BarcodePickerSelection?> showBarcodeProductPicker({
+  required BuildContext context,
+  required BarcodePickerMode mode,
+  required List<ProductModel> products,
+  List<PrinterSettings> printers = const [],
+  PrinterSettings? initialPrinter,
+}) {
+  return showDialog<BarcodePickerSelection>(
+    context: context,
+    builder: (_) => _BarcodeProductPicker(
+      mode: mode,
+      products: products,
+      printers: printers,
+      initialPrinter: initialPrinter,
+    ),
+  );
+}
+
+class _BarcodeProductPicker extends StatefulWidget {
+  final BarcodePickerMode mode;
+  final List<ProductModel> products;
+  final List<PrinterSettings> printers;
+  final PrinterSettings? initialPrinter;
+
+  const _BarcodeProductPicker({
+    required this.mode,
+    required this.products,
+    required this.printers,
+    this.initialPrinter,
+  });
+
+  @override
+  State<_BarcodeProductPicker> createState() => _BarcodeProductPickerState();
+}
+
+class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
+  /// Selected product ids. Ids rather than objects so a refetch that rebuilds
+  /// the model list cannot silently empty the selection.
+  final Set<int> _selected = {};
+  final Map<int, int> _quantities = {};
+
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  PrinterSettings? _printer;
+  late UsbLabelSize _labelSize;
+
+  bool get _isLabelMode => widget.mode == BarcodePickerMode.label;
+
+  @override
+  void initState() {
+    super.initState();
+    _printer = widget.initialPrinter ??
+        (widget.printers.isNotEmpty ? widget.printers.first : null);
+    _labelSize = _printer?.resolvedLabelSize ?? UsbLabelSize.standard;
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Products that can actually be turned into a barcode.
+  List<ProductModel> get _usable =>
+      widget.products.where((p) => canEncodeCode39(p.scanCode ?? '')).toList();
+
+  List<ProductModel> get _visible {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.products;
+    return widget.products
+        .where((p) =>
+            p.name.toLowerCase().contains(q) ||
+            (p.sku?.toLowerCase().contains(q) ?? false))
+        .toList();
+  }
+
+  bool _isUsable(ProductModel p) => canEncodeCode39(p.scanCode ?? '');
+
+  int _quantityFor(int productId) => _quantities[productId] ?? 1;
+
+  void _toggleProduct(int productId, bool select) {
+    setState(() {
+      if (select) {
+        _selected.add(productId);
+        _quantities.putIfAbsent(productId, () => 1);
+      } else {
+        _selected.remove(productId);
+        _quantities.remove(productId);
+      }
+    });
+  }
+
+  void _adjustQuantity(int productId, int delta) {
+    setState(() {
+      final next = (_quantityFor(productId) + delta).clamp(1, 999);
+      _quantities[productId] = next;
+    });
+  }
+
+  int get _totalLabelCount {
+    var total = 0;
+    for (final id in _selected) {
+      total += _quantityFor(id);
+    }
+    return total;
+  }
+
+  /// Select All covers what is on screen and selectable, so it means what it
+  /// says while a search is filtering the list.
+  void _selectAll() {
+    setState(() {
+      for (final p in _visible.where(_isUsable)) {
+        _selected.add(p.id);
+        _quantities.putIfAbsent(p.id, () => 1);
+      }
+    });
+  }
+
+  void _deselectAll() {
+    setState(() {
+      for (final p in _visible) {
+        _selected.remove(p.id);
+        _quantities.remove(p.id);
+      }
+    });
+  }
+
+  void _confirm() {
+    if (_selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.mode.emptySelectionMessage),
+          backgroundColor: AppConstants.posRed,
+        ),
+      );
+      return;
+    }
+
+    final chosen =
+        widget.products.where((p) => _selected.contains(p.id)).toList();
+    final qtyMap = <int, int>{
+      for (final p in chosen) p.id: _quantityFor(p.id),
+    };
+    Navigator.pop(
+      context,
+      BarcodePickerSelection(
+        products: chosen,
+        quantities: _isLabelMode ? qtyMap : const {},
+        printer: (widget.mode == BarcodePickerMode.print || _isLabelMode)
+            ? _printer
+            : null,
+        labelSize: _isLabelMode ? _labelSize : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    final usableCount = _usable.length;
+    final skippedCount = widget.products.length - usableCount;
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: _isLabelMode ? 680 : 560,
+          maxHeight: _isLabelMode ? 760 : 640,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(skippedCount),
+            const Divider(height: 1, color: AppConstants.posBorder),
+            _buildToolbar(visible),
+            const Divider(height: 1, color: AppConstants.posBorder),
+            Flexible(
+              child: visible.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 44),
+                      child: Text(
+                        widget.products.isEmpty
+                            ? 'No products to show.'
+                            : 'No product matches "${_query.trim()}".',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: AppConstants.posTextMedium,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: AppConstants.posBorder),
+                      itemBuilder: (_, i) => _buildRow(visible[i]),
+                    ),
+            ),
+            if (_isLabelMode && _selected.isNotEmpty) ...[
+              const Divider(height: 1, color: AppConstants.posBorder),
+              _buildSelectedQuantitiesSummary(),
+            ],
+            const Divider(height: 1, color: AppConstants.posBorder),
+            _buildFooter(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(int skippedCount) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppConstants.posGreenLight,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(widget.mode.icon,
+                size: 18, color: AppConstants.posGreen),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.mode.title,
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                Text(
+                  _isLabelMode && _selected.isNotEmpty
+                      ? '${_selected.length} product${_selected.length == 1 ? '' : 's'} selected · $_totalLabelCount label${_totalLabelCount == 1 ? '' : 's'} total'
+                      : (skippedCount == 0
+                          ? '${_selected.length} of ${widget.products.length} selected'
+                          : '${_selected.length} of ${_usable.length} selected · '
+                              '$skippedCount without a SKU'),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: skippedCount == 0
+                        ? AppConstants.posTextMedium
+                        : AppConstants.posOrange,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToolbar(List<ProductModel> visible) {
+    final selectableOnScreen = visible.where(_isUsable).length;
+    final selectedOnScreen =
+        visible.where((p) => _selected.contains(p.id)).length;
+    final allSelected =
+        selectableOnScreen > 0 && selectedOnScreen >= selectableOnScreen;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 40,
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _query = v),
+                style: GoogleFonts.inter(fontSize: 13),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      size: 18, color: AppConstants.posTextLight),
+                  hintText: 'Search product / SKU…',
+                  hintStyle: GoogleFonts.inter(
+                      fontSize: 13, color: AppConstants.posTextLight),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide:
+                        const BorderSide(color: AppConstants.posBorderMedium),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide:
+                        const BorderSide(color: AppConstants.posBorderMedium),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: const BorderSide(color: AppConstants.posGreen),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          TextButton(
+            onPressed: allSelected ? _deselectAll : _selectAll,
+            style: TextButton.styleFrom(
+              foregroundColor: AppConstants.posGreen,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(
+              allSelected ? 'Deselect all' : 'Select all',
+              style: GoogleFonts.inter(
+                  fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRow(ProductModel product) {
+    final usable = _isUsable(product);
+    final checked = _selected.contains(product.id);
+    final qty = _quantityFor(product.id);
+
+    return InkWell(
+      // Null for an unusable product, so the whole row is inert rather than
+      // only the checkbox — a tap that does nothing is less confusing than a
+      // tap that silently fails.
+      onTap: usable ? () => _toggleProduct(product.id, !checked) : null,
+      child: Opacity(
+        opacity: usable ? 1 : 0.55,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              Checkbox(
+                value: checked,
+                activeColor: AppConstants.posGreen,
+                onChanged: usable
+                    ? (v) => _toggleProduct(product.id, v == true)
+                    : null,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      usable
+                          ? product.scanCode!
+                          : widget.mode.unusableReason,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: usable
+                            ? AppConstants.posTextMedium
+                            : AppConstants.posOrange,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isLabelMode && usable && checked)
+                _buildQuantityStepper(product.id, qty),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuantityStepper(int productId, int qty) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppConstants.posBorderMedium),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            key: Key('label_qty_minus_$productId'),
+            onTap: qty > 1 ? () => _adjustQuantity(productId, -1) : null,
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Icon(
+                Icons.remove_rounded,
+                size: 16,
+                color: qty > 1
+                    ? AppConstants.posTextDark
+                    : AppConstants.posTextLight,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '$qty',
+              key: Key('label_qty_value_$productId'),
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppConstants.posTextDark,
+              ),
+            ),
+          ),
+          InkWell(
+            key: Key('label_qty_plus_$productId'),
+            onTap: () => _adjustQuantity(productId, 1),
+            borderRadius:
+                const BorderRadius.horizontal(right: Radius.circular(7)),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Icon(
+                Icons.add_rounded,
+                size: 16,
+                color: AppConstants.posGreen,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectedQuantitiesSummary() {
+    final selectedProducts =
+        widget.products.where((p) => _selected.contains(p.id)).toList();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      color: const Color(0xFFF6FBF7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.checklist_rounded,
+                  size: 15, color: AppConstants.posGreenDark),
+              const SizedBox(width: 6),
+              Text(
+                'Selected Products (${selectedProducts.length}) · $_totalLabelCount Sticker${_totalLabelCount == 1 ? '' : 's'}',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppConstants.posGreenDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 84),
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final p in selectedProducts)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppConstants.posGreenBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${p.name} × ${_quantityFor(p.id)}',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppConstants.posTextDark,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => _toggleProduct(p.id, false),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: AppConstants.posTextMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLabelSizePicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Label Size (Width × Height)',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppConstants.posTextMedium,
+          ),
+        ),
+        const SizedBox(height: 6),
+        RadioGroup<String>(
+          groupValue: _labelSize.key,
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() => _labelSize = UsbLabelSize.byKey(v));
+          },
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final preset in UsbLabelSize.presets)
+                InkWell(
+                  key: Key('picker_label_size_${preset.key}'),
+                  onTap: () => setState(() => _labelSize = preset),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _labelSize.key == preset.key
+                          ? const Color(0xFFEDF8EF)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _labelSize.key == preset.key
+                            ? AppConstants.posGreen
+                            : AppConstants.posBorderMedium,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Radio<String>(
+                          value: preset.key,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              preset.name,
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppConstants.posTextDark,
+                              ),
+                            ),
+                            Text(
+                              'W: ${preset.widthMm}mm · H: ${preset.heightMm}mm',
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppConstants.posTextMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooter() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isLabelMode) ...[
+            _buildLabelSizePicker(),
+            const SizedBox(height: 10),
+          ],
+          // Only Print / Print Label asks where the job goes.
+          if ((widget.mode == BarcodePickerMode.print || _isLabelMode) &&
+              widget.printers.length > 1) ...[
+            _buildPrinterPicker(),
+            const SizedBox(height: 12),
+          ] else if (_isLabelMode && widget.printers.length == 1) ...[
+            Row(
+              children: [
+                const Icon(Icons.usb_rounded,
+                    size: 15, color: AppConstants.posGreenDark),
+                const SizedBox(width: 6),
+                Text(
+                  'USB Label Printer: ${widget.printers.first.printerName}',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppConstants.posTextMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppConstants.posTextMedium,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                ),
+                child: Text('Cancel',
+                    style: GoogleFonts.inter(
+                        fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                onPressed: _confirm,
+                icon: Icon(widget.mode.icon, size: 17),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppConstants.posGreen,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                label: Text(
+                  widget.mode.confirmLabel,
+                  style: GoogleFonts.inter(
+                      fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrinterPicker() {
+    return Row(
+      children: [
+        Text(
+          'Printer',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppConstants.posTextMedium,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: AppConstants.posBorderMedium),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<PrinterSettings>(
+                value: _printer,
+                isDense: true,
+                isExpanded: true,
+                onChanged: (v) => setState(() {
+                  _printer = v;
+                  if (_isLabelMode && v != null) {
+                    _labelSize = v.resolvedLabelSize;
+                  }
+                }),
+                items: [
+                  for (final p in widget.printers)
+                    DropdownMenuItem(
+                      value: p,
+                      child: Text(
+                        p.printerName,
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

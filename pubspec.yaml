@@ -1,0 +1,61 @@
+name: flutter_frontend
+description: "IQ Pos - Point of Sale Application"
+publish_to: 'none'
+
+version: 4.1.0+202612101
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  google_fonts: ^6.2.1
+  path_provider: ^2.1.5
+  file_picker: ^11.0.3
+  socket_io_client: ^3.1.6
+  audioplayers: ^6.8.1
+  http_parser: ^4.1.2
+
+  # Barcode label export. Pure Dart with no platform channels, so the same
+  # code produces the same PDF on Windows and Android. Only the low-level
+  # document/graphics half is used — the labels are drawn as rectangles and
+  # text, so nothing here reaches the receipt printing path.
+  pdf: ^3.11.1
+
+  # In-app PDF Viewer for IQPOS Reports
+  pdfx: ^2.11.0
+
+  # Local product catalogue. The counter must open onto a menu it already has
+  # rather than wait on 5,000 rows coming down the wire, so the catalogue is
+  # kept in SQLite between runs.
+  #
+  # Two packages because one plugin does not cover the tills this ships to:
+  # `sqflite` is the Android/iOS side, `sqflite_common_ffi` the Windows/Linux/
+  # macOS side. Web has neither, and reaches the cache through the in-memory
+  # stand-in selected by `data/product_cache_unsupported.dart` — the catalogue
+  # still loads there, it just does not survive a reload.
+  sqflite: ^2.4.3
+  sqflite_common_ffi: ^2.4.2
+  path: ^1.9.1
+
+  # MD5 hashing for deterministic image filenames during product image sync.
+  crypto: ^3.0.6
+  package_info_plus: ^9.0.1
+  dio: ^5.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Played on the Primary terminal when a Sub terminal sends in an order.
+    - assets/sounds/
+    - assets/images/

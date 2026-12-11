@@ -1,0 +1,893 @@
+================================================================================
+          IQ RESTAURANT POS — MASTER PRODUCT SHOWCASE WEBSITE PLAN
+          Comprehensive Marketing, Feature Showcase & Conversion Architecture
+================================================================================
+
+Document Purpose:
+This document outlines the complete, end-to-end architectural plan, copywriting, 
+content strategy, UI/UX wireframe guidelines, and visual placement specs for the 
+official SaaS Product Showcase Website of "IQ Restaurant POS" (IQ POS).
+
+Based on the complete source code analysis of the IQ POS Flutter Application 
+(pos_frontend), this blueprint organizes every screen, service, hardware driver, 
+real-time socket workflow, and enterprise capability into a world-class, 
+high-converting digital product showcase.
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1.  EXECUTIVE PRODUCT VISION & BRAND IDENTITY
+    1.1. Product Positioning & Value Proposition
+    1.2. Key Differentiators & USPs
+    1.3. Target Customer Segments
+
+2.  INFORMATION ARCHITECTURE & WEBSITE SITEMAP
+    2.1. Global Navigation & Header Structure
+    2.2. Page-by-Page Sitemap Hierarchy
+    2.3. Conversion Funnel & User Flow
+
+3.  HOMEPAGE BLUEPRINT & SECTION-BY-SECTION WIREFRAME
+    3.1. Hero Section: The Next-Gen Restaurant OS
+    3.2. Social Proof & Operational Trust Bar
+    3.3. Interactive Feature Switcher (Live POS Preview Tabset)
+    3.4. Four Core Pillars of IQ POS Engine
+    3.5. Deep-Dive Module Showcases (Alternating 2-Column Visual Sections)
+         - Module 01: Executive Live Dashboard & Revenue Intelligence
+         - Module 02: Visual Dine-In Floor Plan & Table Management
+         - Module 03: Kitchen Delta Routing & KOT Dispatch System
+         - Module 04: Lightning-Fast Quick Sale & Multi-Payment Checkout
+         - Module 05: Kitchen Display System (KDS) & Order Display System (ODS)
+         - Module 06: Native Thermal Printer Engine & Role-Based Routing
+         - Module 07: Barcode Scanner Hub & Direct Thermal Label Generation
+         - Module 08: Menu Engineering, Modifiers & Combo Bundling
+         - Module 09: Multi-Dimensional Analytics & Profitability Insights
+         - Module 10: Multi-Terminal Architecture & Centralized Print Gate
+         - Module 11: Contactless QR Table Self-Ordering & Smart Sync
+         - Module 12: Sales History, Auditing & Void Management
+    3.6. Solutions by Industry Segment (Fine Dining, QSR, Cloud Kitchen, Cafe)
+    3.7. Hardware Compatibility & Plug-and-Play Ecosystem
+    3.8. Interactive Sandbox & Product Tour Demo Section
+    3.9. Transparent Pricing & Modular Licensing Tiers
+    3.10. High-Impact FAQ Section
+    3.11. Global High-Conversion Lead Capture CTA & Demo Booking
+    3.12. Enterprise Footer Architecture
+
+4.  EXHAUSTIVE MODULE-BY-MODULE FEATURE COPYWRITING GUIDE
+    (Ready-to-use Marketing Copy, Headlines, Feature Bullets & Tech Specs)
+
+5.  VISUAL ASSET SPECIFICATIONS & SCREENSHOT PLACEMENT GUIDE
+    (Layered Mockups, Floating Micro-Badges, Video Animations & Layout Rules)
+
+6.  CONVERSION & LEAD GENERATION FUNNEL SPECIFICATION
+    (Forms, CRM Routing, WhatsApp Connect & Interactive Demo Triggers)
+
+7.  TECHNICAL ARCHITECTURE HIGHLIGHTS (FOR TECH-SAVVY BUYERS)
+
+================================================================================
+1. EXECUTIVE PRODUCT VISION & BRAND IDENTITY
+================================================================================
+
+1.1. Product Positioning & Value Proposition
+---------------------------------------------
+- Product Name: IQ Restaurant POS (IQ POS)
+- Tagline: "The Intelligent, Real-Time Operating System for Modern Restaurants."
+- Elevator Pitch: 
+  IQ POS is an ultra-fast, cross-platform (Windows & Android) Point of Sale and 
+  Kitchen Management ecosystem built with Flutter. Engineered for peak rush-hour 
+  resilience, IQ POS combines offline-first local SQLite caching, sub-second 
+  multi-terminal WebSocket synchronization, intelligent Kitchen Delta printing, 
+  and automated hardware routing into a sleek, dark-mode native interface.
+
+1.2. Key Differentiators & USPs
+---------------------------------
+1. Zero-Lag Offline-First Core:
+   Local SQLite catalog & floor plan caching ensures instant app bootup and 
+   continuous billing even during total internet or server dropouts.
+2. Intelligent Kitchen Delta Engine:
+   Tracks exactly what was already sent to the kitchen (`kitchenSent` vs `kitchenCurrent`). 
+   Reprinting or adding new items prints ONLY newly added dishes, eliminating 
+   duplicate food preparation and kitchen confusion.
+3. Centralized Multi-Terminal Print Gate:
+   Enables unlimited handheld waiter tablets (Sub-Terminals) to take orders while 
+   strictly routing automatic receipt and KOT thermal printing through the designated 
+   Primary POS station, preventing network collisions and duplicate prints.
+4. Native Hardware Agnostic Engine:
+   Direct USB hotplug auto-detection (Android/Windows) and LAN/Ethernet TCP/IP 9100 
+   ESC/POS thermal printing (80mm & 58mm), plus native thermal barcode label 
+   printing and cash drawer RJ11/RJ12 24V trigger pulses.
+5. Unified Kitchen & Customer Displays (KDS + ODS):
+   Integrated full-screen Kitchen Display System with aging timers and audio 
+   alerts alongside a public Order Display System ("Preparing" vs "Ready") 
+   synced in real-time over WebSockets.
+6. Frictionless QR Table Self-Ordering:
+   Generates branded, printable Table QR Code PDFs linked directly to each table ID 
+   for zero-contact guest mobile ordering.
+
+1.3. Target Customer Segments
+------------------------------
+- Fine Dining & Full-Service Restaurants: Multi-floor layouts, waiter tablets, split billing, course modifiers.
+- Quick Service Restaurants (QSR) & Fast Food: Lightning-fast Quick Sale, barcode scanning, combo meals, dual-lane ODS.
+- Cafes, Bakeries & Coffee Shops: Thermal barcode label printing, custom milk/syrup modifiers, touch-first drawer.
+- Cloud Kitchens & Ghost Kitchens: Multi-brand support, centralized KDS order queue, automated ticket printing.
+- Bars, Lounges & Nightclubs: Rapid tab management, table transfers, drink modifiers, instant receipt printing.
+
+================================================================================
+2. INFORMATION ARCHITECTURE & WEBSITE SITEMAP
+================================================================================
+
+2.1. Global Navigation & Header Structure
+------------------------------------------
+- Left: [IQ POS Logo + Icon Badge]
+- Center Menu Items:
+  1. Solutions (Dropdown: Fine Dining | QSR & Fast Casual | Cafes & Bakeries | Cloud Kitchens | Bars & Breweries)
+  2. Core Features (Dropdown: Dine-In & Floors | Quick Sale | Kitchen Display (KDS) | Hardware & Printers | Inventory & Modifiers | Business Analytics)
+  3. Hardware Ecosystem (Thermal Printers, Barcode Scanners, Touch Tills, Waiter Tablets)
+  4. Pricing & Plans
+  5. Resources (Knowledge Base, Hardware Setup Guides, Release Notes, API Docs)
+- Right CTAs:
+  - Secondary CTA: [Interactive Tour] (Text link / Ghost Button)
+  - Primary CTA: [Request Live Demo] (Vibrant Purple/Indigo Glow Button)
+  - Quick Action: [Call Sales / WhatsApp Direct]
+
+2.2. Page-by-Page Sitemap Hierarchy
+------------------------------------
+- Homepage (`/`) — Comprehensive Master Showcase & Conversion Hub
+- Solution Pages:
+  - `/solutions/fine-dining`
+  - `/solutions/qsr-fast-casual`
+  - `/solutions/cafes-bakeries`
+  - `/solutions/cloud-kitchens`
+- Feature Deep-Dive Pages:
+  - `/features/dine-in-table-management`
+  - `/features/quick-sale-pos`
+  - `/features/kitchen-display-system-kds`
+  - `/features/printer-hardware-engine`
+  - `/features/inventory-modifiers`
+  - `/features/analytics-reporting`
+- Hardware Hub (`/hardware`) — Certified Printers, Scanners, Tills & Accessories
+- Interactive Demo / Sandbox (`/demo`) — Browser-based simulated POS tour
+- Pricing (`/pricing`) — Transparent Terminal & Cloud Licensing Calculator
+- Customer Stories & Case Studies (`/customers`)
+- Contact & Demo Booking (`/contact-sales`)
+
+2.3. Conversion Funnel & User Flow
+-----------------------------------
+1. Awareness & Hook: High-impact hero with dual-screen POS & KDS preview + Live Metrics.
+2. Validation: Trust stats (Offline Ready, Multi-Terminal Sync, Hardware Agnostic).
+3. Engagement: Interactive Feature Switcher letting visitors click through real UI views.
+4. Deep Exploration: Feature breakdown cards with high-res UI screenshots & technical badges.
+5. Trust & Proof: Hardware ecosystem compatibility and customer testimonials.
+6. Action / Conversion: Step-by-step Demo Booking Modal or Instant Sandbox Access.
+
+================================================================================
+3. HOMEPAGE BLUEPRINT & SECTION-BY-SECTION WIREFRAME
+================================================================================
+
+--------------------------------------------------------------------------------
+3.1. HERO SECTION: THE NEXT-GEN RESTAURANT OS
+--------------------------------------------------------------------------------
+[Layout: 2-Column Responsive Split + Floating Glassmorphism Metric Badges]
+
+Left Column (Headline & Value Prop):
+- Pill Badge: [● FLUTTER-POWERED POS] "Engineered for Extreme Speed & Offline Reliability"
+- H1 Headline: "Power Your Entire Restaurant with Intelligent, Zero-Lag POS Software."
+- Sub-headline: 
+  "From fast-casual counter sales and multi-floor table service to automated 
+  kitchen display routing and ESC/POS thermal printing. IQ POS delivers lightning-fast 
+  orders, real-time sync across unlimited terminals, and 100% offline resilience."
+- Action Button Group:
+  - [Button: Primary] "Book a Free 1-on-1 Demo" (Opens interactive booking calendar)
+  - [Button: Secondary / Outline] "Explore Interactive POS Tour" (Video/Sandbox modal)
+- Micro Trust Note: "✓ Works on Windows & Android  ✓ 100% Offline Ready  ✓ Direct USB/LAN Printing"
+
+Right Column (Hero Visual Mockup):
+- Primary Visual: 3D perspective angled mockup of the IQ POS Dark Theme Dashboard running on a 15-inch Touchscreen POS Terminal.
+- Layered Overlays:
+  - Floating Card 1 (Top Left): "Live Order Synced" — Table 04 (₹1,450.00) with green pulse dot.
+  - Floating Card 2 (Bottom Right): "Kitchen In Delta Sent" — KOT #084 auto-printed in 0.4s.
+  - Floating Card 3 (Top Right): Real-time revenue chip: "+18.4% vs Yesterday (₹48,920.00)".
+
+--------------------------------------------------------------------------------
+3.2. SOCIAL PROOF & OPERATIONAL TRUST BAR
+--------------------------------------------------------------------------------
+[Layout: Full-Width Clean Strip with Key Operational Benchmarks]
+- Stat 1: "< 0.4s" — Average Order Dispatch & KOT Printing Time
+- Stat 2: "100% Offline" — Full Billing & Order Continuity Without Internet
+- Stat 3: "Unlimited" — Handheld Waiter Tablets with Zero Print Collisions
+- Stat 4: "Multi-Platform" — Seamless Deployment across Windows, Android, Linux & Web
+- Partner / Certified Hardware Strip: Compatible with Epson, Star Micronics, TVS, Sunmi, Xprinter, Honeywell & Zebra.
+
+--------------------------------------------------------------------------------
+3.3. INTERACTIVE FEATURE SWITCHER (LIVE POS PREVIEW TABSET)
+--------------------------------------------------------------------------------
+[Layout: Centered Navigation Tabs above an Interactive Large-Screen Showcase Container]
+Visitors can click each tab to instantly preview the exact UI screen and see animated feature highlights.
+
+Tab Options:
+1. [📊 Live Dashboard]
+2. [🍽️ Dine-In Floor Plan]
+3. [⚡ Quick Sale Counter]
+4. [👨‍🍳 Kitchen KDS & ODS]
+5. [🖨️ Hardware & Printers]
+6. [📈 Business Analytics]
+
+Inside the Showcase Container:
+- Left Pane: Interactive high-fidelity UI screenshot / video walkthrough of the active screen.
+- Right Pane: 
+  - Dynamic Title & Subtitle.
+  - 3 Core Highlight Bullets with icon badges.
+  - "Try this screen live" button linking to the sandbox.
+
+--------------------------------------------------------------------------------
+3.4. FOUR CORE PILLARS OF IQ POS ENGINE
+--------------------------------------------------------------------------------
+[Layout: 4-Column Modern Card Grid with Neon Glow Accents]
+
+Card 1: "Offline-First SQLite Core"
+- Icon: Database + Shield
+- Description: Never lose a sale during WiFi drops. Complete menu catalog, floor plans, and billing run locally on-device with seamless background cloud sync.
+
+Card 2: "Intelligent Kitchen Delta Printing"
+- Icon: Printer + Checkmark Badge
+- Description: Smart change-detection tracks exactly what has already been sent to the kitchen. Adding an item to Table 4 prints ONLY the new dish on the kitchen printer.
+
+Card 3: "Primary Print Gate Architecture"
+- Icon: Network Hub + Filter
+- Description: Unlimited waiter tablets send orders simultaneously via WebSockets, while the dedicated Primary POS orchestrates all receipt and KDS printing with zero duplicates.
+
+Card 4: "Native Hardware Plug-and-Play"
+- Icon: USB Cable + Barcode
+- Description: Direct hotplug USB auto-detection, LAN Ethernet port 9100 ESC/POS, thermal label generation, and RJ11/12 cash drawer kick pulses out of the box.
+
+--------------------------------------------------------------------------------
+3.5. DEEP-DIVE MODULE SHOWCASES (ALTERNATING 2-COLUMN SECTIONS)
+--------------------------------------------------------------------------------
+
+================================================================================
+MODULE 01: EXECUTIVE LIVE DASHBOARD & REVENUE INTELLIGENCE
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/dashboard_screen_mockup.png`
+(Shows Real-Time KPI Cards, 7-Point Sales Trend Line Chart, Category Donut Chart, Top Products Table, and Recent Orders Feed)
+
+Left Column Content:
+- Section Tag: [REVENUE INTELLIGENCE]
+- Title: "Real-Time Restaurant Performance at a Single Glance."
+- Description: 
+  Keep a pulse on your business metrics with an executive dashboard that streams 
+  live transaction data, revenue growth rates, tax liabilities, and best-selling 
+  menu items in real time.
+- Key Capabilities:
+  • 8 Instant KPI Metrics: Total Sales, Net Revenue, Completed Orders, Average Order Value (AOV), Total Discounts, Tax Collection, and Net Sales Growth %.
+  • Interactive Trend Visualization: Switch between Daily (Last 7 Days) and Weekly (Last 7 Weeks) revenue line charts with hover analytics.
+  • Visual Category Donut: Interactive color-coded breakdown of sales volume and percentage share across all food categories.
+  • Top-Selling Leaderboard: Live ranking of top revenue-driving dishes with quantity sold and growth variance.
+  • Live Recent Orders Table: Server-paginated order stream with instant status pills (Completed, Pending, KitchenIn) and direct Quick Sale launch.
+
+Layered Visual Elements:
+- Primary Screenshot: Dark-mode Executive Dashboard.
+- Floating Badge 1: "Average Order Value: ₹485.50 (+12.4% vs Prev Day)".
+- Floating Badge 2: Donut Slice Highlight: "Beverages & Cocktails: 34.2% Total Revenue".
+
+================================================================================
+MODULE 02: VISUAL DINE-IN FLOOR PLAN & TABLE MANAGEMENT
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/dine_in_screen_mockup.png`
+(Shows Multi-Floor Tab Selector, Color-Coded Table Grid, Per-Table Live Cart Drawer, and Modifier Selection Modal)
+
+Right Column Content:
+- Section Tag: [FLOOR & TABLE SERVICE]
+- Title: "Seamless Multi-Floor Operations with Real-Time Table Tracking."
+- Description: 
+  Effortlessly manage indoor dining rooms, rooftops, AC halls, outdoor patios, 
+  and private booths with a visual, touch-first floor map that updates table 
+  states across all waiter devices in real time.
+- Key Capabilities:
+  • Multi-Floor Switcher: Easily navigate between Ground Floor, 1st Floor, Rooftop, and Outdoor seating zones.
+  • Real-Time Table Status Colors: Instantly distinguish Available (Green), Occupied (Amber), Billed (Blue), and Reserved tables.
+  • Independent Per-Table Cart Memory: Each table maintains an isolated active cart with local edit tracking, surviving app restarts and network interruptions.
+  • Advanced Table Actions: One-click Table Transfer, Table Merging, Split Billing, and Custom Order Notes.
+  • Touch-Optimized Layouts: Configurable 3 to 7 grid columns per row with toggleable food pictures for high-density fast ordering.
+
+Layered Visual Elements:
+- Primary Screenshot: Visual Dine-In Floor Plan with Table Grid and Active Order Sidebar.
+- Floating Badge 1: "Table T-05: 4 Guests • Occupied (42 mins)".
+- Floating Badge 2: "Floor Switch: Rooftop Garden (8/12 Tables Active)".
+
+================================================================================
+MODULE 03: KITCHEN DELTA ROUTING & KOT DISPATCH SYSTEM
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/kitchen_delta_kot_mockup.png`
+(Shows the Dine-In Cart sending updates, highlighting the difference between already-printed items and new items with the printed thermal KOT slip)
+
+Left Column Content:
+- Section Tag: [SMART KITCHEN DISPATCH]
+- Title: "Zero Duplicate Tickets with Smart Kitchen Delta Printing."
+- Description: 
+  The biggest pain point in busy restaurants is sending duplicate food tickets 
+  when a table orders extra drinks or desserts. IQ POS's proprietary Kitchen Delta 
+  Engine solves this forever by tracking exactly what the kitchen has already 
+  received.
+- Key Capabilities:
+  • Intelligent State Comparison: Compares `kitchenCurrent` against `kitchenSent` in real time.
+  • Delta-Only Printing: When a customer orders 2 additional mocktails for Table 4, ONLY the 2 new mocktails are printed on the bar/kitchen KOT slip.
+  • Dynamic 'Send to Kitchen' Button: The action button glows vibrant amber when new items are pending and automatically dims to grey when the kitchen is fully up to date.
+  • Safe Retry on Printer Jam: If a thermal printer runs out of paper, the delta is preserved and retried safely without losing order state.
+  • Multi-Course & Special Instructions: Custom preparation notes (e.g., "Less Spicy", "No Onion", "Jain") printed clearly on kitchen tickets.
+
+Layered Visual Elements:
+- Primary Graphic: Animated diagram showing Table Cart -> Delta Comparator -> Thermal Kitchen Printer.
+- Floating Mockup: Realistic thermal 80mm KOT receipt with `[NEW ROUND]` header, table number, server name, and timestamp.
+
+================================================================================
+MODULE 04: LIGHTNING-FAST QUICK SALE & MULTI-PAYMENT CHECKOUT
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/quick_sale_screen_mockup.png`
+(Shows Fast Casual Menu Grid, Instant Search, Touch Quantity Controls, Discount Drawer, and Payment Method Selector)
+
+Right Column Content:
+- Section Tag: [COUNTER & FAST CASUAL]
+- Title: "Sub-Second Counter Billing for Takeaway, Drive-Thru & QSR."
+- Description: 
+  Built for high-volume retail, food courts, takeout counters, and fast casual 
+  dining where speed is everything. Ring up items in seconds using touch, barcode 
+  scanners, or instant SKU search.
+- Key Capabilities:
+  • Instant Barcode Auto-Cart: Scan any product with a USB/Bluetooth barcode reader to instantly add it to the cart with zero clicks.
+  • Dynamic Modifier Popups: Scanned or tapped products with customizations immediately prompt for size, toppings, or milk choice with add-on pricing.
+  • Smart Combo Meal Handling: Automatically decomposes combo meals into bundle components (e.g., Burger + Fries + Drink) for kitchen visibility.
+  • Multi-Tier Discount Engine: Apply percentage discounts, flat rupee off, or custom promo codes with manager authorization notes.
+  • Flexible Multi-Payment Options: Accept Cash (with quick change calculator), Credit/Debit Card, UPI / QR, Online, or Split Payments.
+  • Automated Thermal Receipt Output: Auto-prints customer receipt and kicks the cash drawer open upon payment completion.
+
+Layered Visual Elements:
+- Primary Screenshot: Quick Sale terminal interface with active cart and payment drawer.
+- Floating Badge 1: "Checkout Speed: 1.8 seconds per customer".
+- Floating Badge 2: "Accepted: UPI QR • Visa • Cash • Split Bill".
+
+================================================================================
+MODULE 05: KITCHEN DISPLAY SYSTEM (KDS) & ORDER DISPLAY SYSTEM (ODS)
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/kds_ods_screens_mockup.png`
+(Shows Dual Screen View: Kitchen Display with aging color-coded ticket cards on the left, and Public Customer Order Display with Preparing & Ready columns on the right)
+
+Left Column Content:
+- Section Tag: [DIGITAL KITCHEN & PICKUP]
+- Title: "Paperless Kitchen Automation & Customer Order Status Displays."
+- Description: 
+  Eliminate paper tickets and noisy counter shouting. Replace old kitchen printers 
+  with digital Kitchen Display System (KDS) screens and keep guests informed with 
+  a live, customer-facing Order Display System (ODS).
+- Key Capabilities:
+  • Full-Screen KDS for Chefs: Switchable views for Dine-In orders, Quick Sale tickets, or a Unified Kitchen Queue.
+  • 3-Stage Ticket Workflow: *Pending -> Kitchen In (Preparing) -> Ready -> Completed/Dismissed* with one-touch tap or bump bar.
+  • Ticket Aging Alerts & Sound Chimes: Audio alert sounds when new orders arrive, with visual color transitions (Violet -> Amber -> Emerald) to prevent delays.
+  • Customizable KDS Grid Layout: Configurable 1 to 4 columns per screen with Vertical or Horizontal layout options.
+  • Customer-Facing ODS Screen: Dual-column TV display for waiting areas showing "Now Preparing" (Amber) and "Ready for Pickup" (Green) with order numbers.
+  • Real-Time WebSocket Synchronization: Updating an order in KDS instantly moves the ticket to "Ready" on the customer display.
+
+Layered Visual Elements:
+- Primary Graphic: Side-by-side display of Chef KDS Tablet and 55" Customer Pickup TV Display.
+- Floating Badge 1: "Ticket #ORD-1048 • ⏱️ 04:12 mins • Ready for Pickup".
+- Floating Badge 2: "Sound Chime Activated on New Ticket".
+
+================================================================================
+MODULE 06: NATIVE THERMAL PRINTER ENGINE & ROLE-BASED ROUTING
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/printers_screen_mockup.png`
+(Shows Printer Management Screen, USB Auto-Detection list, Role-Based Routing toggles, and ESC/POS Test Print console)
+
+Right Column Content:
+- Section Tag: [HARDWARE ARCHITECTURE]
+- Title: "Native ESC/POS Thermal Printing with Role-Based Routing."
+- Description: 
+  Forget messy third-party print drivers. IQ POS communicates directly with ESC/POS 
+  thermal printers over USB (with automatic Android/Windows hotplug detection) 
+  and Ethernet/LAN TCP/IP port 9100.
+- Key Capabilities:
+  • Multi-Interface Support: Direct USB, Network LAN Ethernet, and Bluetooth thermal printers.
+  • Role-Based Receipt Routing: Assign specific printers to dedicated roles—route customer receipts to Counter Printer and food orders to Kitchen/Bar Printer.
+  • 80mm & 58mm Paper Compatibility: Pixel-perfect formatted layouts for both standard 80mm (48-column) and compact 58mm (32-column) thermal paper rolls.
+  • Complete ESC/POS Hardware Command Suite: Auto-cutter command, RJ11/RJ12 cash drawer kick pulse (24V), and audible beeper alarm integration.
+  • Built-in Diagnostic Test Bench: Test printer connectivity, paper feed, and role routing directly from the POS interface with live status badges.
+  • Custom Receipt Designer: Add restaurant logo, business GSTIN/Tax ID, custom header/footer text, cashier name, and barcode footer.
+
+Layered Visual Elements:
+- Primary Screenshot: Printers Management & Role Configuration Screen.
+- Floating Badge 1: "LAN Kitchen Printer: 192.168.1.150:9100 (Connected)".
+- Floating Badge 2: "USB Hotplug: TVS RP3200 Auto-Detected on USB001".
+
+================================================================================
+MODULE 07: BARCODE SCANNER HUB & DIRECT THERMAL LABEL GENERATION
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/barcode_scanner_screen_mockup.png`
+(Shows Barcode Scanner Hub with connected devices, live SKU lookup bench, direct Thermal Label format preview, and PDF sheet export preview)
+
+Left Column Content:
+- Section Tag: [BARCODE & PACKAGING]
+- Title: "Integrated Barcode Testing, Scanner Hub & Label Printing."
+- Description: 
+  A dedicated hardware diagnostic bench and barcode creation engine. Connect USB 
+  or Bluetooth scanners, verify product SKU lookups instantly, and generate 
+  professional barcode stickers for packaged foods, bakery goods, and retail items.
+- Key Capabilities:
+  • Scanner Hardware Diagnostic Bench: Live device watcher detecting paired USB HID scanners and Bluetooth devices with permission management.
+  • Instant Barcode Lookup Verification: Test barcode scans against your live catalog before service to ensure zero checkout hiccups.
+  • Direct Thermal Barcode Label Printing: ESC/POS direct label printing for standard thermal sticker rolls (50x25mm, 50x30mm, 40x30mm).
+  • Bulk Barcode PDF Sheet Generator: Export printable PDF sheets with Code128 / QR codes, product title, selling price, and SKU for bulk labeling.
+  • Seamless Cart Integration: Every barcode scan during Quick Sale and Dine-In instantly resolves the product and raises cart quantities automatically.
+
+Layered Visual Elements:
+- Primary Screenshot: Barcode Scanner Hub & Device Manager.
+- Floating Mockup: High-resolution printed thermal label showing Barcode, Product Name, SKU, and Price in ₹.
+- Floating Badge: "Scanner Device: Honeywell Xenon 1900 (Active • USB HID)".
+
+================================================================================
+MODULE 08: MENU ENGINEERING, MODIFIERS & COMBO BUNDLING
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/inventory_screen_mockup.png`
+(Shows Inventory Management Screen with Product Type Switcher [Normal, Modifier, Combo], Slide-out Drawer, and On-Screen Touch Keyboard)
+
+Right Column Content:
+- Section Tag: [CATALOG & MENU CONTROL]
+- Title: "Sophisticated Menu Engineering with Modifiers & Combo Meals."
+- Description: 
+  Take full control of your restaurant catalog. Create complex multi-tier menus, 
+  custom dish modifiers with dynamic pricing, combo bundle meals, and toggle 
+  out-of-stock items in a single tap.
+- Key Capabilities:
+  • 3 Distinct Product Archetypes:
+    1. Standard Items: Standalone dishes with standard pricing and tax categories.
+    2. Modifier Items: Custom add-ons, extra toppings, dressing choices, and size variants with individual price rules.
+    3. Combo Bundles: Grouped meal packages (e.g., Burger + French Fries + Coke) with bundle discount pricing and kitchen itemization.
+  • One-Tap Availability Toggle: Mark any dish "Out of Stock" instantly during rush hours with immediate visual overlay across all POS terminals.
+  • Built-in On-Screen Touch Keyboard: Integrated QWERTY & Numeric on-screen keyboard for standalone touch terminals without physical keyboards.
+  • In-App Device Photo Upload: Capture and upload food images directly from the terminal with automatic image synchronization.
+  • Real-Time Category Organization: Categorize dishes with custom color palettes and icons for rapid cashier navigation.
+
+Layered Visual Elements:
+- Primary Screenshot: Inventory Slide-out Drawer adding a "Gourmet Pizza" with 5 custom topping modifiers.
+- Floating Badge 1: "Instant 86'd / Out of Stock Sync across 6 Terminals".
+- Floating Badge 2: "Combo Item: Burger Combo Pack (Saves ₹80)".
+
+================================================================================
+MODULE 09: MULTI-DIMENSIONAL ANALYTICS & PROFITABILITY INSIGHTS
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/analytics_screen_mockup.png`
+(Shows Analytics Dashboard with 7-Day Windowing Bar Charts, Category Share Breakdown, and Product Item Profitability Ranking)
+
+Left Column Content:
+- Section Tag: [BUSINESS INTELLIGENCE]
+- Title: "Granular Analytics to Boost Margins & Eliminate Waste."
+- Description: 
+  Uncover deep insights into your restaurant's financial health. Analyze sales 
+  velocity, category revenue contribution, product profit margins, and peak dining 
+  hours with interactive multi-period analytics.
+- Key Capabilities:
+  • Flexible Date Range Selector: Instant presets for Today, Yesterday, Last 7 Days, Last 30 Days, This Month, Last Month, or Custom Date Ranges.
+  • 7-Day Windowing Interactive Bar Charts: Scroll through historical sales volume with hover tooltips and daily variance comparisons.
+  • Category Revenue Analysis: Identify your highest-margin food categories and track underperforming menu sections.
+  • Product-Level Profitability: Track sales volume, revenue contribution, and units sold per dish to engineer a higher-profit menu.
+  • Automated Sample Data Seeding: One-click demo data generation for instant onboarding simulations and staff training.
+
+Layered Visual Elements:
+- Primary Screenshot: Analytics Dashboard with interactive revenue charts and category distribution.
+- Floating Badge 1: "Top Revenue Driver: Paneer Butter Masala (₹34,800 this week)".
+- Floating Badge 2: "Peak Sales Window: Friday 8:00 PM – 10:30 PM".
+
+================================================================================
+MODULE 10: MULTI-TERMINAL ARCHITECTURE & CENTRALIZED PRINT GATE
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/terminals_screen_mockup.png`
+(Shows Terminal Management Screen with Primary POS vs Sub-Terminal waiter tablets, Print Gate status, and Socket synchronization status)
+
+Right Column Content:
+- Section Tag: [MULTI-STATION FLEET]
+- Title: "Orchestrate Unlimited Waiter Tablets with Zero Print Chaos."
+- Description: 
+  Equip your floor staff with lightweight Android waiter tablets while keeping 
+  your billing desk in total control. IQ POS's Centralized Print Gate ensures that 
+  orders placed anywhere in the restaurant are processed seamlessly without printing collisions.
+- Key Capabilities:
+  • Dedicated Primary vs Sub-Terminal Roles: One Primary POS station acts as the hardware and printing coordinator, while unlimited Sub-Terminals act as ordering tablets.
+  • Centralized Print Gate (`PrintGate.allowed`): Automatic receipt and kitchen KOT printing is locked strictly to the Primary POS station, eliminating duplicate tickets from waiter tablets.
+  • Real-Time Order Event Broadcast: Orders created or updated on any handheld tablet broadcast instantly to the Primary station, Kitchen KDS, and ODS over WebSockets.
+  • Device-Specific Terminal Registration: Terminals are registered per physical device with dedicated codes (e.g., POS-COUNTER-01, TAB-FLOOR-01, TAB-ROOFTOP-02).
+  • Audio Chime Notifications: Primary POS station plays distinct audio chimes whenever a waiter tablet punches a new order.
+
+Layered Visual Elements:
+- Primary Graphic: System architecture network diagram connecting 4 Waiter Tablets + 1 Primary POS + 1 KDS + 2 Thermal Printers.
+- Floating Badge: "PrintGate Active: Sub-Terminal Print Redirection Verified".
+
+================================================================================
+MODULE 11: CONTACTLESS QR TABLE SELF-ORDERING & SMART SYNC
+================================================================================
+[Visual Layout: Image on Right, Feature Breakdown on Left]
+Screenshot Placement: `assets/showcase/qr_ordering_settings_mockup.png`
+(Shows Table QR Code PDF Generation preview with branded printable cards and Smart Ordering Configuration Settings)
+
+Left Column Content:
+- Section Tag: [CONTACTLESS ORDERING]
+- Title: "Empower Guests with Branded QR Code Table Ordering."
+- Description: 
+  Speed up table turnover and reduce waiter workload. Generate professional, 
+  custom QR codes for every table that allow guests to scan, browse your dynamic 
+  menu, and order directly from their smartphones.
+- Key Capabilities:
+  • One-Click Table QR PDF Generator: Export printable high-resolution PDF sheets featuring your restaurant logo, table number, and unique ordering QR code.
+  • Smart Ordering Web App Integration: Configurable web ordering portal URL linked directly to your live restaurant inventory and pricing.
+  • Real-Time Table Sync: Orders submitted by guests via smartphone QR codes land immediately on the Dine-In floor plan and Kitchen KDS with audio alerts.
+  • Flexible Guest Ordering Policies: Configure guest checkout rules (order with phone number, guest mode, or passwordless quick ordering).
+  • Local & Cloud Database Sync: One-click synchronization ensuring local offline SQLite data is always matched with the cloud backend.
+
+Layered Visual Elements:
+- Primary Screenshot: Table QR Code Generator and Smart Ordering Settings card.
+- Floating Mockup: Elegant acrylic table stand showing "Scan to Order • Table #12".
+- Floating Badge: "Live QR Order: Table 12 added 2x Cold Coffee".
+
+================================================================================
+MODULE 12: SALES HISTORY, AUDITING & VOID MANAGEMENT
+================================================================================
+[Visual Layout: Image on Left, Feature Breakdown on Right]
+Screenshot Placement: `assets/showcase/sales_history_screen_mockup.png`
+(Shows Sales History Filter Bar, Order Status Pills, Detailed Order Inspection Slide-Over, and Reprint/Void Controls)
+
+Right Column Content:
+- Section Tag: [AUDIT & CASH CONTROL]
+- Title: "Total Financial Control with Complete Transaction Audit Trails."
+- Description: 
+  Maintain strict accountability over every rupee that flows through your till. 
+  Inspect past orders, reprint customer receipts on demand, analyze voided 
+  transactions, and filter sales by custom dates.
+- Key Capabilities:
+  • Comprehensive Transaction Archive: Browse completed, pending, and canceled transactions with server-side pagination (40 rows per page).
+  • Granular Multi-Filter: Filter sales instantly by order status (Completed, Pending, Canceled) or custom calendar date ranges.
+  • Deep Order Slide-Over Inspector: View full itemized breakdown including modifiers, taxes, discount values, cashier name, payment method, and exact timestamp.
+  • On-Demand Receipt Reprinting: Re-trigger customer receipt or tax invoice printing directly to the thermal printer in one click.
+  • Secure Void & Cancellation Management: Audit canceled orders with reason tracking and batch cleanup tools for authorized managers.
+
+Layered Visual Elements:
+- Primary Screenshot: Sales History Screen with active Order Inspector drawer.
+- Floating Badge 1: "Receipt #ORD-2026-0841 • Cashier: Rahul S. • ₹1,850.00 (Cash)".
+- Floating Badge 2: "Instant Thermal Reprint Dispatched".
+
+--------------------------------------------------------------------------------
+3.6. SOLUTIONS BY INDUSTRY SEGMENT
+--------------------------------------------------------------------------------
+[Layout: 4-Column Interactive Card Grid with Category-Specific Highlights]
+
+Segment 1: "Fine Dining & Casual Restaurants"
+- Highlights: Multi-floor layouts, table status indicators, course modifiers, split billing, waiter tablet ordering, and KOT delta printing.
+- Icon: Wine Glass + Cloche
+
+Segment 2: "Quick Service (QSR) & Food Courts"
+- Highlights: Sub-second Quick Sale checkout, barcode scanning, combo meal breakdown, dual-screen ODS customer pickup display.
+- Icon: Burger + Drink
+
+Segment 3: "Cafes, Bakeries & Coffee Shops"
+- Highlights: Custom milk/syrup modifier pricing, thermal barcode sticker printing for packaged goods, touch-screen drawer.
+- Icon: Coffee Mug + Croissant
+
+Segment 4: "Cloud Kitchens & Ghost Kitchens"
+- Highlights: Multi-brand queue management, full-screen KDS kitchen bump bar, automated ticket dispatch, and audio order alerts.
+- Icon: Chef Hat + Cloud
+
+--------------------------------------------------------------------------------
+3.7. HARDWARE COMPATIBILITY & PLUG-AND-PLAY ECOSYSTEM
+--------------------------------------------------------------------------------
+[Layout: Visual Grid with Hardware Category Icons & Certified Specs]
+
+1. Thermal Receipt Printers:
+   - Protocols: Direct ESC/POS Command Protocol
+   - Interfaces: USB (Hotplug auto-detect on Windows & Android), LAN / Ethernet (Port 9100), Bluetooth
+   - Paper Widths: 80mm (48 columns) & 58mm (32 columns)
+   - Certified Brands: Epson, Star Micronics, TVS Electronics, Xprinter, NGX, Rongta
+
+2. Barcode & QR Scanners:
+   - Types: 1D & 2D handheld USB scanners, wireless Bluetooth scanners, omnidirectional presentation scanners
+   - Certified Brands: Honeywell, Zebra, TVS, Datalogic, Sunmi
+
+3. Barcode Label Printers:
+   - Rolls: 50x25mm, 50x30mm, 40x30mm thermal adhesive rolls
+   - Output: Code128, EAN-13, QR codes with product name and price
+
+4. Cash Drawers:
+   - Triggers: Standard RJ11 / RJ12 24V pulse via receipt printer port
+   - Modes: Auto-kick on cash checkout or manual software kick
+
+5. Display Screens & Terminals:
+   - POS Tills: Windows 10/11 all-in-one touch terminals, Android POS devices (Sunmi, iMin)
+   - Waiter Tablets: 8-inch to 11-inch Android & iOS tablets
+   - KDS & ODS Displays: Commercial smart TVs, touch monitors, HDMI display sticks
+
+--------------------------------------------------------------------------------
+3.8. INTERACTIVE SANDBOX & PRODUCT TOUR DEMO SECTION
+--------------------------------------------------------------------------------
+[Layout: Full-Width Immersive Dark Container with Interactive Simulator Frame]
+
+Headline: "Experience the Speed of IQ POS in Your Browser."
+Subheadline: "Test drive the Dine-In floor plan, ring up a Quick Sale transaction, or trigger a Kitchen KDS ticket in our interactive sandbox."
+- Feature Controls:
+  - Button 1: [Try Dine-In Order] (Simulates table selection and adding dish with modifiers)
+  - Button 2: [Try Quick Sale Barcode Scan] (Simulates instant scan-to-cart)
+  - Button 3: [Try Kitchen Display Bump] (Simulates moving a ticket from Preparing to Ready)
+- Sandbox CTA: [Launch Full Browser Simulator] or [Book a Live Guided Walkthrough]
+
+--------------------------------------------------------------------------------
+3.9. TRANSPARENT PRICING & MODULAR LICENSING TIERS
+--------------------------------------------------------------------------------
+[Layout: 3-Tier SaaS Pricing Matrix with Monthly / Annual Billing Toggle (Save 20%)]
+
+Tier 1: "Starter Counter" (Single Terminal)
+- Ideal For: Small cafes, food trucks, bakeries, single-till takeaway shops.
+- Inclusions:
+  • 1 Primary POS Terminal License (Windows or Android)
+  • Unlimited Products & Categories
+  • Quick Sale Counter Billing
+  • USB & LAN Thermal Receipt Printing
+  • Barcode Scanner Hub & Label Printing
+  • Daily Dashboard & Sales History
+  • Local SQLite Offline Protection
+- CTA: [Start 14-Day Free Trial]
+
+Tier 2: "Restaurant Pro" (Most Popular)
+- Ideal For: Full-service dine-in restaurants, busy cafes, multi-station bars.
+- Inclusions:
+  • 1 Primary POS Station + 3 Sub-Terminal Waiter Tablets
+  • Full Multi-Floor Plan & Table Management
+  • Intelligent Kitchen Delta KOT Printing
+  • Digital Kitchen Display System (KDS) & Order Display (ODS)
+  • Primary Print Gate Architecture (No duplicate prints)
+  • Branded Table QR Self-Ordering PDF Generator
+  • Advanced Analytics, Category & Product Margins
+  • Real-Time WebSocket Multi-Device Sync
+- CTA: [Request 1-on-1 Demo & Quote]
+
+Tier 3: "Enterprise Multi-Location"
+- Ideal For: Restaurant chains, franchises, high-volume multi-floor venues.
+- Inclusions:
+  • Unlimited Primary POS & Sub-Terminal Licenses
+  • Multi-Location Centralized Cloud Dashboard
+  • Multi-Brand Cloud Kitchen Management
+  • Dedicated Priority Support & Hardware Onboarding
+  • Custom ESC/POS Receipt Branding & API Integrations
+  • Dedicated Account Manager & SLA Guarantee
+- CTA: [Contact Enterprise Sales]
+
+--------------------------------------------------------------------------------
+3.10. HIGH-IMPACT FAQ SECTION
+--------------------------------------------------------------------------------
+[Layout: 2-Column Expandable Accordion with Detailed Technical Answers]
+
+Q1: Does IQ POS work if our restaurant's internet goes down?
+A: Yes, 100%. IQ POS is built with an offline-first SQLite architecture. Your product catalog, floor plan, and billing engine run directly on the local terminal. You can continue taking orders, printing receipts, and sending KOTs without internet. Once connectivity is restored, data syncs automatically with the cloud.
+
+Q2: How does IQ POS prevent duplicate food tickets when using waiter tablets?
+A: Through our Centralized Print Gate and Kitchen Delta Engine. All waiter tablets (Sub-Terminals) send orders to the local Primary POS station via WebSockets. The Primary POS checks what has already been printed (`kitchenSent`) and prints ONLY newly added items (`kitchenCurrent`), ensuring zero duplicate tickets.
+
+Q3: What hardware do I need to buy? Can I use my existing thermal printers?
+A: IQ POS is hardware-agnostic. It supports any standard ESC/POS thermal printer (80mm and 58mm) over direct USB (with auto-detect on Windows and Android) or Ethernet LAN (Port 9100). It also supports standard USB/Bluetooth barcode scanners and RJ11/RJ12 cash drawers.
+
+Q4: Can we use Android tablets for our waiters and a Windows touch PC for the counter?
+A: Absolutely. IQ POS is built with Flutter and operates seamlessly across mixed environments. You can run the Primary POS on a Windows counter PC while your servers use lightweight Android tablets on the floor.
+
+Q5: How does the Table QR Ordering system work?
+A: IQ POS automatically generates high-resolution printable PDF sheets with QR codes assigned to each specific table. Guests scan the QR with their smartphones to open your dynamic digital menu, customize items, and place orders directly to the kitchen.
+
+--------------------------------------------------------------------------------
+3.11. GLOBAL HIGH-CONVERSION LEAD CAPTURE CTA & DEMO BOOKING
+--------------------------------------------------------------------------------
+[Layout: Full-Width Curved Container with Gradient Background and Embedded Lead Form]
+
+Headline: "Ready to Supercharge Your Restaurant Operations?"
+Subheadline: "Join hundreds of forward-thinking restaurateurs who run faster, smarter, and more profitable venues with IQ POS. Get your personalized demo today."
+
+Lead Capture Form Fields:
+1. Full Name [Text Input]
+2. Restaurant / Business Name [Text Input]
+3. Business Type [Dropdown: Fine Dining | QSR | Cafe | Cloud Kitchen | Bar]
+4. Work Email Address [Email Input]
+5. Phone / WhatsApp Number [Tel Input]
+6. Number of Terminals Needed [Dropdown: 1 Terminal | 2-4 Terminals | 5+ Terminals]
+7. Submit Button: [Schedule My VIP Live Demo] (Vibrant Glow)
+
+Micro Trust Badges:
+- "🔒 100% Privacy. No credit card required."
+- "⚡ Live demo setup in less than 24 hours."
+- "💬 Prefer WhatsApp? Chat with a POS Specialist Instantly."
+
+--------------------------------------------------------------------------------
+3.12. ENTERPRISE FOOTER ARCHITECTURE
+--------------------------------------------------------------------------------
+[Layout: 5-Column Clean Dark Footer with Security & Certification Badges]
+
+- Column 1 (Brand & Mission):
+  - IQ POS Logo + Description: "The Next-Generation Restaurant Operating System."
+  - Social Links: LinkedIn, YouTube, Twitter/X, Instagram, GitHub.
+  - Copyright: "© 2026 IQ Restaurant POS. All rights reserved."
+
+- Column 2 (Product & Modules):
+  - Executive Dashboard
+  - Dine-In Floor Management
+  - Quick Sale Counter POS
+  - Kitchen Display System (KDS)
+  - Order Display System (ODS)
+  - Hardware & Printer Hub
+  - Barcode & Label Engine
+
+- Column 3 (Solutions):
+  - Fine Dining Restaurants
+  - QSR & Fast Casual
+  - Cafes & Bakeries
+  - Bars & Nightclubs
+  - Cloud Kitchens & Ghost Kitchens
+
+- Column 4 (Resources & Support):
+  - Knowledge Base & User Guides
+  - Hardware Compatibility List
+  - ESC/POS Printer Setup Manual
+  - Video Tutorials & Staff Training
+  - System Status & Release Notes
+
+- Column 5 (Company & Contact):
+  - About Us
+  - Contact Sales
+  - Partner Program
+  - Privacy Policy & Terms of Service
+  - License Renewal Portal
+
+================================================================================
+4. EXHAUSTIVE MODULE-BY-MODULE FEATURE COPYWRITING GUIDE
+================================================================================
+Use the following structured feature blocks across your website product pages, 
+feature cards, slide decks, and marketing brochures.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 1: DINE-IN TABLE MANAGEMENT & FLOOR PLANS
+--------------------------------------------------------------------------------
+- Marketing Headline: "Turn Tables Faster with Real-Time Multi-Floor Intelligence."
+- Value Summary: "Deliver flawless table service across multiple dining areas. Keep waiters, hosts, and kitchen staff perfectly synchronized with visual table timers and per-table cart memory."
+- Bulleted Feature Highlights:
+  • Custom Floor Plan Builder: Create and customize unlimited dining zones including Main Hall, Rooftop, Patio, AC Section, and Private VIP Lounges.
+  • Color-Coded Table Status: Real-time visual indicators showing Available, Occupied, Billed, and Reserved tables with active occupancy timers.
+  • Seamless Table Operations: Transfer tables, merge multiple tables for large parties, or split checks by guest with a single touch.
+  • Resilient Per-Table Cart State: Local active order caching prevents lost orders even if a waiter accidentally navigates away or loses connection.
+  • Visual Density Controls: Choose between 3, 4, 5, 6, or 7 product columns per row with optional dish images for maximum ordering speed.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 2: KITCHEN DELTA ROUTING & KOT MANAGEMENT
+--------------------------------------------------------------------------------
+- Marketing Headline: "Smart Kitchen Delta Engine: Zero Duplicate Dishes. Zero Confusion."
+- Value Summary: "Eliminate the restaurant industry's most expensive mistake: duplicate food tickets. IQ POS intelligently detects only new or modified items and routes them instantly to the kitchen."
+- Bulleted Feature Highlights:
+  • Intelligent Delta Tracking: Compares previous print state (`kitchenSent`) against active cart (`kitchenCurrent`) in real-time.
+  • New-Item Only Printing: When extra dishes or drinks are added to an existing table, only the newly added items are printed on the kitchen/bar ticket.
+  • Visual Kitchen Status Button: Dynamic color-coded button alerts cashiers when unprinted kitchen items are pending and confirms when tickets are sent.
+  • Course & Kitchen Notes: Add custom preparation requests (e.g., "Starters First", "Extra Crispy", "Gluten Free") directly onto the printed KOT.
+  • Safe Printer Jam Recovery: Preserves print state during paper-outs, ensuring tickets are never duplicated upon printer reconnection.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 3: QUICK SALE COUNTER & RETAIL BILLING
+--------------------------------------------------------------------------------
+- Marketing Headline: "Sub-Second Counter Checkout Built for Maximum Peak-Hour Volume."
+- Value Summary: "Process hundreds of takeaway, drive-thru, and food court orders per hour with instant barcode scanning, combo meal handling, and flexible split payments."
+- Bulleted Feature Highlights:
+  • Plug-and-Play Barcode Ringing: Scan any item with a USB/Bluetooth barcode scanner to immediately add it to the cart and advance quantities.
+  • Dynamic Modifier Selector: Instantly customize pizza sizes, coffee milk choices, or food toppings with dynamic pricing add-ons.
+  • Combo Meal Breakdown: Automatically itemize bundled meals for kitchen preparation while billing a single package price.
+  • Multi-Tier Discount System: Apply percentage discounts, flat cash deductions, or manager-approved promo codes in two taps.
+  • Integrated Multi-Payment: Accept Cash with instant change calculation, Credit/Debit cards, UPI/QR, Online, and Split Bills.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 4: KITCHEN DISPLAY (KDS) & ORDER DISPLAY (ODS)
+--------------------------------------------------------------------------------
+- Marketing Headline: "Automate Your Kitchen Workflow and Keep Customers Informed."
+- Value Summary: "Say goodbye to paper clutter and shouting. Modernize your back-of-house with an interactive digital KDS and a crystal-clear customer pickup screen."
+- Bulleted Feature Highlights:
+  • Multi-Queue KDS Views: Switch effortlessly between Dine-In queue, Quick Sale queue, or a unified master kitchen feed.
+  • 3-Stage Ticket Workflow: Transition orders smoothly from *Preparing -> Ready -> Closed* with one-touch tap actions.
+  • Ticket Aging & Rush Alerts: Visual color alerts and audio chimes notify kitchen staff of overdue tickets and rush orders.
+  • Customizable KDS Grids: Configure 1, 2, 3, or 4 columns per screen with Vertical or Horizontal layout modes.
+  • Customer-Facing Pickup ODS: Dual-column screen showing "Preparing" (Amber) and "Ready for Pickup" (Green) order numbers in real time.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 5: HARDWARE & ESC/POS THERMAL PRINTER HUB
+--------------------------------------------------------------------------------
+- Marketing Headline: "Driverless Native ESC/POS Thermal Printing for USB & Network LAN."
+- Value Summary: "Direct byte-level hardware control over thermal printers, cash drawers, and barcode scanners without third-party print drivers."
+- Bulleted Feature Highlights:
+  • Direct USB Hotplug Watcher: Automatically detects USB printers on Windows and Android with instant plug-and-play setup.
+  • Network LAN Printing: Supports high-speed Ethernet/TCP-IP (Port 9100) printing for multi-station kitchens and bars.
+  • Role-Based Receipt Routing: Route customer bills to the front till and food tickets directly to the kitchen/bar printer.
+  • Dual Paper Size Support: Tailored receipt formatting for standard 80mm (48 columns) and compact 58mm (32 columns) rolls.
+  • Complete Hardware Triggers: Native commands for auto-paper cutting, RJ11/12 cash drawer kick pulses (24V), and buzzer alerts.
+
+--------------------------------------------------------------------------------
+FEATURE BLOCK 6: INVENTORY, MODIFIERS & TOUCH KEYBOARD
+--------------------------------------------------------------------------------
+- Marketing Headline: "Full Menu Control with Modifiers, Combos, and Built-in Touch Keyboard."
+- Value Summary: "Easily manage your complete product catalog. Create custom modifiers, bundle combo meals, toggle 86'd items, and type with an integrated on-screen touch keyboard."
+- Bulleted Feature Highlights:
+  • 3 Product Types: Support for Standard Dishes, Customizable Modifier Items, and Bundled Combo Meals.
+  • One-Tap 86'd / Stock Toggle: Mark sold-out dishes out of stock in one tap with instant visual overlay across all terminals.
+  • Built-in On-Screen Keyboard: Full QWERTY and Numeric touch keyboard for touch-only till terminals without external keyboards.
+  • In-App Photo Capture: Upload product images directly from the terminal with automatic image synchronization.
+  • Dynamic Barcode Label Generation: Print single thermal barcode stickers (50x25mm, 50x30mm) or bulk PDF barcode sheets.
+
+================================================================================
+5. VISUAL ASSET SPECIFICATIONS & SCREENSHOT PLACEMENT GUIDE
+================================================================================
+Follow these specific rules when preparing and capturing application screenshots 
+from the `pos_frontend` application for the showcase website:
+
+1. Screenshot Capture Settings:
+   - Resolution: Capture at 1920x1080 (Full HD) or 2560x1440 (2K) on a 16:9 / 16:10 display.
+   - App Theme: Use the native Dark Theme (`AppConstants.backgroundDark` #0D1B2A / `surfaceDark` #1A2B3C) with vibrant Indigo (`#6366F1`) and Teal (`#14B8A6`) accents.
+   - UI State: Ensure realistic, high-quality sample data is seeded (dishes, prices in ₹, table names, active tickets).
+
+2. Asset Inventory & Mapping:
+   - `hero_pos_mockup.png` -> 3D Angled mockup of Main Screen (Dashboard + Sidebar).
+   - `dashboard_screen.png` -> High-res screenshot of Dashboard (KPI cards + Line Chart + Donut Chart + Top Products).
+   - `dine_in_screen.png` -> Multi-Floor Table Grid showing occupied/available tables + open cart drawer.
+   - `quick_sale_screen.png` -> Quick Sale interface with product search, category pills, and checkout drawer.
+   - `kitchen_kds_screen.png` -> Full-screen KDS showing Preparing / Ready ticket cards with aging timers.
+   - `ods_screen.png` -> Order Display System with Amber Preparing and Green Ready columns.
+   - `printers_screen.png` -> Printers Hub showing USB detected devices and Role Routing toggles.
+   - `barcode_scanner_screen.png` -> Barcode diagnostic bench with live scanned SKU card and label preview.
+   - `inventory_screen.png` -> Inventory Screen showing Modifier creation drawer and on-screen keyboard.
+   - `analytics_screen.png` -> Analytics screen with 7-Day Windowing Bar Charts and Category breakdowns.
+   - `terminals_screen.png` -> Multi-Terminal screen showing Primary POS vs Sub-Terminal waiter tablets.
+   - `table_qr_pdf_mockup.png` -> Rendered high-res PDF sheet of printable Table QR codes.
+
+3. Layered Glassmorphism Styling:
+   - Overlay floating micro-cards over screenshots (e.g., "+18.4% Revenue", "KOT Printed: 0.4s", "Table 4: Occupied").
+   - Add subtle drop shadows (`0 20px 50px rgba(0, 0, 0, 0.4)`) and rounded borders (`border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.1)`).
+
+================================================================================
+6. CONVERSION & LEAD GENERATION FUNNEL SPECIFICATION
+================================================================================
+
+6.1. Primary Conversion Actions:
+- Action 1: "Request a Live Demo" (Triggers instant 1-on-1 Calendly / Demo Booking Modal).
+- Action 2: "Launch Interactive Sandbox" (Opens simulated browser POS tour).
+- Action 3: "Chat with Sales on WhatsApp" (Direct click-to-chat with pre-filled POS inquiry message).
+
+6.2. Lead Qualification Form Schema:
+- Name (Required)
+- Business / Restaurant Name (Required)
+- Phone / WhatsApp Number with Country Code (Required)
+- Email Address (Required)
+- Restaurant Type (Dine-In, QSR, Cafe, Bar, Cloud Kitchen)
+- Number of Outlets & Terminals Required
+- Current POS in Use (Optional)
+
+6.3. Automated Lead Follow-Up Sequence:
+- Instant WhatsApp confirmation message with Product Brochure PDF & Demo Video link.
+- Automated email with Hardware Compatibility Cheatsheet.
+- CRM webhook routing to sales rep for instant callback within 15 minutes.
+
+================================================================================
+7. TECHNICAL ARCHITECTURE HIGHLIGHTS (FOR TECH-SAVVY BUYERS)
+================================================================================
+Include a dedicated "Engineered for Extreme Performance" technical specifications 
+section on the website for CTOs, IT managers, and enterprise franchise owners:
+
+- Framework: Flutter 3.x (Compiled to native C++ machine code on Windows & native ARM on Android).
+- Local Database: SQLite (`sqflite` on Android, `sqflite_common_ffi` on Windows/Linux) for zero-latency local caching.
+- Real-Time Messaging: Socket.IO / WebSocket bidirectional event bus with automatic reconnection and heartbeat.
+- Printing Protocol: Low-level ESC/POS byte command generation (no spooler lag, raw socket 9100 / direct USB pipe).
+- Media Synchronization: Deterministic MD5 hashing and background image caching for offline menu rendering.
+- State Architecture: Reactive ChangeNotifier singletons with optimistic UI updates and stream subscription isolation.
+
+================================================================================
+                              END OF PLAN
+================================================================================

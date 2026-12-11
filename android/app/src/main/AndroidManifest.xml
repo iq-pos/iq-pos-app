@@ -1,0 +1,144 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required by the app itself to reach the backend API. The debug manifest
+         declares this too, which is why debug builds work without it here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Receipt printers and USB barcode scanners are both driven over USB
+         host. Not required: the same build runs on tablets with no OTG port,
+         where LAN printers are used instead, and marking it required would
+         hide the app from those devices on Play. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
+
+    <!-- ── Bluetooth barcode scanners ──────────────────────────────────────
+         A Bluetooth scanner pairs with the device and presents itself as a
+         keyboard, so the POS needs to see the paired-device list to name it
+         and report whether it is connected.
+
+         Split by API level because Android 12 (API 31) replaced the old
+         install-time pair with two runtime permissions. Both sets are declared
+         and each is capped so a device only ever asks for the ones its own
+         version uses — leaving the legacy pair uncapped makes Play reject the
+         upload on a modern target. -->
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30"/>
+
+    <!-- Android 12+. CONNECT covers listing bonded devices and reading their
+         names; SCAN covers discovering a scanner that has not been paired yet.
+         `neverForLocation` states the app does not derive the user's position
+         from Bluetooth results, which is what lets SCAN be granted on Android
+         12+ without also holding a location permission. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"/>
+
+    <!-- Android 11 and below could not discover a Bluetooth device without a
+         location permission. Capped so newer devices never see the prompt —
+         asking a cashier for location access to pair a barcode gun is the kind
+         of request that gets an install cancelled. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30"/>
+
+    <!-- Not required, for the same reason as USB host: a counter terminal with
+         no Bluetooth radio still runs the POS with a USB scanner. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+
+    <!-- Built-in thermal printer support on PAX terminals; benign on non-PAX
+         hardware where the service is never queried or bound. -->
+    <uses-permission android:name="com.pax.permission.PRINTER"/>
+
+    <!-- Required to query and launch Android package installer for self-updates on API 26+. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
+    <!-- Exported barcode sheets go to Downloads/IQ POS/Barcode PDF, where the
+         File Manager can find them. Android 10 and up reach that folder through
+         MediaStore, which needs no permission at all — this is only for the
+         older devices that write the file directly, which is why it is capped
+         at API 28. Left uncapped it would be a storage permission a modern
+         device prompts for and never uses. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
+
+    <application
+        android:label="IQ Pos"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <!-- Plugging a printer in offers to open the POS, and accepting
+                 that prompt grants USB permission for the device up front —
+                 so a printer connected before the app is opened is already
+                 usable rather than waiting on a dialog at the first print. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_device_filter"/>
+        </activity>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+        <!-- Disables Impeller on Android to prevent font glyph tearing / scratching in emulators (MuMu, BlueStacks, LDPlayer) and older GPU drivers -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.app_update.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/app_update_paths" />
+        </provider>
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:mimeType="application/vnd.android.package-archive"/>
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_UNKNOWN_APP_SOURCES"/>
+        </intent>
+        <!-- Built-in POS printer background services (Android 11+ visibility). -->
+        <package android:name="woyou.aidlservice.jiuiv5"/>
+        <package android:name="com.imin.printerservice"/>
+        <package android:name="com.pax.daemon"/>
+        <package android:name="com.pax.us.neptune"/>
+        <package android:name="com.pax.neptunelite.service"/>
+    </queries>
+</manifest>
