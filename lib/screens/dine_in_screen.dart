@@ -1737,15 +1737,16 @@ class _DineInScreenState extends State<DineInScreen>
                 );
             if (matching != null) {
               fallback.add(
-                ReceiptItem(
-                  cartItemId: idx++,
-                  productId: matching.product.id,
-                  categoryId: matching.product.categoryId,
-                  labelPrinterEnabled: matching.product.labelPrinterEnabled,
-                  name: matching.formattedName,
-                  quantity: entry.value,
-                  lineTotal: matching.unitPrice * entry.value,
-                ),
+                ReceiptItem.fromOrderItem({
+                  'id': idx,
+                  'product_id': matching.product.id,
+                  'category_id': matching.product.categoryId,
+                  'label_printer_enabled': matching.product.labelPrinterEnabled,
+                  'product_name': matching.formattedName,
+                  'quantity': entry.value,
+                  'price': matching.unitPrice,
+                  'line_total': matching.unitPrice * entry.value,
+                }, idx++),
               );
             } else {
               final parts = entry.key.split('|');
@@ -1756,15 +1757,16 @@ class _DineInScreenState extends State<DineInScreen>
                   pId != null ? ProductCatalog.instance.productById(pId) : null;
               final catId = catalogMatch?.categoryId;
               fallback.add(
-                ReceiptItem(
-                  cartItemId: idx++,
-                  productId: pId,
-                  categoryId: catId,
-                  labelPrinterEnabled: catalogMatch?.labelPrinterEnabled,
-                  name: pName,
-                  quantity: entry.value,
-                  lineTotal: pPrice * entry.value,
-                ),
+                ReceiptItem.fromOrderItem({
+                  'id': idx,
+                  'product_id': pId,
+                  'category_id': catId,
+                  'label_printer_enabled': catalogMatch?.labelPrinterEnabled,
+                  'product_name': pName,
+                  'quantity': entry.value,
+                  'price': pPrice,
+                  'line_total': pPrice * entry.value,
+                }, idx++),
               );
             }
           }
@@ -1776,15 +1778,16 @@ class _DineInScreenState extends State<DineInScreen>
             final item = cartState.items[i];
             if (item.quantity > 0) {
               fallback.add(
-                ReceiptItem(
-                  cartItemId: i,
-                  productId: item.product.id,
-                  categoryId: item.product.categoryId,
-                  labelPrinterEnabled: item.product.labelPrinterEnabled,
-                  name: item.formattedName,
-                  quantity: item.quantity,
-                  lineTotal: item.unitPrice * item.quantity,
-                ),
+                ReceiptItem.fromOrderItem({
+                  'id': i,
+                  'product_id': item.product.id,
+                  'category_id': item.product.categoryId,
+                  'label_printer_enabled': item.product.labelPrinterEnabled,
+                  'product_name': item.formattedName,
+                  'quantity': item.quantity,
+                  'price': item.unitPrice,
+                  'line_total': item.unitPrice * item.quantity,
+                }, i),
               );
             }
           }
