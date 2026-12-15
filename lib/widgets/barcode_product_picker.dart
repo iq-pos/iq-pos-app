@@ -70,6 +70,10 @@ class BarcodePickerSelection {
   /// Per-product label quantities (used in [BarcodePickerMode.label]).
   final Map<int, int> quantities;
 
+  /// Exact per-item quantities aligned 1:1 with [products], avoiding id
+  /// collisions when multiple variations of the same product are selected.
+  final List<int>? itemQuantities;
+
   /// Which printer to send to. Always null in export mode.
   final PrinterSettings? printer;
 
@@ -79,13 +83,20 @@ class BarcodePickerSelection {
   const BarcodePickerSelection({
     required this.products,
     this.quantities = const {},
+    this.itemQuantities,
     this.printer,
     this.labelSize,
   });
 
   List<({ProductModel product, int quantity})> get itemsWithQuantities => [
-        for (final p in products)
-          (product: p, quantity: (quantities[p.id] ?? 1).clamp(1, 999)),
+        for (var i = 0; i < products.length; i++)
+          (
+            product: products[i],
+            quantity: ((itemQuantities != null && i < itemQuantities!.length)
+                    ? itemQuantities![i]
+                    : (quantities[products[i].id] ?? 1))
+                .clamp(1, 999),
+          ),
       ];
 }
 
@@ -125,11 +136,27 @@ class _BarcodeProductPicker extends StatefulWidget {
   State<_BarcodeProductPicker> createState() => _BarcodeProductPickerState();
 }
 
+class _PickerEntry {
+  final String key;
+  final ProductModel product;
+  final bool hasDuplicateProductId;
+
+  const _PickerEntry({
+    required this.key,
+    required this.product,
+    required this.hasDuplicateProductId,
+  });
+
+  String get widgetKeySuffix => hasDuplicateProductId ? key : '${product.id}';
+}
+
 class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
-  /// Selected product ids. Ids rather than objects so a refetch that rebuilds
-  /// the model list cannot silently empty the selection.
-  final Set<int> _selected = {};
-  final Map<int, int> _quantities = {};
+  /// Selected row keys. Variations of the same parent product share `product.id`
+  /// and therefore must be keyed per variation SKU/name/occurrence rather than
+  /// by `product.id` alone.
+  final Set<String> _selected = {};
+  final Map<String, int> _quantities = {};
+  late List<_PickerEntry> _entries;
 
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
@@ -138,12 +165,46 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
 
   bool get _isLabelMode => widget.mode == BarcodePickerMode.label;
 
+  List<_PickerEntry> _buildEntries(List<ProductModel> products) {
+    final idCounts = <int, int>{};
+    for (final p in products) {
+      idCounts[p.id] = (idCounts[p.id] ?? 0) + 1;
+    }
+    final seenBaseKeys = <String, int>{};
+    final out = <_PickerEntry>[];
+    for (final p in products) {
+      final baseKey = '${p.id}|${p.scanCode ?? ''}|${p.name}';
+      final occ = seenBaseKeys[baseKey] ?? 0;
+      seenBaseKeys[baseKey] = occ + 1;
+      out.add(
+        _PickerEntry(
+          key: '$baseKey|$occ',
+          product: p,
+          hasDuplicateProductId: (idCounts[p.id] ?? 0) > 1,
+        ),
+      );
+    }
+    return out;
+  }
+
   @override
   void initState() {
     super.initState();
+    _entries = _buildEntries(widget.products);
     _printer = widget.initialPrinter ??
         (widget.printers.isNotEmpty ? widget.printers.first : null);
     _labelSize = _printer?.resolvedLabelSize ?? UsbLabelSize.standard;
+  }
+
+  @override
+  void didUpdateWidget(covariant _BarcodeProductPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.products, widget.products)) {
+      _entries = _buildEntries(widget.products);
+      final validKeys = {for (final e in _entries) e.key};
+      _selected.removeWhere((k) => !validKeys.contains(k));
+      _quantities.removeWhere((k, _) => !validKeys.contains(k));
+    }
   }
 
   @override
@@ -153,46 +214,47 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
   }
 
   /// Products that can actually be turned into a barcode.
-  List<ProductModel> get _usable =>
-      widget.products.where((p) => canEncodeCode39(p.scanCode ?? '')).toList();
+  List<_PickerEntry> get _usable =>
+      _entries.where((e) => _isUsable(e.product)).toList();
 
-  List<ProductModel> get _visible {
+  List<_PickerEntry> get _visible {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return widget.products;
-    return widget.products
-        .where((p) =>
-            p.name.toLowerCase().contains(q) ||
-            (p.sku?.toLowerCase().contains(q) ?? false))
-        .toList();
+    if (q.isEmpty) return _entries;
+    return _entries.where((e) {
+      final p = e.product;
+      return p.name.toLowerCase().contains(q) ||
+          (p.sku?.toLowerCase().contains(q) ?? false) ||
+          (p.scanCode?.toLowerCase().contains(q) ?? false);
+    }).toList();
   }
 
   bool _isUsable(ProductModel p) => canEncodeCode39(p.scanCode ?? '');
 
-  int _quantityFor(int productId) => _quantities[productId] ?? 1;
+  int _quantityFor(String entryKey) => _quantities[entryKey] ?? 1;
 
-  void _toggleProduct(int productId, bool select) {
+  void _toggleEntry(String entryKey, bool select) {
     setState(() {
       if (select) {
-        _selected.add(productId);
-        _quantities.putIfAbsent(productId, () => 1);
+        _selected.add(entryKey);
+        _quantities.putIfAbsent(entryKey, () => 1);
       } else {
-        _selected.remove(productId);
-        _quantities.remove(productId);
+        _selected.remove(entryKey);
+        _quantities.remove(entryKey);
       }
     });
   }
 
-  void _adjustQuantity(int productId, int delta) {
+  void _adjustQuantity(String entryKey, int delta) {
     setState(() {
-      final next = (_quantityFor(productId) + delta).clamp(1, 999);
-      _quantities[productId] = next;
+      final next = (_quantityFor(entryKey) + delta).clamp(1, 999);
+      _quantities[entryKey] = next;
     });
   }
 
   int get _totalLabelCount {
     var total = 0;
-    for (final id in _selected) {
-      total += _quantityFor(id);
+    for (final key in _selected) {
+      total += _quantityFor(key);
     }
     return total;
   }
@@ -201,18 +263,18 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
   /// says while a search is filtering the list.
   void _selectAll() {
     setState(() {
-      for (final p in _visible.where(_isUsable)) {
-        _selected.add(p.id);
-        _quantities.putIfAbsent(p.id, () => 1);
+      for (final e in _visible.where((e) => _isUsable(e.product))) {
+        _selected.add(e.key);
+        _quantities.putIfAbsent(e.key, () => 1);
       }
     });
   }
 
   void _deselectAll() {
     setState(() {
-      for (final p in _visible) {
-        _selected.remove(p.id);
-        _quantities.remove(p.id);
+      for (final e in _visible) {
+        _selected.remove(e.key);
+        _quantities.remove(e.key);
       }
     });
   }
@@ -228,16 +290,19 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
       return;
     }
 
-    final chosen =
-        widget.products.where((p) => _selected.contains(p.id)).toList();
+    final chosenEntries =
+        _entries.where((e) => _selected.contains(e.key)).toList();
+    final chosen = [for (final e in chosenEntries) e.product];
+    final itemQtys = [for (final e in chosenEntries) _quantityFor(e.key)];
     final qtyMap = <int, int>{
-      for (final p in chosen) p.id: _quantityFor(p.id),
+      for (final e in chosenEntries) e.product.id: _quantityFor(e.key),
     };
     Navigator.pop(
       context,
       BarcodePickerSelection(
         products: chosen,
         quantities: _isLabelMode ? qtyMap : const {},
+        itemQuantities: _isLabelMode ? itemQtys : null,
         printer: (widget.mode == BarcodePickerMode.print || _isLabelMode)
             ? _printer
             : null,
@@ -250,7 +315,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
   Widget build(BuildContext context) {
     final visible = _visible;
     final usableCount = _usable.length;
-    final skippedCount = widget.products.length - usableCount;
+    final skippedCount = _entries.length - usableCount;
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -273,7 +338,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 44),
                       child: Text(
-                        widget.products.isEmpty
+                        _entries.isEmpty
                             ? 'No products to show.'
                             : 'No product matches "${_query.trim()}".',
                         textAlign: TextAlign.center,
@@ -335,7 +400,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                   _isLabelMode && _selected.isNotEmpty
                       ? '${_selected.length} product${_selected.length == 1 ? '' : 's'} selected · $_totalLabelCount label${_totalLabelCount == 1 ? '' : 's'} total'
                       : (skippedCount == 0
-                          ? '${_selected.length} of ${widget.products.length} selected'
+                          ? '${_selected.length} of ${_entries.length} selected'
                           : '${_selected.length} of ${_usable.length} selected · '
                               '$skippedCount without a SKU'),
                   style: GoogleFonts.inter(
@@ -353,10 +418,12 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
     );
   }
 
-  Widget _buildToolbar(List<ProductModel> visible) {
-    final selectableOnScreen = visible.where(_isUsable).length;
-    final selectedOnScreen =
-        visible.where((p) => _selected.contains(p.id)).length;
+  Widget _buildToolbar(List<_PickerEntry> visible) {
+    final selectableOnScreen =
+        visible.where((e) => _isUsable(e.product)).length;
+    final selectedOnScreen = visible
+        .where((e) => _isUsable(e.product) && _selected.contains(e.key))
+        .length;
     final allSelected =
         selectableOnScreen > 0 && selectedOnScreen >= selectableOnScreen;
 
@@ -417,16 +484,17 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
     );
   }
 
-  Widget _buildRow(ProductModel product) {
+  Widget _buildRow(_PickerEntry entry) {
+    final product = entry.product;
     final usable = _isUsable(product);
-    final checked = _selected.contains(product.id);
-    final qty = _quantityFor(product.id);
+    final checked = _selected.contains(entry.key);
+    final qty = _quantityFor(entry.key);
 
     return InkWell(
       // Null for an unusable product, so the whole row is inert rather than
       // only the checkbox — a tap that does nothing is less confusing than a
       // tap that silently fails.
-      onTap: usable ? () => _toggleProduct(product.id, !checked) : null,
+      onTap: usable ? () => _toggleEntry(entry.key, !checked) : null,
       child: Opacity(
         opacity: usable ? 1 : 0.55,
         child: Padding(
@@ -437,7 +505,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 value: checked,
                 activeColor: AppConstants.posGreen,
                 onChanged: usable
-                    ? (v) => _toggleProduct(product.id, v == true)
+                    ? (v) => _toggleEntry(entry.key, v == true)
                     : null,
               ),
               Expanded(
@@ -469,7 +537,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 ),
               ),
               if (_isLabelMode && usable && checked)
-                _buildQuantityStepper(product.id, qty),
+                _buildQuantityStepper(entry, qty),
             ],
           ),
         ),
@@ -477,7 +545,8 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
     );
   }
 
-  Widget _buildQuantityStepper(int productId, int qty) {
+  Widget _buildQuantityStepper(_PickerEntry entry, int qty) {
+    final suffix = entry.widgetKeySuffix;
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
@@ -488,8 +557,8 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
-            key: Key('label_qty_minus_$productId'),
-            onTap: qty > 1 ? () => _adjustQuantity(productId, -1) : null,
+            key: Key('label_qty_minus_$suffix'),
+            onTap: qty > 1 ? () => _adjustQuantity(entry.key, -1) : null,
             borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -506,7 +575,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
               '$qty',
-              key: Key('label_qty_value_$productId'),
+              key: Key('label_qty_value_$suffix'),
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -515,8 +584,8 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
             ),
           ),
           InkWell(
-            key: Key('label_qty_plus_$productId'),
-            onTap: () => _adjustQuantity(productId, 1),
+            key: Key('label_qty_plus_$suffix'),
+            onTap: () => _adjustQuantity(entry.key, 1),
             borderRadius:
                 const BorderRadius.horizontal(right: Radius.circular(7)),
             child: const Padding(
@@ -534,8 +603,8 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
   }
 
   Widget _buildSelectedQuantitiesSummary() {
-    final selectedProducts =
-        widget.products.where((p) => _selected.contains(p.id)).toList();
+    final selectedEntries =
+        _entries.where((e) => _selected.contains(e.key)).toList();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -549,7 +618,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                   size: 15, color: AppConstants.posGreenDark),
               const SizedBox(width: 6),
               Text(
-                'Selected Products (${selectedProducts.length}) · $_totalLabelCount Sticker${_totalLabelCount == 1 ? '' : 's'}',
+                'Selected Products (${selectedEntries.length}) · $_totalLabelCount Sticker${_totalLabelCount == 1 ? '' : 's'}',
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -566,7 +635,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final p in selectedProducts)
+                  for (final e in selectedEntries)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
@@ -579,7 +648,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${p.name} × ${_quantityFor(p.id)}',
+                            '${e.product.name} × ${_quantityFor(e.key)}',
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -588,7 +657,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                           ),
                           const SizedBox(width: 4),
                           InkWell(
-                            onTap: () => _toggleProduct(p.id, false),
+                            onTap: () => _toggleEntry(e.key, false),
                             child: const Icon(
                               Icons.close_rounded,
                               size: 14,
