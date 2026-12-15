@@ -1,6 +1,7 @@
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
 import '../models/product_modifier_model.dart';
+import '../models/product_variation_model.dart';
 
 /// Canonical key identifying a product + its customization & unit price.
 ///
@@ -8,26 +9,33 @@ import '../models/product_modifier_model.dart';
 String cartSignature(
   ProductModel product,
   List<ProductModifierModel> modifiers,
-  double unitPrice,
-) {
+  double unitPrice, {
+  int? variationId,
+}) {
   final names = modifiers.map((m) => m.name).toList()..sort();
+  if (variationId != null && variationId > 0) {
+    return '${product.id}|V$variationId|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
+  }
   return '${product.id}|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
 }
 
-/// Extended cart signature supporting centralized Modifier Sets (including
-/// duplicate modifier quantities) and per-included-item Combo selections.
+/// Extended cart signature supporting Product Variations, centralized Modifier Sets
+/// (including duplicate modifier quantities), and per-included-item Combo selections.
 String cartSignatureV2({
   required ProductModel product,
   required double unitPrice,
+  int? variationId,
   List<ProductModifierModel> legacyModifiers = const [],
   List<SelectedModifierEntry> modifierEntries = const [],
   List<SelectedComboItemConfig> comboSelections = const [],
 }) {
   if (modifierEntries.isEmpty && comboSelections.isEmpty) {
-    return cartSignature(product, legacyModifiers, unitPrice);
+    return cartSignature(product, legacyModifiers, unitPrice, variationId: variationId);
   }
 
-  final parts = <String>[];
+  final parts = <String>[
+    if (variationId != null && variationId > 0) 'V$variationId',
+  ];
   if (comboSelections.isNotEmpty) {
     for (var i = 0; i < comboSelections.length; i++) {
       final ci = comboSelections[i];
@@ -60,12 +68,14 @@ String cartSignatureV2({
 /// take effect immediately in Quick Sale & Dine-In carts.
 ({
   ProductModel product,
+  ProductVariationModel? selectedVariation,
   List<SelectedModifierEntry> modifierEntries,
   List<SelectedComboItemConfig> comboSelections,
   double customPrice,
   bool changed,
 }) reconcileCartItemWithCatalog({
   required ProductModel product,
+  ProductVariationModel? selectedVariation,
   required List<SelectedModifierEntry> modifierEntries,
   required List<SelectedComboItemConfig> comboSelections,
   required List<ProductModifierModel> legacyModifiers,
@@ -76,9 +86,20 @@ String cartSignatureV2({
 }) {
   final latestProd = productLookup(product.id);
   final nextProd = latestProd ?? product;
-  final priceDelta = nextProd.price - product.price;
-  bool changed = latestProd != null &&
-      (latestProd.name != product.name || latestProd.price != product.price);
+  final latestVar = selectedVariation != null
+      ? nextProd.findVariationById(selectedVariation.id)
+      : null;
+  final nextVar = latestVar ?? selectedVariation;
+  final baseBefore = selectedVariation?.price ?? product.price;
+  final baseAfter = nextVar?.price ?? nextProd.price;
+  final priceDelta = baseAfter - baseBefore;
+  bool changed = (latestProd != null &&
+          (latestProd.name != product.name || latestProd.price != product.price)) ||
+      (latestVar != null &&
+          selectedVariation != null &&
+          (latestVar.combinationLabel != selectedVariation.combinationLabel ||
+              latestVar.price != selectedVariation.price ||
+              latestVar.sku != selectedVariation.sku));
 
   final hasModifierCatalog =
       allModifiers.isNotEmpty || allModifierSets.isNotEmpty;
@@ -151,10 +172,10 @@ String cartSignatureV2({
 
   double nextCustomPrice = currentCustomPrice;
   if (modifierEntries.isNotEmpty || nextEntries.isNotEmpty) {
-    nextCustomPrice = nextProd.price +
+    nextCustomPrice = baseAfter +
         nextEntries.fold<double>(0.0, (s, m) => s + m.totalPerParentUnit);
   } else if (comboSelections.isNotEmpty || nextCombos.isNotEmpty) {
-    nextCustomPrice = nextProd.price +
+    nextCustomPrice = baseAfter +
         nextCombos.fold<double>(0.0, (s, c) => s + c.modifiersTotal);
   } else if (priceDelta != 0) {
     nextCustomPrice = currentCustomPrice + priceDelta;
@@ -166,6 +187,7 @@ String cartSignatureV2({
 
   return (
     product: nextProd,
+    selectedVariation: nextVar,
     modifierEntries: nextEntries,
     comboSelections: nextCombos,
     customPrice: nextCustomPrice,

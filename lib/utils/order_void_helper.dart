@@ -365,7 +365,7 @@ class OrderVoidHelper {
     required Map<String, dynamic> order,
   }) async {
     final orderId = AppConstants.parseInt(order['id'] ?? order['order_id']);
-    if (orderId <= 0) {
+    if (orderId == 0) {
       return {'success': false, 'message': 'Invalid order ID.'};
     }
 
@@ -420,7 +420,7 @@ class OrderVoidHelper {
 
     Map<String, dynamic> deleteResult = {'success': true};
 
-    if (orderId > 0) {
+    if (orderId != 0) {
       // 1. Send void information for products from the latest Kitchen In to kitchen printers
       try {
         final seedOrder = Map<String, dynamic>.from(order)

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
+import '../data/order_sqlite.dart';
 import '../models/printer_settings_model.dart';
 import '../models/receipt_model.dart';
 import '../models/receipt_routing_model.dart';
@@ -11,6 +12,7 @@ import '../printing/esc_pos.dart';
 import '../utils/kitchen_delta.dart';
 import '../utils/refund_calculator.dart';
 import '../widgets/receipt_preview_dialog.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'business_module_service.dart';
 import 'order_service.dart';
@@ -133,7 +135,7 @@ class ReceiptService {
   static Future<Map<String, dynamic>> fetchFullOrder(
       Map<String, dynamic> row) async {
     final id = AppConstants.parseInt(row['id']);
-    if (id <= 0) return row;
+    if (id == 0) return row;
 
     final res = await OrderService.instance.getOrderById(id);
     if (res['success'] != true) return row;
@@ -190,7 +192,7 @@ class ReceiptService {
     // Mark the order as printed so ReceiptAutoPrint does not re-print when the
     // backend order.updated event arrives.
     final orderId = AppConstants.parseInt(order['id']);
-    if (orderId > 0) {
+    if (orderId != 0) {
       ReceiptAutoPrint.instance.markAsPrinted(orderId);
     }
 
@@ -367,7 +369,7 @@ class ReceiptService {
     }
 
     final orderId = AppConstants.parseInt(order['id']);
-    if (requireServerClaim && orderId <= 0) return null;
+    if (requireServerClaim && orderId == 0) return null;
 
     // Checked before claiming: a site with no printer taking kitchen tickets
     // must not consume the claim, or the first terminal to see the order would
@@ -397,7 +399,13 @@ class ReceiptService {
       return null;
     }
 
-    if (requireServerClaim &&
+    final isOfflineOrder = AppModeController.instance.isOfflineMode || orderId < 0;
+    if (requireServerClaim && isOfflineOrder) {
+      final cached = await OrderSqlite.instance.getOrderById(orderId);
+      if (cached != null && cached['kitchen_already_printed'] == true) {
+        return null;
+      }
+    } else if (requireServerClaim &&
         !await OrderService.instance.claimKitchenPrint(orderId)) {
       return null;
     }
@@ -405,7 +413,7 @@ class ReceiptService {
     final full = await fetchFullOrder(order);
     final resolvedName = businessName ?? await resolveBusinessName();
 
-    return PrinterService.instance.printKitchenReceipt(
+    final printRes = await PrinterService.instance.printKitchenReceipt(
       ReceiptData(
         businessName: resolvedName,
         order: ReceiptOrder.fromOrderMap(full),
@@ -418,6 +426,18 @@ class ReceiptService {
         document: PrintDocument.kitchenTicket,
       ),
     );
+    if (isOfflineOrder && printRes.success && orderId != 0) {
+      final existing = await OrderSqlite.instance.getOrderById(orderId);
+      if (existing != null) {
+        existing['kitchen_already_printed'] = true;
+        await OrderSqlite.instance.saveOfflineOrder(
+          existing,
+          syncStatus: existing['sync_status']?.toString() ?? 'pending',
+          syncPayload: existing,
+        );
+      }
+    }
+    return printRes;
   }
 
   /// Prints everything an order still owes the kitchen, and nothing it does not.
@@ -442,7 +462,7 @@ class ReceiptService {
     String? businessName,
   }) async {
     final orderId = AppConstants.parseInt(order['id']);
-    if (orderId <= 0) return const KitchenDeltaResult.nothingPending();
+    if (orderId == 0) return const KitchenDeltaResult.nothingPending();
 
     if (!PrintGate.allowed) return const KitchenDeltaResult.notThisTerminal();
 
@@ -478,6 +498,84 @@ class ReceiptService {
         );
       }
       return const KitchenDeltaResult.noPrinter();
+    }
+
+    final isOfflineOrder = AppModeController.instance.isOfflineMode || orderId < 0;
+    if (isOfflineOrder) {
+      final full = await fetchFullOrder(order);
+      final delta = OrderService.computeOfflineKitchenDelta(full);
+      if (delta.isEmpty) {
+        return const KitchenDeltaResult.nothingPending();
+      }
+      var printed = false;
+      String? error;
+      try {
+        final resolvedName = businessName ?? await resolveBusinessName();
+        final result = await PrinterService.instance.printKitchenReceipt(
+          ReceiptData(
+            businessName: resolvedName,
+            order: ReceiptOrder.fromOrderMap(full),
+            items: _kitchenLinesToReceiptItems(delta.newItems),
+            voidedItems: _kitchenLinesToReceiptItems(delta.voidItems),
+            kitchenAmendment:
+                !delta.isFirstSend || delta.voidItems.isNotEmpty,
+            paperSize: PaperSize.mm80,
+            document: PrintDocument.kitchenTicket,
+          ),
+          isIncrementalDelta: true,
+        );
+        printed = result.success;
+        if (!result.success) error = result.error;
+      } catch (err) {
+        printed = false;
+        error = err.toString();
+      }
+      if (printed) {
+        final sentMaps = <Map<String, dynamic>>[];
+        final rawItems = full['items'];
+        if (rawItems is List) {
+          for (final entry in rawItems) {
+            if (entry is! Map) continue;
+            final line = KitchenLine.fromJson(Map<String, dynamic>.from(entry));
+            sentMaps.add({
+              'item_key': line.itemKey,
+              'product_id': line.productId,
+              'category_id': line.categoryId,
+              'product_name': line.productName,
+              'price': line.price,
+              'quantity': line.quantity,
+            });
+          }
+        }
+        final voidMaps = <Map<String, dynamic>>[];
+        if (full['void_items'] is List) {
+          for (final v in (full['void_items'] as List)) {
+            if (v is Map) voidMaps.add(Map<String, dynamic>.from(v));
+          }
+        }
+        for (final vl in delta.voidItems) {
+          voidMaps.add({
+            'item_key': vl.itemKey,
+            'product_id': vl.productId,
+            'category_id': vl.categoryId,
+            'product_name': vl.productName,
+            'price': vl.price,
+            'quantity': vl.quantity,
+          });
+        }
+        await OrderSqlite.instance.updateOrderKitchenState(
+          orderId,
+          kitchenSentItems: sentMaps,
+          voidItems: voidMaps,
+        );
+      }
+      return KitchenDeltaResult(
+        printed: printed,
+        newCount: delta.newItems.length,
+        voidCount: delta.voidItems.length,
+        voidItems: delta.voidItems,
+        error: error,
+      );
     }
 
     final batch = await OrderService.instance.claimKitchenBatch(orderId);

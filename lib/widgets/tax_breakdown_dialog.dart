@@ -115,13 +115,43 @@ Future<void> showCartTaxBreakdownDialog(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(
-                          taxBreakdown[i].displayLabel,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AppConstants.posTextDark,
-                          ),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                taxBreakdown[i].displayLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppConstants.posTextDark,
+                                ),
+                              ),
+                            ),
+                            if (taxBreakdown[i].taxSource == 'product_wise') ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFFA7F3D0),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Product Tax',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppConstants.posGreenDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       Text(
@@ -202,8 +232,11 @@ class CartTaxSummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPopupGroup =
-        pricing.hasTaxGroup && pricing.taxBreakdown.isNotEmpty;
+    final hasProductWise = pricing.taxBreakdown.any(
+      (t) => t.taxSource == 'product_wise',
+    );
+    final hasPopupGroup = pricing.taxBreakdown.isNotEmpty &&
+        (pricing.hasTaxGroup || hasProductWise);
     if (!hasPopupGroup) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -227,12 +260,21 @@ class CartTaxSummaryRow extends StatelessWidget {
       );
     }
 
-    final groupName = pricing.taxGroupName!;
+    final groupName = pricing.hasTaxGroup
+        ? pricing.taxGroupName!
+        : 'Product & Cart Tax';
+    final displayTitle = (pricing.hasTaxGroup && hasProductWise)
+        ? '$groupName + Product Tax'
+        : (pricing.hasTaxGroup
+            ? '$groupName (${formatTaxPercentLabel(pricing.taxPercentage)}%)'
+            : 'Tax Breakdown (${formatTaxPercentLabel(pricing.taxPercentage)}%)');
     return InkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: () => showCartTaxBreakdownDialog(
         context,
-        taxGroupName: groupName,
+        taxGroupName: (pricing.hasTaxGroup && hasProductWise)
+            ? '$groupName + Product-Based Tax'
+            : groupName,
         taxPercentage: pricing.taxPercentage,
         taxableSubtotal: pricing.taxableSubtotal,
         totalTaxAmount: pricing.taxAmount,
@@ -249,7 +291,7 @@ class CartTaxSummaryRow extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      '$groupName (${formatTaxPercentLabel(pricing.taxPercentage)}%)',
+                      displayTitle,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,

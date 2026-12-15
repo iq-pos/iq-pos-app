@@ -7,6 +7,7 @@ import '../constants/pos_sections.dart';
 import '../data/user_sqlite.dart';
 import '../models/user_model.dart';
 import '../models/business_module_config.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
 import '../services/location_service.dart';
@@ -14,6 +15,7 @@ import '../services/notification_center.dart';
 import '../services/session.dart';
 import '../services/socket_service.dart';
 import '../services/terminal_service.dart';
+import 'offline_mode_dialog.dart';
 import 'refresh_products_button.dart';
 
 // ══════════════════════════════════════════════════════
@@ -171,6 +173,8 @@ class _AppHeaderState extends State<AppHeader> {
                 _buildClock(),
                 SizedBox(width: gap),
               ],
+              _buildModeSwitchPill(showLabel: showLabels),
+              SizedBox(width: gap),
               RefreshProductsButton(showLabel: showLabels),
               SizedBox(width: gap),
               _buildSettingsMenu(showLabel: showLabels),
@@ -606,10 +610,100 @@ class _AppHeaderState extends State<AppHeader> {
               ),
             ),
           ),
+          if (section == PosSection.offlineSalesHistory)
+            ValueListenableBuilder<int>(
+              valueListenable: AppModeController.instance.pendingQueueCount,
+              builder: (_, pending, __) {
+                final badgeTotal = pending +
+                    AppModeController.instance.failedQueueCount.value +
+                    AppModeController.instance.omittedConflictCount.value;
+                if (badgeTotal <= 0) return const SizedBox.shrink();
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$badgeTotal',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFFB45309),
+                    ),
+                  ),
+                );
+              },
+            ),
           if (isActive)
             const Icon(Icons.check_rounded, size: 16, color: AppConstants.posGreen),
         ],
       ),
+    );
+  }
+
+  // ── Online / Offline Mode Switch Pill ─────────────────────
+
+  Widget _buildModeSwitchPill({required bool showLabel}) {
+    return ValueListenableBuilder<PosConnectionMode>(
+      valueListenable: AppModeController.instance.modeNotifier,
+      builder: (context, mode, _) {
+        final isOffline = mode == PosConnectionMode.offline;
+        final isSyncing = mode == PosConnectionMode.syncing;
+        final bg = isOffline
+            ? const Color(0xFFFFFBEB)
+            : (isSyncing ? const Color(0xFFEFF6FF) : AppConstants.posGreenLight);
+        final border = isOffline
+            ? const Color(0xFFFDE68A)
+            : (isSyncing ? const Color(0xFFBFDBFE) : AppConstants.posGreenBorder);
+        final fg = isOffline
+            ? const Color(0xFFB45309)
+            : (isSyncing ? const Color(0xFF1D4ED8) : AppConstants.posGreenDark);
+        final label = isOffline
+            ? 'Offline Mode'
+            : (isSyncing ? 'Syncing...' : 'Online Mode');
+        final icon = isOffline
+            ? Icons.cloud_off_rounded
+            : (isSyncing ? Icons.sync_rounded : Icons.cloud_done_rounded);
+
+        return ValueListenableBuilder<int>(
+          valueListenable: AppModeController.instance.pendingQueueCount,
+          builder: (context, pending, _) {
+            final queueTotal = pending +
+                AppModeController.instance.failedQueueCount.value +
+                AppModeController.instance.omittedConflictCount.value;
+            final fullLabel = queueTotal > 0 && showLabel
+                ? '$label ($queueTotal)'
+                : label;
+
+            return Tooltip(
+              message: 'Switch POS Online / Offline Mode',
+              child: InkWell(
+                onTap: isSyncing
+                    ? null
+                    : () => showSwitchPosModeDialog(
+                          context,
+                          onOpenOfflineHistory: () => widget.onSectionSelected(
+                            PosSection.offlineSalesHistory,
+                          ),
+                        ),
+                borderRadius: BorderRadius.circular(12),
+                child: _headerPill(
+                  icon: icon,
+                  label: fullLabel,
+                  showLabel: showLabel,
+                  background: bg,
+                  border: border,
+                  iconColor: fg,
+                  textColor: fg,
+                  trailing: Icons.swap_horiz_rounded,
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

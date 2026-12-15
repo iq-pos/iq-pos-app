@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 /// API client for dedicated Reports Page endpoints (`Today's Report`,
@@ -32,6 +33,13 @@ class ReportService {
     Map<String, String>? queryParameters,
     required String fallbackError,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server reports are unavailable in Offline Mode.',
+      };
+    }
     try {
       final headers = await _headers();
       final bizId = await AuthService.instance.getBusinessId();

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'constants/app_constants.dart';
 import 'data/business_details_sqlite.dart';
+import 'data/order_sqlite.dart';
 import 'data/user_sqlite.dart';
 import 'models/location_model.dart';
 import 'models/terminal_model.dart';
@@ -16,6 +17,7 @@ import 'screens/main_screen.dart';
 import 'screens/terminal_selection_screen.dart';
 import 'screens/user_selection_screen.dart';
 import 'printing/inbuilt_printer.dart';
+import 'services/app_mode_controller.dart';
 import 'services/auth_service.dart';
 import 'services/business_module_service.dart';
 import 'services/license_reminder_service.dart';
@@ -31,6 +33,8 @@ void main() async {
   // Initialize local image storage directory before rendering the first frame
   // so cached product images load directly from Android storage with zero network calls.
   await ImageSyncService.instance.initialize();
+  await AppModeController.instance.init();
+  unawaited(OrderSqlite.instance.refreshAppModeQueueCounts());
 
   // Automatically detect and initialize supported built-in printers (SUNMI, iMin, PAX)
   // on Android without blocking startup or requiring manual setup.
@@ -78,6 +82,11 @@ Future<void> validateRestoredTerminalContext() async {
     TerminalService.instance.setStartupNotice(
       'Saved terminal did not match the signed-in business. Please choose a location and terminal.',
     );
+    return;
+  }
+
+  // Strict Mode-Based Execution: in Offline Mode, rely strictly on saved local terminal/location bindings.
+  if (AppModeController.instance.isOfflineMode) {
     return;
   }
 

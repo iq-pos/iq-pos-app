@@ -37,6 +37,7 @@ class BusinessModuleService {
     'module_stock_management',
     'module_smart_ordering',
     'module_sales_commission',
+    'module_product_tax',
   ];
 
   static bool _hasAnyModuleKey(Map<String, dynamic>? map) {
@@ -85,6 +86,9 @@ class BusinessModuleService {
 
   /// True if Sales Commission is enabled.
   bool isSalesCommissionEnabled() => configNotifier.value.isSalesCommissionEnabled;
+
+  /// True if Business Allowed permission for Product-Based Tax is enabled.
+  bool isProductTaxEnabled() => configNotifier.value.isProductTaxEnabled;
 
   // ── Login & Session Initialization Workflow ───────────────
 

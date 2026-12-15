@@ -95,7 +95,7 @@ http.Client _mockOdsClient() {
             'product_grid_columns': '4',
             'ods_card_grid_columns': '5',
             'register_with_password': 'false',
-            'smart_ordering_base_url': 'http://localhost:5173',
+            'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
           },
         }),
         200,

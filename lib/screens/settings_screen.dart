@@ -171,6 +171,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int? _syncedTaxCount;
   int? _syncedTaxGroupCount;
   TaxGroupModel? _syncedActiveTaxGroup;
+  bool _syncedProductBasedTaxAllowed = false;
+  bool _syncedProductBasedTaxEnabled = false;
+  String _syncedTaxMode = 'overall_tax_only';
   int? _syncedFloorCount;
   int? _syncedTableCount;
   int? _syncedPaymentMethodCount;
@@ -190,6 +193,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _draftKdsGridColumns = 1;
   String _savedKdsOrientation = 'Vertical';
   String _draftKdsOrientation = 'Vertical';
+  int _savedKdsSyncWindowMinutes = 15;
+  int _draftKdsSyncWindowMinutes = 15;
+  bool _savedDirectCloseTicket = true;
+  bool _draftDirectCloseTicket = true;
   _CardFeedback? _gridFeedback;
 
   // ── Card 2: Floor & table management ────────────────────
@@ -211,6 +218,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoadingTax = true;
   bool _isSavingTax = false;
   double _savedTaxPercentage = 5.0;
+  bool _taxAllowed = false;
+  bool _savedProductBasedTaxEnabled = false;
+  bool _draftProductBasedTaxEnabled = false;
   final TextEditingController _taxCtrl = TextEditingController();
   _CardFeedback? _taxFeedback;
 
@@ -219,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isSavingSmartOrdering = false;
   bool _savedRegisterWithPassword = false;
   bool _draftRegisterWithPassword = false;
-  String _savedSmartOrderingUrl = 'http://localhost:5173';
+  String _savedSmartOrderingUrl = 'https://iq-smart-ordering.vercel.app';
   bool _savedShowPrintQrInCart = true;
   bool _draftShowPrintQrInCart = true;
   final TextEditingController _smartOrderingUrlCtrl = TextEditingController();
@@ -405,6 +415,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final lanCount = await svc.getSyncedLanPrinterCount();
     final roundOff = await svc.getRoundOffSettings();
     final pointsCfg = await svc.getPointsSettings();
+    final ptAllowed = await svc.getProductBasedTaxAllowed();
+    final ptEnabled = await svc.getProductBasedTaxEnabled();
+    final ptMode = await svc.getTaxMode();
     if (!mounted) return;
     setState(() {
       _lastSyncedSettingsAt = lastAt;
@@ -412,6 +425,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _syncedTaxCount = lastAt != null ? taxes.length : null;
       _syncedTaxGroupCount = lastAt != null ? taxGroups.length : null;
       _syncedActiveTaxGroup = lastAt != null ? activeTaxGroup : null;
+      _syncedProductBasedTaxAllowed = ptAllowed;
+      _syncedProductBasedTaxEnabled = ptEnabled;
+      _syncedTaxMode = ptMode;
       _syncedFloorCount = lastAt != null && (hasFloors || floors.isNotEmpty)
           ? floors.length
           : null;
@@ -457,6 +473,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _syncedTaxCount = res['taxCount'] as int?;
         _syncedTaxGroupCount = res['taxGroupCount'] as int?;
         _syncedActiveTaxGroup = res['activeTaxGroup'] as TaxGroupModel?;
+        _syncedProductBasedTaxAllowed = res['productBasedTaxAllowed'] == true;
+        _syncedProductBasedTaxEnabled = res['productBasedTaxEnabled'] == true;
+        _syncedTaxMode = res['taxMode']?.toString() ?? _syncedTaxMode;
         _syncedTableCount = res['tableCount'] as int?;
         _syncedPaymentMethodCount = res['paymentMethodCount'] as int?;
         _syncedLanPrinterCount = res['lanPrinterCount'] as int?;
@@ -491,6 +510,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final odsCols = await SettingsService.instance.getOdsCardGridColumns();
     final kdsCols = await SettingsService.instance.getKdsCardGridColumns();
     final kdsOri = await SettingsService.instance.getKdsOrientation();
+    final kdsWin = await SettingsService.instance.getKdsSyncWindowMinutes();
+    final directClose = await SettingsService.instance.getDirectCloseTicket();
     if (!mounted) return;
     setState(() {
       _savedGridColumns = cols;
@@ -503,6 +524,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _draftKdsGridColumns = kdsCols;
       _savedKdsOrientation = kdsOri;
       _draftKdsOrientation = kdsOri;
+      _savedKdsSyncWindowMinutes = kdsWin;
+      _draftKdsSyncWindowMinutes = kdsWin;
+      _savedDirectCloseTicket = directClose;
+      _draftDirectCloseTicket = directClose;
       _isLoadingGrid = false;
     });
   }
@@ -510,7 +535,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool get _isGridDirty {
     final isDineIn = BusinessModuleService.instance.isDineInEnabled();
     final productDirty = _draftGridColumns != _savedGridColumns ||
-        _draftShowProductImages != _savedShowProductImages;
+        _draftShowProductImages != _savedShowProductImages ||
+        _draftKdsSyncWindowMinutes != _savedKdsSyncWindowMinutes ||
+        _draftDirectCloseTicket != _savedDirectCloseTicket;
     if (!isDineIn) return productDirty;
     return productDirty ||
         _draftOdsGridColumns != _savedOdsGridColumns ||
@@ -529,21 +556,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final okOdsCols = await SettingsService.instance.setOdsCardGridColumns(_draftOdsGridColumns);
     final okKdsCols = await SettingsService.instance.setKdsCardGridColumns(_draftKdsGridColumns);
     final okKdsOri = await SettingsService.instance.setKdsOrientation(_draftKdsOrientation);
+    final okKdsWin = await SettingsService.instance.setKdsSyncWindowMinutes(_draftKdsSyncWindowMinutes);
+    final okDirectClose = await SettingsService.instance.setDirectCloseTicket(_draftDirectCloseTicket);
     if (!mounted) return;
 
     setState(() {
       _isSavingGrid = false;
-      if (okCols && okImages && okOdsCols && okKdsCols && okKdsOri) {
+      if (okCols && okImages && okOdsCols && okKdsCols && okKdsOri && okKdsWin && okDirectClose) {
         _savedGridColumns = _draftGridColumns;
         _savedShowProductImages = _draftShowProductImages;
         _savedOdsGridColumns = _draftOdsGridColumns;
         _savedKdsGridColumns = _draftKdsGridColumns;
         _savedKdsOrientation = _draftKdsOrientation;
+        _savedKdsSyncWindowMinutes = _draftKdsSyncWindowMinutes;
+        _savedDirectCloseTicket = _draftDirectCloseTicket;
         final isDineIn = BusinessModuleService.instance.isDineInEnabled();
         _gridFeedback = _CardFeedback(
           isDineIn
-              ? 'Grid settings saved — $_draftGridColumns products/row, images ${_draftShowProductImages ? "enabled" : "hidden"}, ODS $_draftOdsGridColumns/row, KDS $_draftKdsGridColumns/row ($_draftKdsOrientation) (saved to SQLite).'
-              : 'Grid settings saved — $_draftGridColumns products/row, images ${_draftShowProductImages ? "enabled" : "hidden"} (saved to SQLite).',
+              ? 'Grid & KDS settings saved — $_draftGridColumns products/row, images ${_draftShowProductImages ? "enabled" : "hidden"}, ODS $_draftOdsGridColumns/row, KDS $_draftKdsGridColumns/row ($_draftKdsOrientation), sync window ${_draftKdsSyncWindowMinutes == 0 ? "All" : "$_draftKdsSyncWindowMinutes min"}, direct close ${_draftDirectCloseTicket ? "ON" : "OFF"}.'
+              : 'Grid & KDS settings saved — $_draftGridColumns products/row, images ${_draftShowProductImages ? "enabled" : "hidden"}, sync window ${_draftKdsSyncWindowMinutes == 0 ? "All" : "$_draftKdsSyncWindowMinutes min"}, direct close ${_draftDirectCloseTicket ? "ON" : "OFF"}.',
         );
       } else {
         _gridFeedback = const _CardFeedback(
@@ -1132,7 +1163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : (FloorPlanState.instance.currentBusinessId.isNotEmpty
             ? FloorPlanState.instance.currentBusinessId
             : await SettingsService.resolveCurrentBusinessId());
-    final baseUrl = _savedSmartOrderingUrl.isNotEmpty ? _savedSmartOrderingUrl : 'http://localhost:5173';
+    final baseUrl = _savedSmartOrderingUrl.isNotEmpty ? _savedSmartOrderingUrl : 'https://iq-smart-ordering.vercel.app';
     final fallbackUrl = SettingsService.buildSmartOrderingUrl(
       baseUrl: baseUrl,
       tableId: table.id,
@@ -1375,10 +1406,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadTaxSettings() async {
     setState(() => _isLoadingTax = true);
     final tax = await SettingsService.instance.getTaxPercentage();
+    final allowed = await SettingsService.instance.getProductBasedTaxAllowed() ||
+        BusinessModuleService.instance.isProductTaxEnabled();
+    final ptEnabled = await SettingsService.instance.getProductBasedTaxEnabled();
+    final ptMode = await SettingsService.instance.getTaxMode();
     if (!mounted) return;
     setState(() {
       _savedTaxPercentage = tax;
       _taxCtrl.text = tax.toStringAsFixed(1);
+      _taxAllowed = allowed;
+      _savedProductBasedTaxEnabled = allowed && ptEnabled;
+      _draftProductBasedTaxEnabled = allowed && ptEnabled;
+      _syncedTaxMode = ptMode;
       _isLoadingTax = false;
     });
   }
@@ -1387,8 +1426,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   bool get _isTaxDirty {
     final draft = _draftTax;
-    if (draft == null) return false;
-    return (draft - _savedTaxPercentage).abs() > 0.001;
+    final pctDirty = draft != null && (draft - _savedTaxPercentage).abs() > 0.001;
+    final ptDirty = _taxAllowed && (_draftProductBasedTaxEnabled != _savedProductBasedTaxEnabled);
+    return pctDirty || ptDirty;
   }
 
   Future<void> _saveTaxSettings() async {
@@ -1406,9 +1446,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _taxFeedback = null;
     });
 
-    late final Map<String, dynamic> res;
+    late Map<String, dynamic> res;
     try {
       res = await SettingsService.instance.saveTaxPercentage(draft);
+      if (res['success'] == true &&
+          _taxAllowed &&
+          _draftProductBasedTaxEnabled != _savedProductBasedTaxEnabled) {
+        res = await SettingsService.instance
+            .setProductBasedTaxEnabled(_draftProductBasedTaxEnabled);
+      }
     } catch (e) {
       res = ApiErrorHelper.fromException(e);
     }
@@ -1419,12 +1465,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _isSavingTax = false;
         _savedTaxPercentage = draft;
         _taxCtrl.text = draft.toStringAsFixed(1);
-        _taxFeedback = _CardFeedback('Tax rate saved — ${draft.toStringAsFixed(1)}%.');
+        _savedProductBasedTaxEnabled = _taxAllowed && _draftProductBasedTaxEnabled;
+        _syncedProductBasedTaxEnabled = _savedProductBasedTaxEnabled;
+        _syncedTaxMode = SettingsService.deriveTaxMode(
+          activeTaxGroup: _syncedActiveTaxGroup,
+          productBasedTaxAllowed: _taxAllowed,
+          productBasedTaxEnabled: _savedProductBasedTaxEnabled,
+        );
+        _taxFeedback = _CardFeedback(
+          _taxAllowed
+              ? 'Tax settings saved — ${draft.toStringAsFixed(1)}% · Product Tax ${_savedProductBasedTaxEnabled ? 'ON' : 'OFF'}.'
+              : 'Tax rate saved — ${draft.toStringAsFixed(1)}%.',
+        );
       });
     } else {
       setState(() {
         _isSavingTax = false;
         _taxFeedback = null;
+        _draftProductBasedTaxEnabled = _savedProductBasedTaxEnabled;
       });
       await showApiErrorPopupFromResult(context, res);
     }
@@ -2561,6 +2619,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : '\u2014',
                 synced: _syncedTax != null,
               ),
+              if (_syncedProductBasedTaxAllowed)
+                _syncChip(
+                  icon: Icons.sell_outlined,
+                  label: 'Product-Based Tax',
+                  value: _syncedProductBasedTaxEnabled
+                      ? 'Enabled (${SettingsService.formatTaxModeLabel(_syncedTaxMode)})'
+                      : 'Disabled (${SettingsService.formatTaxModeLabel(_syncedTaxMode)})',
+                  synced: _lastSyncedSettingsAt != null,
+                ),
               _syncChip(
                 icon: Icons.domain_rounded,
                 label: 'Floors',
@@ -2941,6 +3008,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_taxAllowed) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _draftProductBasedTaxEnabled
+                          ? const Color(0xFFF0FDF4)
+                          : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _draftProductBasedTaxEnabled
+                            ? const Color(0xFF86EFAC)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Product-Based Tax',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppConstants.posTextDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _draftProductBasedTaxEnabled
+                                        ? 'Enabled: Products with their own tax use their product-specific rate; other products fall back to ${_syncedActiveTaxGroup != null ? _syncedActiveTaxGroup!.name : 'Overall Tax'}.'
+                                        : 'Disabled: All products use ${_syncedActiveTaxGroup != null ? '${_syncedActiveTaxGroup!.name} (Tax Group Only)' : 'Overall Tax Only'}.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppConstants.posTextMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: _draftProductBasedTaxEnabled,
+                              activeThumbColor: AppConstants.posGreen,
+                              activeTrackColor: AppConstants.posGreenLight,
+                              onChanged: (val) => setState(() {
+                                _draftProductBasedTaxEnabled = val;
+                                _taxFeedback = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Active Mode: ${SettingsService.formatTaxModeLabel(SettingsService.deriveTaxMode(activeTaxGroup: _syncedActiveTaxGroup, productBasedTaxAllowed: _taxAllowed, productBasedTaxEnabled: _draftProductBasedTaxEnabled))}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.posGreenDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -3183,6 +3320,154 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ],
+                const SizedBox(height: 22),
+                const Divider(color: Color(0xFFF3F4F6), height: 1),
+                const SizedBox(height: 18),
+                // ── KDS Recovery Passing Time Window (Minutes) ──
+                Text(
+                  'KDS Ticket Passing Time Window',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'When switching Offline → Online, only send offline orders placed within the selected recent minutes to Kitchen Mode (KDS). Older orders remain saved in backend history as Closed.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppConstants.posTextMedium,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_taxAllowed) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _draftProductBasedTaxEnabled
+                          ? const Color(0xFFF0FDF4)
+                          : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _draftProductBasedTaxEnabled
+                            ? const Color(0xFF86EFAC)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Product-Based Tax',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppConstants.posTextDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _draftProductBasedTaxEnabled
+                                        ? 'Enabled: Products with their own tax use their product-specific rate; other products fall back to ${_syncedActiveTaxGroup != null ? _syncedActiveTaxGroup!.name : 'Overall Tax'}.'
+                                        : 'Disabled: All products use ${_syncedActiveTaxGroup != null ? '${_syncedActiveTaxGroup!.name} (Tax Group Only)' : 'Overall Tax Only'}.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppConstants.posTextMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: _draftProductBasedTaxEnabled,
+                              activeThumbColor: AppConstants.posGreen,
+                              activeTrackColor: AppConstants.posGreenLight,
+                              onChanged: (val) => setState(() {
+                                _draftProductBasedTaxEnabled = val;
+                                _taxFeedback = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Active Mode: ${SettingsService.formatTaxModeLabel(SettingsService.deriveTaxMode(activeTaxGroup: _syncedActiveTaxGroup, productBasedTaxAllowed: _taxAllowed, productBasedTaxEnabled: _draftProductBasedTaxEnabled))}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.posGreenDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final entry in const [
+                      (15, '15 Minutes'),
+                      (30, '30 Minutes'),
+                      (60, '60 Minutes'),
+                      (0, 'All Orders'),
+                    ])
+                      ChoiceChip(
+                        label: Text(entry.$2),
+                        selected: _draftKdsSyncWindowMinutes == entry.$1,
+                        selectedColor: const Color(0xFFF59E0B),
+                        backgroundColor: const Color(0xFFF3F4F6),
+                        labelStyle: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _draftKdsSyncWindowMinutes == entry.$1
+                              ? Colors.white
+                              : AppConstants.posTextDark,
+                        ),
+                        onSelected: (_) => setState(() {
+                          _draftKdsSyncWindowMinutes = entry.$1;
+                          _gridFeedback = null;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                const Divider(color: Color(0xFFF3F4F6), height: 1),
+                const SizedBox(height: 14),
+                // ── Direct Close Ticket on Complete Order ──
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: AppConstants.posGreen,
+                  title: Text(
+                    'Close Kitchen Ticket When Order Is Completed',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppConstants.posTextDark,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Default: ON. Applies to Dine-In orders only — completing order payment automatically closes associated kitchen tickets in the background (both online and offline). Quick Sale is unaffected.',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                  value: _draftDirectCloseTicket,
+                  onChanged: (val) => setState(() {
+                    _draftDirectCloseTicket = val;
+                    _gridFeedback = null;
+                  }),
+                ),
               ],
             ),
       footer: _isLoadingGrid
@@ -4725,7 +5010,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark),
                     onChanged: (_) => setState(() => _smartOrderingFeedback = null),
                     decoration: InputDecoration(
-                      hintText: 'e.g. http://localhost:5173',
+                      hintText: 'e.g. https://iq-smart-ordering.vercel.app',
                       filled: true,
                       fillColor: const Color(0xFFF9FAFB),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -4804,6 +5089,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posGreenDark,
                             ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (_taxAllowed) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _draftProductBasedTaxEnabled
+                          ? const Color(0xFFF0FDF4)
+                          : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _draftProductBasedTaxEnabled
+                            ? const Color(0xFF86EFAC)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Product-Based Tax',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppConstants.posTextDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _draftProductBasedTaxEnabled
+                                        ? 'Enabled: Products with their own tax use their product-specific rate; other products fall back to ${_syncedActiveTaxGroup != null ? _syncedActiveTaxGroup!.name : 'Overall Tax'}.'
+                                        : 'Disabled: All products use ${_syncedActiveTaxGroup != null ? '${_syncedActiveTaxGroup!.name} (Tax Group Only)' : 'Overall Tax Only'}.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppConstants.posTextMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: _draftProductBasedTaxEnabled,
+                              activeThumbColor: AppConstants.posGreen,
+                              activeTrackColor: AppConstants.posGreenLight,
+                              onChanged: (val) => setState(() {
+                                _draftProductBasedTaxEnabled = val;
+                                _taxFeedback = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Active Mode: ${SettingsService.formatTaxModeLabel(SettingsService.deriveTaxMode(activeTaxGroup: _syncedActiveTaxGroup, productBasedTaxAllowed: _taxAllowed, productBasedTaxEnabled: _draftProductBasedTaxEnabled))}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.posGreenDark,
                           ),
                         ),
                       ],

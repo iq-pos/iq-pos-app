@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/receipt_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/floor_table_service.dart';
 import '../services/order_service.dart';
 import '../services/product_service.dart';
@@ -80,7 +81,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
     // the live feed all along; this is the same treatment.
     _orderSub = SocketService.instance.onOrderChanged.listen(_onLiveOrder);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
-      if (!mounted) return;
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
       _scheduleDebouncedRefresh();
     });
   }
@@ -94,7 +95,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
   }
 
   void _onLiveOrder(OrderEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     // Quick Sales belong to the Kitchen In (T) board, not this one.
     if (!event.isDineIn) return;
 
@@ -299,7 +300,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
   /// - KitchenIn status: executes exact Dine-In table-cart Void functionality
   Future<void> _voidOrder(Map<String, dynamic> order) async {
     final orderId = AppConstants.parseInt(order['id']);
-    if (orderId <= 0 ||
+    if (orderId == 0 ||
         _completingIds.contains(orderId) ||
         _voidingIds.contains(orderId)) {
       return;

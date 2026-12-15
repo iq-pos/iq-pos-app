@@ -9,29 +9,29 @@ void main() {
   group('Smart Ordering URL Business ID Integration Tests', () {
     test('Table Ordering URL includes dynamic business_id', () {
       final url = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         tableId: 9,
         businessId: '988',
       );
-      expect(url, equals('http://localhost:5173/?tableId=9&business_id=988'));
+      expect(url, equals('https://iq-smart-ordering.vercel.app/?tableId=9&business_id=988'));
     });
 
     test('Table Ordering URL without business_id produces clean url', () {
       final url = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         tableId: 9,
         businessId: null,
       );
-      expect(url, equals('http://localhost:5173/?tableId=9'));
+      expect(url, equals('https://iq-smart-ordering.vercel.app/?tableId=9'));
     });
 
     test('Takeaway URL includes dynamic business_id', () {
       final url = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         mode: 'takeaway',
         businessId: '988',
       );
-      expect(url, equals('http://localhost:5173/?takeaway&business_id=988'));
+      expect(url, equals('https://iq-smart-ordering.vercel.app/?takeaway&business_id=988'));
     });
 
     test('Takeaway URL with custom baseUrl and trailing slash', () {
@@ -45,20 +45,20 @@ void main() {
 
     test('Signup URL includes dynamic business_id', () {
       final url = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         mode: 'signup',
         businessId: '988',
       );
-      expect(url, equals('http://localhost:5173/?signup&business_id=988'));
+      expect(url, equals('https://iq-smart-ordering.vercel.app/?signup&business_id=988'));
     });
 
     test('Signup URL with empty business_id produces clean url without trailing param', () {
       final url = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         mode: 'signup',
         businessId: '   ',
       );
-      expect(url, equals('http://localhost:5173/?signup'));
+      expect(url, equals('https://iq-smart-ordering.vercel.app/?signup'));
     });
 
     test('TableQrPdfService uses business_id in PDF generation', () async {
@@ -73,7 +73,7 @@ void main() {
 
       final bytes = await TableQrPdfService.instance.buildPdf(
         tables: tables,
-        baseUrl: 'http://localhost:5173',
+        baseUrl: 'https://iq-smart-ordering.vercel.app',
         businessId: '988',
       );
 

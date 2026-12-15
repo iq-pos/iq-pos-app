@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -21,6 +24,9 @@ class StoredUserRecord {
   final String? renewalDate;
   final String? updatedAt;
   final String? lastLoginAt;
+  final String? offlineCredentialHash;
+  final String? offlineSalt;
+  final String? lastOnlineAuthAt;
   final bool isActive;
   final BusinessModuleConfig? moduleConfig;
 
@@ -31,6 +37,9 @@ class StoredUserRecord {
     this.renewalDate,
     this.updatedAt,
     this.lastLoginAt,
+    this.offlineCredentialHash,
+    this.offlineSalt,
+    this.lastOnlineAuthAt,
     this.isActive = false,
     this.moduleConfig,
   });
@@ -42,6 +51,9 @@ class StoredUserRecord {
     String? renewalDate,
     String? updatedAt,
     String? lastLoginAt,
+    String? offlineCredentialHash,
+    String? offlineSalt,
+    String? lastOnlineAuthAt,
     bool? isActive,
     BusinessModuleConfig? moduleConfig,
   }) {
@@ -52,6 +64,9 @@ class StoredUserRecord {
       renewalDate: renewalDate ?? this.renewalDate,
       updatedAt: updatedAt ?? this.updatedAt,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+      offlineCredentialHash: offlineCredentialHash ?? this.offlineCredentialHash,
+      offlineSalt: offlineSalt ?? this.offlineSalt,
+      lastOnlineAuthAt: lastOnlineAuthAt ?? this.lastOnlineAuthAt,
       isActive: isActive ?? this.isActive,
       moduleConfig: moduleConfig ?? this.moduleConfig,
     );
@@ -68,6 +83,9 @@ class StoredUserRecord {
       renewalDate: row['renewal_date']?.toString(),
       updatedAt: row['updated_at']?.toString(),
       lastLoginAt: row['last_login_at']?.toString(),
+      offlineCredentialHash: row['offline_credential_hash']?.toString(),
+      offlineSalt: row['offline_salt']?.toString(),
+      lastOnlineAuthAt: row['last_online_auth_at']?.toString(),
       isActive: isActive,
       moduleConfig: BusinessModuleConfig.fromApi(businessData: row),
     );
@@ -88,7 +106,7 @@ class UserSqlite {
 
   static const String _fileName = 'pos_users.db';
   static const String tableName = 'users';
-  static const int _schemaVersion = 2;
+  static const int _schemaVersion = 3;
 
   /// Temporary directory override for persistent unit/integration tests.
   @visibleForTesting
@@ -184,6 +202,9 @@ class UserSqlite {
         module_sales_commission INTEGER NOT NULL DEFAULT 0,
         session_token TEXT,
         last_login_at TEXT,
+        offline_credential_hash TEXT,
+        offline_salt TEXT,
+        last_online_auth_at TEXT,
         is_active INTEGER NOT NULL DEFAULT 0
       )
     ''');
@@ -194,7 +215,14 @@ class UserSqlite {
       await _createSchema(db);
       final info = await db.rawQuery('PRAGMA table_info($tableName)');
       final columns = info.map((r) => r['name']?.toString()).toSet();
-      const extraTextCols = ['session_token', 'last_login_at', 'renewal_date'];
+      const extraTextCols = [
+        'session_token',
+        'last_login_at',
+        'renewal_date',
+        'offline_credential_hash',
+        'offline_salt',
+        'last_online_auth_at',
+      ];
       for (final col in extraTextCols) {
         if (!columns.contains(col)) {
           await db.execute('ALTER TABLE $tableName ADD COLUMN $col TEXT');
@@ -218,13 +246,25 @@ class UserSqlite {
   static bool _parseIsActive(dynamic raw) =>
       raw == 1 || raw == true || raw?.toString() == '1';
 
+  static String _generateSalt() {
+    final rng = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    return base64UrlEncode(bytes);
+  }
+
+  static String _hashSecret(String salt, String secret) {
+    final bytes = utf8.encode('$salt:${secret.trim()}');
+    return sha256.convert(bytes).toString();
+  }
+
   /// Inserts or updates a successfully authenticated user keyed by unique [UserModel.id].
-  /// Never removes or modifies other stored users.
+  /// Preserves previously saved offline credential hashes unless [offlineSecret] is passed.
   Future<void> upsertUser(
     UserModel user, {
     required String sessionToken,
     Map<String, dynamic>? rawUserJson,
     bool? isActive,
+    String? offlineSecret,
   }) async {
     final cleanToken = sessionToken.trim();
     if (user.id <= 0 || cleanToken.isEmpty) return;
@@ -232,22 +272,31 @@ class UserSqlite {
     await open();
     final nowIso = DateTime.now().toIso8601String();
 
+    String? existingHash = _memoryFallback[user.id]?.offlineCredentialHash;
+    String? existingSalt = _memoryFallback[user.id]?.offlineSalt;
     bool effectiveIsActive;
-    if (isActive != null) {
-      effectiveIsActive = isActive;
-    } else if (_db != null) {
+    if (_db != null) {
       final existing = await _db!.query(
         tableName,
-        columns: ['is_active'],
+        columns: ['is_active', 'offline_credential_hash', 'offline_salt'],
         where: 'id = ?',
         whereArgs: [user.id],
         limit: 1,
       );
-      effectiveIsActive = existing.isNotEmpty
-          ? _parseIsActive(existing.first['is_active'])
-          : (_memoryFallback[user.id]?.isActive ?? false);
+      if (existing.isNotEmpty) {
+        existingHash ??= existing.first['offline_credential_hash']?.toString();
+        existingSalt ??= existing.first['offline_salt']?.toString();
+      }
+      effectiveIsActive = isActive ?? (existing.isNotEmpty ? _parseIsActive(existing.first['is_active']) : (_memoryFallback[user.id]?.isActive ?? false));
     } else {
-      effectiveIsActive = _memoryFallback[user.id]?.isActive ?? false;
+      effectiveIsActive = isActive ?? (_memoryFallback[user.id]?.isActive ?? false);
+    }
+
+    String? finalHash = existingHash;
+    String? finalSalt = existingSalt;
+    if (offlineSecret != null && offlineSecret.trim().isNotEmpty) {
+      finalSalt = _generateSalt();
+      finalHash = _hashSecret(finalSalt, offlineSecret);
     }
 
     final row = <String, Object?>{
@@ -290,6 +339,9 @@ class UserSqlite {
           _boolToInt(rawUserJson?['module_sales_commission'], fallback: 0),
       'session_token': cleanToken,
       'last_login_at': nowIso,
+      'offline_credential_hash': finalHash,
+      'offline_salt': finalSalt,
+      'last_online_auth_at': nowIso,
       'is_active': effectiveIsActive ? 1 : 0,
     };
 
@@ -300,6 +352,9 @@ class UserSqlite {
       renewalDate: row['renewal_date'] as String?,
       updatedAt: row['updated_at'] as String?,
       lastLoginAt: nowIso,
+      offlineCredentialHash: finalHash,
+      offlineSalt: finalSalt,
+      lastOnlineAuthAt: nowIso,
       isActive: effectiveIsActive,
       moduleConfig: BusinessModuleConfig.fromApi(businessData: row),
     );
@@ -312,6 +367,16 @@ class UserSqlite {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+  }
+
+  /// Verifies a password/PIN secret offline against the stored salted SHA-256 hash.
+  Future<bool> verifyOfflineCredential(int userId, String secret) async {
+    final record = await getUserById(userId);
+    if (record == null) return false;
+    final salt = record.offlineSalt ?? '';
+    final hash = record.offlineCredentialHash ?? '';
+    if (salt.isEmpty || hash.isEmpty) return false;
+    return _hashSecret(salt, secret) == hash;
   }
 
   /// Marks [userId] as the sole active user (`is_active = 1`) and deactivates

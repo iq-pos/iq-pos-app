@@ -16,11 +16,12 @@ class ApiErrorHelper {
   ApiErrorHelper._();
 
   static const String standardErrorMessage =
-      'Something went wrong. Please check the internet connection and try again.';
+      'Something went wrong. Please try again.';
 
   static const String internetUnavailableTitle =
       'Internet Connection Not Available';
-  static const String internetUnavailableMessage = standardErrorMessage;
+  static const String internetUnavailableMessage =
+      'Something Went Wrong. Check your Internet Connectivity and try again.';
 
   static const String somethingWentWrongTitle = 'Something Went Wrong';
   static const String somethingWentWrongMessage = standardErrorMessage;
@@ -63,6 +64,7 @@ class ApiErrorHelper {
     'error connecting to server',
     'network error',
     'connection error',
+    'check your internet connectivity',
     'check your internet connection',
     'check your network connection',
     'check your connection',
@@ -123,11 +125,12 @@ class ApiErrorHelper {
     'sqlstate',
     'sqlmessage',
     'sequelize',
-    'er_',
     'syntaxerror',
     'typeerror',
     'exception:',
   ];
+
+  static final RegExp _mysqlErrorCodePattern = RegExp(r'\bER_[A-Z0-9_]+');
 
   static bool _containsAny(String text, List<String> needles) {
     final lower = text.toLowerCase();
@@ -137,10 +140,13 @@ class ApiErrorHelper {
     return false;
   }
 
-  /// Returns true when [message] matches the standardized error string exactly.
+  /// Returns true when [message] matches the standardized error or connectivity string.
   static bool isStandardErrorMessage(String? message) {
     if (message == null) return false;
-    return message.trim() == standardErrorMessage;
+    final trimmed = message.trim();
+    return trimmed == standardErrorMessage ||
+        trimmed == internetUnavailableMessage ||
+        trimmed == somethingWentWrongMessage;
   }
 
   /// Returns true when [error] indicates the device is offline or cannot reach
@@ -168,6 +174,7 @@ class ApiErrorHelper {
     final trimmed = message.trim();
     if (trimmed.isEmpty) return false;
     if (_containsAny(trimmed, _technicalKeywords)) return true;
+    if (_mysqlErrorCodePattern.hasMatch(trimmed)) return true;
     if (RegExp(r'^(HTTP|Status)\s+\d{3}$', caseSensitive: false)
         .hasMatch(trimmed)) {
       return true;
@@ -191,6 +198,8 @@ class ApiErrorHelper {
     return isStandardErrorMessage(trimmed) ||
         isOfflineMessage(trimmed) ||
         isTechnicalErrorMessage(trimmed) ||
+        trimmed ==
+            'Something went wrong. Please check the internet connection and try again.' ||
         trimmed == 'Unable to complete your request right now. Please try again.' ||
         trimmed == 'Please check your internet connection and try again.' ||
         trimmed == 'Internet connection is unavailable.' ||
@@ -225,11 +234,20 @@ class ApiErrorHelper {
     int? statusCode,
     bool isConnectivityError = false,
   }) {
-    if (isConnectivityError || (statusCode != null && statusCode >= 500)) {
+    if (isConnectivityError) {
+      return internetUnavailableMessage;
+    }
+    if (statusCode != null && statusCode >= 500) {
       return standardErrorMessage;
     }
     final trimmed = rawMessage?.trim() ?? '';
-    if (trimmed.isEmpty || shouldShowStandardError(trimmed)) {
+    if (trimmed.isEmpty) {
+      return standardErrorMessage;
+    }
+    if (isOfflineMessage(trimmed) || trimmed == internetUnavailableMessage) {
+      return internetUnavailableMessage;
+    }
+    if (shouldShowStandardError(trimmed)) {
       return standardErrorMessage;
     }
     return trimmed;
@@ -258,7 +276,9 @@ class ApiErrorHelper {
       'offline': offline,
       'errorType': offline ? 'offline' : 'api_error',
       'isStandardError': true,
-      'message': standardErrorMessage,
+      'message': offline
+          ? internetUnavailableMessage
+          : somethingWentWrongMessage,
       ...?extra,
     };
   }

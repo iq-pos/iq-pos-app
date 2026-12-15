@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
+import '../data/order_sqlite.dart';
 import '../models/coupon_model.dart';
 import '../models/tax_model.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/order_pricing.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 class CouponFetchResult {
@@ -41,9 +43,22 @@ class CouponService {
   /// Fetches all currently Active, in-date, in-time, and in-stock coupons
   /// for the logged-in business.
   Future<CouponFetchResult> fetchAvailableCoupons() async {
+    final bizId = await AuthService.instance.getBusinessId();
+    final locId = await AuthService.instance.getLocationId();
+
+    if (AppModeController.instance.isOfflineMode) {
+      final cachedRaw = await OrderSqlite.instance.getCachedCoupons(
+        businessId: bizId ?? '',
+        locationId: locId ?? 0,
+      );
+      final cached = cachedRaw
+          .map(CouponModel.fromJson)
+          .where((c) => c.isActive && c.remainingQuantity > 0)
+          .toList();
+      return CouponFetchResult(success: true, coupons: cached);
+    }
+
     try {
-      final bizId = await AuthService.instance.getBusinessId();
-      final locId = await AuthService.instance.getLocationId();
       final qParams = <String>[
         if (bizId != null && bizId.isNotEmpty)
           'business_id=${Uri.encodeComponent(bizId)}',
@@ -59,10 +74,18 @@ class CouponService {
 
       if (decoded['success'] == true) {
         final rawList = decoded['coupons'] as List<dynamic>? ?? [];
-        final coupons = rawList
+        final rawMaps = rawList
             .whereType<Map>()
-            .map((e) => CouponModel.fromJson(Map<String, dynamic>.from(e)))
+            .map((e) => Map<String, dynamic>.from(e))
             .toList();
+        if (bizId != null && bizId.isNotEmpty) {
+          await OrderSqlite.instance.saveCouponsCache(
+            businessId: bizId,
+            locationId: locId ?? 0,
+            coupons: rawMaps,
+          );
+        }
+        final coupons = rawMaps.map(CouponModel.fromJson).toList();
         return CouponFetchResult(success: true, coupons: coupons);
       }
 
@@ -71,11 +94,12 @@ class CouponService {
         coupons: const [],
         message: decoded['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
       );
-    } catch (_) {
-      return const CouponFetchResult(
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return CouponFetchResult(
         success: false,
-        coupons: [],
-        message: ApiErrorHelper.standardErrorMessage,
+        coupons: const [],
+        message: err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
       );
     }
   }
@@ -97,6 +121,23 @@ class CouponService {
     TaxGroupModel? taxGroup,
     List<OrderPricingItem>? items,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _validateCouponOffline(
+        couponCode: couponCode,
+        couponId: couponId,
+        quantity: quantity,
+        existingCoupons: existingCoupons,
+        subtotal: subtotal,
+        totalQuantity: totalQuantity,
+        normalDiscountType: normalDiscountType,
+        normalDiscountValue: normalDiscountValue,
+        normalDiscountAmount: normalDiscountAmount,
+        taxPercentage: taxPercentage,
+        taxGroup: taxGroup,
+        items: items,
+      );
+    }
+
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -181,7 +222,8 @@ class CouponService {
           ok: false,
           errorCode: response.statusCode >= 500 ? 'SERVER_ERROR' : 'INVALID_RESPONSE',
           title: 'Unable to Verify Coupon',
-          message: ApiErrorHelper.standardErrorMessage,
+          message: decoded['message']?.toString() ??
+              ApiErrorHelper.standardErrorMessage,
         );
       }
 
@@ -206,14 +248,129 @@ class CouponService {
             ? AppConstants.parseDouble(decoded['coupon_discount_amount'])
             : null,
       );
-    } catch (_) {
-      return const CouponValidationResult(
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return CouponValidationResult(
         ok: false,
-        errorCode: 'NETWORK_ERROR',
+        errorCode: err['offline'] == true ? 'NETWORK_ERROR' : 'API_ERROR',
         title: 'Unable to Verify Coupon',
-        message: ApiErrorHelper.standardErrorMessage,
+        message: err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
       );
     }
+  }
+
+  Future<CouponValidationResult> _validateCouponOffline({
+    String? couponCode,
+    int? couponId,
+    int quantity = 1,
+    List<AppliedCouponEntry> existingCoupons = const [],
+    required double subtotal,
+    required int totalQuantity,
+    required String normalDiscountType,
+    required double normalDiscountValue,
+    double? normalDiscountAmount,
+    required double taxPercentage,
+    TaxGroupModel? taxGroup,
+    List<OrderPricingItem>? items,
+  }) async {
+    final bizId = await AuthService.instance.getBusinessId() ?? '';
+    final locId = await AuthService.instance.getLocationId() ?? 0;
+    final cachedRaw = await OrderSqlite.instance.getCachedCoupons(
+      businessId: bizId,
+      locationId: locId,
+    );
+    final normalizedCode = CouponModel.normalizeCouponCode(couponCode);
+
+    CouponModel? match;
+    for (final raw in cachedRaw) {
+      final candidate = CouponModel.fromJson(raw);
+      if (couponId != null && couponId > 0 && candidate.id == couponId) {
+        match = candidate;
+        break;
+      }
+      if (normalizedCode.isNotEmpty &&
+          CouponModel.normalizeCouponCode(candidate.couponCode) ==
+              normalizedCode) {
+        match = candidate;
+        break;
+      }
+    }
+
+    if (match == null) {
+      return const CouponValidationResult(
+        ok: false,
+        errorCode: 'COUPON_NOT_FOUND',
+        title: 'Coupon Not Found Offline',
+        message:
+            'This coupon is not in the local offline cache or does not exist.',
+      );
+    }
+
+    if (!match.isActive) {
+      return const CouponValidationResult(
+        ok: false,
+        errorCode: 'COUPON_INACTIVE',
+        title: 'Coupon Inactive',
+        message: 'This coupon is currently inactive.',
+      );
+    }
+
+    final reqQty = quantity < 1 ? 1 : quantity;
+    if (match.remainingQuantity < reqQty) {
+      return CouponValidationResult(
+        ok: false,
+        errorCode: 'INSUFFICIENT_COUPON_STOCK',
+        title: 'Coupon Limit Reached',
+        message:
+            'Only ${match.remainingQuantity} unit(s) remaining for ${match.couponName}.',
+      );
+    }
+
+    if (subtotal + 0.001 < match.minPurchaseAmount) {
+      return CouponValidationResult(
+        ok: false,
+        errorCode: 'MIN_PURCHASE_NOT_MET',
+        title: 'Minimum Purchase Required',
+        message:
+            'Minimum purchase of ${match.minPurchaseAmount.toStringAsFixed(2)} is required.',
+      );
+    }
+
+    if (totalQuantity < match.minQuantity) {
+      return CouponValidationResult(
+        ok: false,
+        errorCode: 'MIN_QUANTITY_NOT_MET',
+        title: 'Minimum Items Required',
+        message:
+            'At least ${match.minQuantity} item(s) are required for this coupon.',
+      );
+    }
+
+    final combined = <AppliedCouponEntry>[
+      ...existingCoupons,
+      AppliedCouponEntry(coupon: match, quantity: reqQty),
+    ];
+    final pricing = OrderPricing.computeTotals(
+      subtotal: subtotal,
+      normalDiscountType: normalDiscountType,
+      normalDiscountValue: normalDiscountValue,
+      normalDiscountAmountOverride: normalDiscountAmount,
+      taxPercentage: taxPercentage,
+      taxGroup: taxGroup,
+      coupons: combined,
+      items: items,
+    );
+
+    return CouponValidationResult(
+      ok: true,
+      title: 'Coupon Applied (Offline)',
+      message: 'Coupon "${match.couponName}" applied from local offline cache.',
+      coupon: match,
+      pricing: pricing,
+      remainingEligibleAmount: pricing.remainingEligibleAmount,
+      existingDiscountAmount: pricing.normalDiscountAmount,
+      couponDiscountAmount: pricing.couponDiscountAmount,
+    );
   }
 }
 

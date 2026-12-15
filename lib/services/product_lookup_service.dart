@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../data/product_repository.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 // ══════════════════════════════════════════════════════
@@ -52,20 +54,31 @@ import 'auth_service.dart';
 /// means go and add the product.
 class BarcodeLookupResult {
   final ProductModel? product;
+  final ProductVariationModel? matchedVariation;
 
   /// Set when the lookup could not be completed at all.
   final String? error;
 
-  const BarcodeLookupResult._({this.product, this.error});
+  const BarcodeLookupResult._({
+    this.product,
+    this.matchedVariation,
+    this.error,
+  });
 
-  const BarcodeLookupResult.found(ProductModel product)
-      : this._(product: product);
+  const BarcodeLookupResult.found(
+    ProductModel product, {
+    ProductVariationModel? matchedVariation,
+  }) : this._(
+          product: product,
+          matchedVariation: matchedVariation,
+        );
 
   const BarcodeLookupResult.notFound() : this._();
 
   const BarcodeLookupResult.failed(String message) : this._(error: message);
 
   bool get isFound => product != null;
+  bool get isVariationMatch => product != null && matchedVariation != null;
   bool get isNotFound => product == null && error == null;
   bool get hasError => error != null;
 }
@@ -106,7 +119,7 @@ class ProductLookupService {
   /// six. Only hits are cached: a miss is the case an operator fixes by adding
   /// the product, and caching it would keep the till saying "not found" after
   /// they had.
-  final Map<String, ProductModel> _cache = {};
+  final Map<String, ProductScanMatch> _cache = {};
 
   /// Short, because a scan sits between the cashier's hand and the bag.
   ///
@@ -114,13 +127,18 @@ class ProductLookupService {
   /// already scanned again by then.
   static const Duration _timeout = Duration(seconds: 6);
 
-  /// Resolves a scanned barcode to the product that carries it.
+  /// Resolves a scanned barcode to the product (and matched variation, if any).
   Future<BarcodeLookupResult> findByBarcode(String barcode) async {
     final code = barcode.trim();
     if (code.isEmpty) return const BarcodeLookupResult.notFound();
 
     final cached = _cache[code];
-    if (cached != null) return BarcodeLookupResult.found(cached);
+    if (cached != null) {
+      return BarcodeLookupResult.found(
+        cached.product,
+        matchedVariation: cached.matchedVariation,
+      );
+    }
 
     // The device first. A synced till holds the product already, and reading it
     // from SQLite is what keeps a scan instant — and what keeps it working at
@@ -128,7 +146,14 @@ class ProductLookupService {
     final local = await _findLocally(code);
     if (local != null) {
       _cache[code] = local;
-      return BarcodeLookupResult.found(local);
+      return BarcodeLookupResult.found(
+        local.product,
+        matchedVariation: local.matchedVariation,
+      );
+    }
+
+    if (AppModeController.instance.isOfflineMode) {
+      return const BarcodeLookupResult.notFound();
     }
 
     try {
@@ -179,8 +204,24 @@ class ProductLookupService {
       if (raw is! Map) return const BarcodeLookupResult.notFound();
 
       final product = ProductModel.fromJson(Map<String, dynamic>.from(raw));
-      _cache[code] = product;
-      return BarcodeLookupResult.found(product);
+      ProductVariationModel? matchedVar;
+      final rawMatchedVar = body['matched_variation'];
+      if (rawMatchedVar is Map) {
+        matchedVar = ProductVariationModel.fromJson(
+          Map<String, dynamic>.from(rawMatchedVar),
+        );
+      } else if (body['match_type']?.toString() == 'variation') {
+        matchedVar = product.findVariationByScanCode(code);
+      }
+
+      _cache[code] = ProductScanMatch(
+        product: product,
+        matchedVariation: matchedVar,
+      );
+      return BarcodeLookupResult.found(
+        product,
+        matchedVariation: matchedVar,
+      );
     } catch (e) {
       final errMap = ApiErrorHelper.fromException(e);
       return BarcodeLookupResult.failed(
@@ -195,10 +236,10 @@ class ProductLookupService {
   /// unreadable credentials, a cache that cannot open, a platform with no
   /// SQLite at all — comes back null, and the lookup carries on to the API
   /// exactly as it did before this step existed.
-  Future<ProductModel?> _findLocally(String code) async {
+  Future<ProductScanMatch?> _findLocally(String code) async {
     try {
       final businessId = await resolveBusinessId();
-      return await repository.findCachedByScanCode(businessId, code);
+      return await repository.findCachedScanMatchByCode(businessId, code);
     } catch (error) {
       debugPrint('Local barcode lookup unavailable: $error');
       return null;

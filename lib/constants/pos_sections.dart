@@ -12,7 +12,9 @@ enum PosSection {
   kitchenIn,
   kitchenInT,
   smartOrdering,
+  delivery,
   salesHistory,
+  offlineSalesHistory,
   cashShifts,
   inventory,
   categories,
@@ -46,8 +48,12 @@ extension PosSectionInfo on PosSection {
         return 'Kitchen In (T)';
       case PosSection.smartOrdering:
         return 'Smart Ordering';
+      case PosSection.delivery:
+        return 'Delivery';
       case PosSection.salesHistory:
         return 'Sales History';
+      case PosSection.offlineSalesHistory:
+        return 'Offline Sales History';
       case PosSection.cashShifts:
         return 'Cash Register Shifts';
       case PosSection.inventory:
@@ -95,8 +101,12 @@ extension PosSectionInfo on PosSection {
         return Icons.tablet_mac_rounded;
       case PosSection.smartOrdering:
         return Icons.smartphone_rounded;
+      case PosSection.delivery:
+        return Icons.delivery_dining_rounded;
       case PosSection.salesHistory:
         return Icons.history_rounded;
+      case PosSection.offlineSalesHistory:
+        return Icons.offline_pin_rounded;
       case PosSection.cashShifts:
         return Icons.account_balance_wallet_rounded;
       case PosSection.inventory:
@@ -139,6 +149,7 @@ const List<PosSection> kSidebarPrimarySections = [
   PosSection.kitchenIn,
   PosSection.kitchenInT,
   PosSection.smartOrdering,
+  PosSection.delivery,
 ];
 
 /// Secondary sections, pinned to the bottom of the sidebar in a tinted group.
@@ -162,6 +173,7 @@ const List<PosSection> kHeaderSettingsSections = [
   PosSection.terminals,
   PosSection.cashShifts,
   PosSection.salesHistory,
+  PosSection.offlineSalesHistory,
   PosSection.inventory,
   PosSection.categories,
   PosSection.reports,

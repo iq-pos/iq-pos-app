@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
 import '../services/order_service.dart';
 import '../services/settings_service.dart';
 import '../services/socket_service.dart';
@@ -24,7 +25,7 @@ import '../widgets/api_error_toaster.dart';
 //  Completed / Cancelled) is NEVER touched here.
 // ══════════════════════════════════════════════════════
 
-enum OdsModeTab { dineIn, quickSale, both }
+enum OdsModeTab { dineIn, quickSale, delivery, both }
 
 // ── Colour tokens ──────────────────────────────────────
 // Preparing column — amber/orange
@@ -70,6 +71,7 @@ class _OdsScreenState extends State<OdsScreen> {
   StreamSubscription<KitchenTicketEvent>? _readySub;
   StreamSubscription<KitchenTicketEvent>? _closedSub;
   StreamSubscription<DateTime?>? _reconnectedSub;
+  StreamSubscription<Map<String, dynamic>>? _batchSyncedSub;
   int _fetchSeq = 0;
 
   @override
@@ -97,6 +99,7 @@ class _OdsScreenState extends State<OdsScreen> {
     _readySub?.cancel();
     _closedSub?.cancel();
     _reconnectedSub?.cancel();
+    _batchSyncedSub?.cancel();
     super.dispose();
   }
 
@@ -108,7 +111,14 @@ class _OdsScreenState extends State<OdsScreen> {
     _readySub   = SocketService.instance.onTicketReady.listen(_onTicketReady);
     _closedSub  = SocketService.instance.onTicketClosed.listen(_onTicketClosed);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
-      if (mounted) _fetchTickets(showSpinner: false);
+      if (mounted && !AppModeController.instance.isOfflineMode) {
+        _fetchTickets(showSpinner: false);
+      }
+    });
+    _batchSyncedSub = SocketService.instance.onTicketsBatchSynced.listen((_) {
+      if (mounted && !AppModeController.instance.isOfflineMode) {
+        _fetchTickets(showSpinner: false);
+      }
     });
   }
 
@@ -116,12 +126,12 @@ class _OdsScreenState extends State<OdsScreen> {
   /// Deduplicates across both Preparing and Ready by ticketId and orderId so
   /// the same order is NEVER displayed in both sections.
   void _onTicketCreated(KitchenTicketEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     if (!_matchesTab(event.orderType)) return;
 
     setState(() {
-      _preparing.removeWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
-      _ready.removeWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
+      _preparing.removeWhere((t) => _matchesTicket(t, event));
+      _ready.removeWhere((t) => _matchesTicket(t, event));
       _preparing.insert(0, _ticketFromEvent(event, 'KitchenIn'));
       _busyTicketIds.remove(event.ticketId);
     });
@@ -129,9 +139,9 @@ class _OdsScreenState extends State<OdsScreen> {
 
   /// A ticket moved to Ready — shift it from Preparing to Ready.
   void _onTicketReady(KitchenTicketEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     setState(() {
-      final pIdx = _preparing.indexWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
+      final pIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
       Map<String, dynamic> ticket;
       if (pIdx >= 0) {
         ticket = Map<String, dynamic>.from(_preparing[pIdx]);
@@ -143,7 +153,7 @@ class _OdsScreenState extends State<OdsScreen> {
         ticket = _ticketFromEvent(event, 'Ready');
       }
       ticket['kitchen_ticket_status'] = 'Ready';
-      _ready.removeWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
+      _ready.removeWhere((t) => _matchesTicket(t, event));
       _ready.insert(0, ticket);
       _busyTicketIds.remove(event.ticketId);
     });
@@ -151,10 +161,10 @@ class _OdsScreenState extends State<OdsScreen> {
 
   /// A ticket was closed — remove it from both Ready and Preparing.
   void _onTicketClosed(KitchenTicketEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     setState(() {
-      _preparing.removeWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
-      _ready.removeWhere((t) => _ticketId(t) == event.ticketId || _orderId(t) == event.orderId);
+      _preparing.removeWhere((t) => _matchesTicket(t, event));
+      _ready.removeWhere((t) => _matchesTicket(t, event));
       _busyTicketIds.remove(event.ticketId);
     });
   }
@@ -167,10 +177,25 @@ class _OdsScreenState extends State<OdsScreen> {
   int _orderId(Map<String, dynamic> t) =>
       AppConstants.parseInt(t['order_id']);
 
+  int _deliveryOrderId(Map<String, dynamic> t) =>
+      AppConstants.parseInt(t['delivery_order_id']);
+
+  bool _matchesTicket(Map<String, dynamic> t, KitchenTicketEvent event) {
+    final tId = _ticketId(t);
+    if (event.ticketId > 0 && tId == event.ticketId) return true;
+    final dId = _deliveryOrderId(t);
+    final evDelId = event.deliveryOrderId ?? 0;
+    if (evDelId > 0 && dId == evDelId) return true;
+    final oId = _orderId(t);
+    if (event.orderId > 0 && dId == 0 && oId == event.orderId) return true;
+    return false;
+  }
+
   bool _matchesTab(String orderType) {
     switch (_activeTab) {
       case OdsModeTab.dineIn:     return orderType == 'DineIn';
       case OdsModeTab.quickSale:  return orderType == 'QuickSale';
+      case OdsModeTab.delivery:   return orderType == 'Delivery';
       case OdsModeTab.both:       return true;
     }
   }
@@ -189,11 +214,13 @@ class _OdsScreenState extends State<OdsScreen> {
     try {
       final orderType = _activeTab == OdsModeTab.both
           ? ''
-          : (_activeTab == OdsModeTab.dineIn ? 'DineIn' : 'QuickSale');
+          : (_activeTab == OdsModeTab.dineIn
+              ? 'DineIn'
+              : (_activeTab == OdsModeTab.delivery ? 'Delivery' : 'QuickSale'));
 
       final results = await Future.wait([
-        OrderService.instance.getKitchenTickets(status: 'KitchenIn', orderType: orderType),
-        OrderService.instance.getKitchenTickets(status: 'Ready',     orderType: orderType),
+        OrderService.instance.getKitchenTickets(status: 'KitchenIn', orderType: orderType, page: 1, limit: 50),
+        OrderService.instance.getKitchenTickets(status: 'Ready',     orderType: orderType, page: 1, limit: 50),
       ]);
 
       if (!mounted || seq != _fetchSeq) return;
@@ -210,24 +237,33 @@ class _OdsScreenState extends State<OdsScreen> {
               .toList()
           : <Map<String, dynamic>>[];
 
-      // Deduplicate Preparing by order_id
+      // Deduplicate Preparing by order_id / delivery_order_id
       final prepOrderIds = <int>{};
+      final prepDeliveryIds = <int>{};
       final dedupPrep = <Map<String, dynamic>>[];
       for (final t in rawPrep) {
+        final dId = _deliveryOrderId(t);
         final oId = _orderId(t);
-        if (oId > 0 && prepOrderIds.contains(oId)) continue;
-        if (oId > 0) prepOrderIds.add(oId);
+        if (dId > 0) {
+          if (!prepDeliveryIds.add(dId)) continue;
+        } else if (oId > 0) {
+          if (!prepOrderIds.add(oId)) continue;
+        }
         dedupPrep.add(t);
       }
 
-      // Deduplicate Ready by order_id and exclude any orders already in Preparing
+      // Deduplicate Ready by order_id / delivery_order_id and exclude any orders already in Preparing
       final readyOrderIds = <int>{};
+      final readyDeliveryIds = <int>{};
       final dedupReady = <Map<String, dynamic>>[];
       for (final t in rawReady) {
+        final dId = _deliveryOrderId(t);
         final oId = _orderId(t);
-        if (oId > 0 && prepOrderIds.contains(oId)) continue; // Never in both!
-        if (oId > 0 && readyOrderIds.contains(oId)) continue;
-        if (oId > 0) readyOrderIds.add(oId);
+        if (dId > 0) {
+          if (prepDeliveryIds.contains(dId) || !readyDeliveryIds.add(dId)) continue;
+        } else if (oId > 0) {
+          if (prepOrderIds.contains(oId) || !readyOrderIds.add(oId)) continue; // Never in both!
+        }
         dedupReady.add(t);
       }
 
@@ -323,13 +359,17 @@ class _OdsScreenState extends State<OdsScreen> {
 
   List<Map<String, dynamic>> get _filteredPreparing {
     if (_activeTab == OdsModeTab.both) return _preparing;
-    final type = _activeTab == OdsModeTab.dineIn ? 'DineIn' : 'QuickSale';
+    final type = _activeTab == OdsModeTab.dineIn
+        ? 'DineIn'
+        : (_activeTab == OdsModeTab.delivery ? 'Delivery' : 'QuickSale');
     return _preparing.where((t) => t['order_type'] == type).toList();
   }
 
   List<Map<String, dynamic>> get _filteredReady {
     if (_activeTab == OdsModeTab.both) return _ready;
-    final type = _activeTab == OdsModeTab.dineIn ? 'DineIn' : 'QuickSale';
+    final type = _activeTab == OdsModeTab.dineIn
+        ? 'DineIn'
+        : (_activeTab == OdsModeTab.delivery ? 'Delivery' : 'QuickSale');
     return _ready.where((t) => t['order_type'] == type).toList();
   }
 
@@ -371,6 +411,10 @@ class _OdsScreenState extends State<OdsScreen> {
       ..._preparing.where((t) => t['order_type'] == 'QuickSale'),
       ..._ready.where((t) => t['order_type'] == 'QuickSale'),
     ].length;
+    final deliveryCount = [
+      ..._preparing.where((t) => t['order_type'] == 'Delivery'),
+      ..._ready.where((t) => t['order_type'] == 'Delivery'),
+    ].length;
     final bothCount = _preparing.length + _ready.length;
 
     return Container(
@@ -389,8 +433,6 @@ class _OdsScreenState extends State<OdsScreen> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isCompact = constraints.maxWidth < 1150;
-
           final exitBtn = OutlinedButton.icon(
             onPressed: () => Navigator.of(context).pop(),
             icon:  const Icon(Icons.fullscreen_exit_rounded, size: 20, color: AppConstants.posTextDark),
@@ -452,6 +494,14 @@ class _OdsScreenState extends State<OdsScreen> {
                   count:       qsCount,
                   icon:        Icons.shopping_bag_rounded,
                   activeColor: _kQsAccent,
+                ),
+                const SizedBox(width: 4),
+                _buildTabButton(
+                  tab:         OdsModeTab.delivery,
+                  label:       'Delivery',
+                  count:       deliveryCount,
+                  icon:        Icons.delivery_dining_rounded,
+                  activeColor: AppConstants.posGreenDark,
                 ),
                 const SizedBox(width: 4),
                 _buildTabButton(
@@ -769,6 +819,7 @@ class _OdsScreenState extends State<OdsScreen> {
     final tableName = ticket['table_name']   as String?;
     final customerName = ticket['customer_name'] as String?;
     final isDineIn  = orderType == 'DineIn';
+    final isDelivery = orderType == 'Delivery' || _deliveryOrderId(ticket) > 0;
     final isBusy    = _busyTicketIds.contains(ticketId);
 
     final border = isReady ? _kReadyBorder : _kPrepBorder;
@@ -778,7 +829,9 @@ class _OdsScreenState extends State<OdsScreen> {
 
     final subLabel = isDineIn
         ? (tableName?.isNotEmpty == true ? tableName! : 'Table —')
-        : (customerName?.isNotEmpty == true ? customerName! : 'Quick Sale');
+        : isDelivery
+            ? (customerName?.isNotEmpty == true ? 'Delivery · $customerName' : 'Delivery')
+            : (customerName?.isNotEmpty == true ? customerName! : 'Quick Sale');
 
     return Material(
       color: Colors.transparent,

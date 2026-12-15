@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_mode_controller.dart';
 import 'notification_sound.dart';
 import 'socket_service.dart';
 import 'terminal_service.dart';
@@ -113,6 +114,7 @@ class NotificationCenter extends ChangeNotifier {
   }
 
   void _handle(OrderEvent event) {
+    if (AppModeController.instance.isOfflineMode) return;
     // Orders rung at the counter are not news to the counter. `onOrderCreated`
     // already drops this terminal's own; this drops a second Primary's too, so
     // the list stays focused on Sub-Terminal and Smart Ordering arrivals.

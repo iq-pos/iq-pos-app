@@ -5,6 +5,7 @@ import '../models/receipt_model.dart';
 import '../models/receipt_routing_model.dart';
 import '../printing/esc_pos.dart';
 import '../services/order_service.dart';
+import '../services/app_mode_controller.dart';
 import '../services/print_gate.dart';
 import '../services/printer_service.dart';
 import '../services/receipt_service.dart';
@@ -141,6 +142,7 @@ class ReceiptAutoPrint {
   /// Recovers customer receipts for external Completed orders that settled while
   /// Socket.IO was disconnected since [disconnectedAt] without touching old history.
   Future<void> _syncMissedCompletedOrders(DateTime? disconnectedAt) async {
+    if (AppModeController.instance.isOfflineMode) return;
     if (!_running || _isSyncingReconnect || disconnectedAt == null) return;
     final currentTerminal = TerminalService.instance.current;
     if (currentTerminal == null || !currentTerminal.isPrimary) return;
@@ -201,6 +203,7 @@ class ReceiptAutoPrint {
   // ── Core logic ────────────────────────────────────────────────────────────
 
   Future<void> _handleEvent(OrderEvent event) async {
+    if (AppModeController.instance.isOfflineMode) return;
     // Only the Primary terminal auto-prints customer receipts for external orders;
     // Sub-terminals stay silent.
     final currentTerminal = TerminalService.instance.current;

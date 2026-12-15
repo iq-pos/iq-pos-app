@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 /// Service to handle POS customer lookups and quick-add customer registration.
@@ -18,6 +19,14 @@ class CustomerService {
   /// Fast lookup of customer by phone number using backend index.
   /// Returns a map with { 'success': bool, 'found': bool, 'customer': { 'name': ..., 'phone': ... } }
   Future<Map<String, dynamic>> lookupCustomer(String phone) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'found': false,
+        'offline_mode': true,
+        'message': 'Customer lookup is unavailable in Offline Mode.',
+      };
+    }
     final cleanPhone = phone.trim();
     if (cleanPhone.isEmpty) {
       return {'success': false, 'found': false, 'message': 'Phone number is required.'};
@@ -51,6 +60,13 @@ class CustomerService {
 
   /// Quick add or register a customer from POS.
   Future<Map<String, dynamic>> addCustomer({required String name, required String phone}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Customer registration is unavailable in Offline Mode.',
+      };
+    }
     final cleanPhone = phone.trim();
     final cleanName = name.trim();
     if (cleanPhone.isEmpty) {
@@ -85,6 +101,13 @@ class CustomerService {
     required double amount,
     required String paymentMethod,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Customer credit top-up is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -111,6 +134,14 @@ class CustomerService {
 
   /// Get credit top-up transactions for a customer
   Future<Map<String, dynamic>> getCreditTransactions(int customerId) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'transactions': const <dynamic>[],
+        'message': 'Customer credit history is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();

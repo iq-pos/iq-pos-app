@@ -216,7 +216,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-      expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+      expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
       expect(find.textContaining('ClientException'), findsNothing);
       expect(find.textContaining('SocketException'), findsNothing);
 
@@ -340,7 +340,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-      expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+      expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
       expect(find.textContaining('ClientException'), findsNothing);
 
       await tester.tap(find.byKey(const Key('api_error_toaster_close')));
@@ -420,7 +420,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-      expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+      expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
       expect(find.textContaining('ClientException'), findsNothing);
       await tester.tap(find.byKey(const Key('api_error_toaster_close')));
       await tester.pumpAndSettle();
@@ -492,7 +492,7 @@ void main() {
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-      expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+      expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
       expect(find.textContaining('ClientException'), findsNothing);
       await tester.tap(find.byKey(const Key('api_error_toaster_close')));
       await tester.pumpAndSettle();
@@ -540,7 +540,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        textFieldByHint('e.g. http://localhost:5173'),
+        textFieldByHint('e.g. https://iq-smart-ordering.vercel.app'),
         'https://order.example.com',
       );
       await tester.pump();
@@ -552,7 +552,7 @@ void main() {
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-      expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+      expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
       expect(find.textContaining('ClientException'), findsNothing);
       await tester.tap(find.byKey(const Key('api_error_toaster_close')));
       await tester.pumpAndSettle();

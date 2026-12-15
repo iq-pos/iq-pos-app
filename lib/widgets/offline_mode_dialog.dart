@@ -1,0 +1,1257 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
+import '../services/offline_sync_service.dart';
+
+/// Opens the confirmation modal when clicking the Header Online / Offline Mode
+/// switch, handling explicit mode switching and Offline -> Online batch sync.
+Future<void> showSwitchPosModeDialog(
+  BuildContext context, {
+  VoidCallback? onOpenOfflineHistory,
+}) async {
+  final isOffline = AppModeController.instance.isOfflineMode;
+  final pendingCount = AppModeController.instance.pendingQueueCount.value;
+  final failedCount = AppModeController.instance.failedQueueCount.value;
+  final omittedCount = AppModeController.instance.omittedConflictCount.value;
+
+  final chosenMode = await showDialog<PosConnectionMode>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    builder: (ctx) => _SwitchPosModeDialog(
+      currentlyOffline: isOffline,
+      pendingCount: pendingCount,
+      failedCount: failedCount,
+      omittedCount: omittedCount,
+    ),
+  );
+
+  if (chosenMode == null || !context.mounted) return;
+
+  if (chosenMode == PosConnectionMode.offline) {
+    await AppModeController.instance.setOfflineMode();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Switched to Offline Mode. Orders are stored locally in SQLite until you return Online.',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          backgroundColor: const Color(0xFFB45309),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    return;
+  }
+
+  if (chosenMode == PosConnectionMode.online) {
+    final report = await showDialog<OfflineSyncReport>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (_) => const _OfflineSyncProgressDialog(),
+    );
+
+    if (!context.mounted || report == null) return;
+
+    if (!report.switchedToOnline) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.5),
+        builder: (ctx) => _UnableToSwitchOnlineDialog(
+          message: report.message,
+          onOpenOfflineHistory: onOpenOfflineHistory,
+        ),
+      );
+      return;
+    }
+
+    if (report.omittedCount > 0 || report.failedCount > 0) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.5),
+        builder: (ctx) => OfflineSyncNoticesDialog(
+          report: report,
+          onOpenOfflineHistory: onOpenOfflineHistory,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              report.message,
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: AppConstants.posGreen,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+    }
+  }
+}
+
+/// Summary popup shown after switching Online when one or more offline orders
+/// were omitted due to online/sub-terminal conflicts or failed to sync.
+class OfflineSyncNoticesDialog extends StatelessWidget {
+  final OfflineSyncReport report;
+  final VoidCallback? onOpenOfflineHistory;
+
+  const OfflineSyncNoticesDialog({
+    super.key,
+    required this.report,
+    this.onOpenOfflineHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasOmitted = report.omittedCount > 0;
+    final hasFailed = report.failedCount > 0;
+    final isErrorOnly = !hasOmitted && hasFailed;
+
+    final headerBg =
+        isErrorOnly ? AppConstants.posRedLight : const Color(0xFFFFFBEB);
+    final headerBorder =
+        isErrorOnly ? const Color(0xFFFECACA) : const Color(0xFFFDE68A);
+    final badgeBg =
+        isErrorOnly ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7);
+    final accentColor =
+        isErrorOnly ? AppConstants.posRed : const Color(0xFFD97706);
+
+    final screenSize = MediaQuery.sizeOf(context);
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 500,
+          maxHeight: screenSize.height * 0.85,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DialogBannerHeader(
+              backgroundColor: headerBg,
+              borderColor: headerBorder,
+              badgeBackground: badgeBg,
+              icon: isErrorOnly
+                  ? Icons.error_outline_rounded
+                  : Icons.warning_amber_rounded,
+              accentColor: accentColor,
+              title: 'Online Sync Complete with Notices',
+              subtitle: hasOmitted
+                  ? 'POS switched Online. Conflicting orders were kept locally.'
+                  : 'POS switched Online. Some orders need attention.',
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SyncCountCard(
+                            icon: Icons.check_circle_rounded,
+                            label: 'Synced',
+                            count: report.syncedCount,
+                            subtitle: report.syncedCount == 1
+                                ? 'order synced'
+                                : 'orders synced',
+                            background: AppConstants.posGreenLight,
+                            border: AppConstants.posGreenBorder,
+                            accentColor: AppConstants.posGreenDark,
+                            valueColor: AppConstants.posGreenDark,
+                          ),
+                        ),
+                        if (hasOmitted) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SyncCountCard(
+                              icon: Icons.warning_amber_rounded,
+                              label: 'Omitted',
+                              count: report.omittedCount,
+                              subtitle: report.omittedCount == 1
+                                  ? 'conflict skipped'
+                                  : 'conflicts skipped',
+                              background: const Color(0xFFFFFBEB),
+                              border: const Color(0xFFFDE68A),
+                              accentColor: const Color(0xFFB45309),
+                              valueColor: const Color(0xFF92400E),
+                            ),
+                          ),
+                        ],
+                        if (hasFailed) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SyncCountCard(
+                              icon: Icons.error_outline_rounded,
+                              label: 'Failed',
+                              count: report.failedCount,
+                              subtitle: report.failedCount == 1
+                                  ? 'order failed'
+                                  : 'orders failed',
+                              background: AppConstants.posRedLight,
+                              border: const Color(0xFFFECACA),
+                              accentColor: AppConstants.posRed,
+                              valueColor: AppConstants.posRed,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (report.message.trim().isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppConstants.posBorderMedium,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 16,
+                                color: AppConstants.posTextMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                report.message,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppConstants.posTextDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (report.omittedOrders.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Text(
+                            'Omitted Orders',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppConstants.posTextDark,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Online / Sub-Terminal Precedence',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: report.omittedOrders.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, idx) => _OmittedOrderTile(
+                            item: report.omittedOrders[idx],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+                border: Border(
+                  top: BorderSide(color: AppConstants.posBorder, width: 1),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (onOpenOfflineHistory != null) ...[
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onOpenOfflineHistory!();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppConstants.posTextDark,
+                            side: const BorderSide(
+                              color: AppConstants.posBorderMedium,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          icon: const Icon(
+                            Icons.history_rounded,
+                            size: 17,
+                            color: AppConstants.posTextDark,
+                          ),
+                          label: Text(
+                            'Review in Offline Sales History',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppConstants.posTextDark,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  SizedBox(
+                    height: 44,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.posGreen,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
+                      ),
+                      child: Text(
+                        'OK',
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogBannerHeader extends StatelessWidget {
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color badgeBackground;
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String? subtitle;
+
+  const _DialogBannerHeader({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.badgeBackground,
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: badgeBackground,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: Icon(icon, color: accentColor, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Close',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 20,
+              color: AppConstants.posTextMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncCountCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int count;
+  final String subtitle;
+  final Color background;
+  final Color border;
+  final Color accentColor;
+  final Color valueColor;
+
+  const _SyncCountCard({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.subtitle,
+    required this.background,
+    required this.border,
+    required this.accentColor,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$count',
+            style: GoogleFonts.inter(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+              color: valueColor,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: accentColor.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OmittedOrderTile extends StatelessWidget {
+  final OfflineOmittedOrderInfo item;
+
+  const _OmittedOrderTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeLabel = item.occupiedByOrder.isNotEmpty
+        ? 'Live: ${item.occupiedByOrder}'
+        : 'Occupied';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.receipt_long_rounded,
+                size: 16,
+                color: Color(0xFFB45309),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      item.orderNumber,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    if (item.tableName.trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Text(
+                          item.tableName,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (item.error.trim().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: Text(
+                item.error,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  height: 1.35,
+                  color: const Color(0xFF78350F),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UnableToSwitchOnlineDialog extends StatelessWidget {
+  final String message;
+  final VoidCallback? onOpenOfflineHistory;
+
+  const _UnableToSwitchOnlineDialog({
+    required this.message,
+    this.onOpenOfflineHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _DialogBannerHeader(
+              backgroundColor: AppConstants.posRedLight,
+              borderColor: Color(0xFFFECACA),
+              badgeBackground: Color(0xFFFEE2E2),
+              icon: Icons.cloud_off_rounded,
+              accentColor: AppConstants.posRed,
+              title: 'Unable to Switch Online',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppConstants.posBorderMedium),
+                ),
+                child: Text(
+                  message,
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+                border: Border(
+                  top: BorderSide(color: AppConstants.posBorder, width: 1),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (onOpenOfflineHistory != null) ...[
+                    Flexible(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onOpenOfflineHistory!();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppConstants.posTextDark,
+                            side: const BorderSide(
+                              color: AppConstants.posBorderMedium,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          child: Text(
+                            'Offline Sales History',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: AppConstants.posTextDark,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  SizedBox(
+                    height: 42,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.posGreen,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                      ),
+                      child: Text(
+                        'Stay in Offline Mode',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchPosModeDialog extends StatelessWidget {
+  final bool currentlyOffline;
+  final int pendingCount;
+  final int failedCount;
+  final int omittedCount;
+
+  const _SwitchPosModeDialog({
+    required this.currentlyOffline,
+    required this.pendingCount,
+    required this.failedCount,
+    required this.omittedCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final queuedTotal = pendingCount + failedCount;
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppConstants.posGreenLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.swap_horiz_rounded,
+                      color: AppConstants.posGreenDark,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Switch POS Mode',
+                          style: GoogleFonts.inter(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.posTextDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'How would you like to operate the POS?',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: AppConstants.posTextMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AppConstants.posTextMedium,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _ModeChoiceCard(
+                icon: Icons.cloud_done_rounded,
+                title: 'Online Mode',
+                subtitle: 'Existing mode',
+                description:
+                    'Continue using the existing backend APIs and complete current POS functionality.${currentlyOffline && queuedTotal > 0 ? '\nWill automatically synchronize $queuedTotal pending order(s) to the backend & KDS.' : ''}',
+                selected: !currentlyOffline,
+                accentColor: AppConstants.posGreen,
+                onTap: () => Navigator.of(context).pop(
+                  currentlyOffline ? PosConnectionMode.online : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ModeChoiceCard(
+                icon: Icons.storage_rounded,
+                title: 'Offline Mode',
+                subtitle: 'Local SQLite',
+                description:
+                    'Save orders and related transactions locally. Synchronize them when switching back to Online Mode.',
+                selected: currentlyOffline,
+                accentColor: const Color(0xFFD97706),
+                onTap: () => Navigator.of(context).pop(
+                  !currentlyOffline ? PosConnectionMode.offline : null,
+                ),
+              ),
+              if (omittedCount > 0) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        size: 17,
+                        color: Color(0xFFB45309),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '$omittedCount omitted table order(s) awaiting review in Offline Sales History.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeChoiceCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String description;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _ModeChoiceCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.description,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: selected
+              ? accentColor.withValues(alpha: 0.08)
+              : const Color(0xFFF9FAFB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? accentColor : AppConstants.posBorder,
+            width: selected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: accentColor, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.posTextDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          subtitle,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: accentColor,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (selected)
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: accentColor,
+                          size: 20,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    description,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OfflineSyncProgressDialog extends StatefulWidget {
+  const _OfflineSyncProgressDialog();
+
+  @override
+  State<_OfflineSyncProgressDialog> createState() =>
+      _OfflineSyncProgressDialogState();
+}
+
+class _OfflineSyncProgressDialogState
+    extends State<_OfflineSyncProgressDialog> {
+  OfflineSyncProgress _progress = const OfflineSyncProgress(
+    stage: 'health',
+    totalOrders: 0,
+    processedOrders: 0,
+    syncedOrders: 0,
+    omittedOrders: 0,
+    failedOrders: 0,
+    message: 'Starting synchronization...',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _startSync();
+  }
+
+  Future<void> _startSync() async {
+    final report = await OfflineSyncService.instance.synchronizeAndSwitchOnline(
+      onProgress: (p) {
+        if (mounted) setState(() => _progress = p);
+      },
+    );
+    if (mounted) Navigator.of(context).pop(report);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasProgress = _progress.totalOrders > 0;
+    final pct = (_progress.fraction * 100).round();
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppConstants.posGreenLight,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: AppConstants.posGreenBorder),
+                    ),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppConstants.posGreen,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Synchronizing Offline POS Data',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.posTextDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _progress.message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: AppConstants.posTextMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: hasProgress ? _progress.fraction : null,
+                        minHeight: 8,
+                        color: AppConstants.posGreen,
+                        backgroundColor: AppConstants.posGreenLight,
+                      ),
+                    ),
+                  ),
+                  if (hasProgress) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      '$pct%',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.posGreenDark,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (hasProgress) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _ProgressStatPill(
+                      label:
+                          'Processed ${_progress.processedOrders}/${_progress.totalOrders}',
+                      background: const Color(0xFFF8FAFC),
+                      border: AppConstants.posBorderMedium,
+                      textColor: AppConstants.posTextDark,
+                    ),
+                    _ProgressStatPill(
+                      label: 'Synced: ${_progress.syncedOrders}',
+                      background: AppConstants.posGreenLight,
+                      border: AppConstants.posGreenBorder,
+                      textColor: AppConstants.posGreenDark,
+                    ),
+                    if (_progress.omittedOrders > 0)
+                      _ProgressStatPill(
+                        label: 'Omitted: ${_progress.omittedOrders}',
+                        background: const Color(0xFFFFFBEB),
+                        border: const Color(0xFFFDE68A),
+                        textColor: const Color(0xFFB45309),
+                      ),
+                    if (_progress.failedOrders > 0)
+                      _ProgressStatPill(
+                        label: 'Failed: ${_progress.failedOrders}',
+                        background: AppConstants.posRedLight,
+                        border: const Color(0xFFFECACA),
+                        textColor: AppConstants.posRed,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressStatPill extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color border;
+  final Color textColor;
+
+  const _ProgressStatPill({
+    required this.label,
+    required this.background,
+    required this.border,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}

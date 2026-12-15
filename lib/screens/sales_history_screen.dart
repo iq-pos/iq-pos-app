@@ -238,7 +238,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     bool useClaimedKitchen = false,
   }) async {
     final orderId = AppConstants.parseInt(order['id']);
-    if (orderId > 0) {
+    if (orderId != 0) {
       ReceiptAutoPrint.instance.markAsPrinted(orderId);
     }
 
@@ -997,7 +997,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     if (!receiptOrder.hasCoupon) {
       return [
         _summaryRow('Subtotal', subtotal),
-        if (taxAmount > 0)
+        if (taxAmount > 0 || receiptOrder.hasProductWiseTax)
           if (receiptOrder.hasDetailedTaxBreakdown)
             for (final t in receiptOrder.taxBreakdown)
               _summaryRow(t.displayLabel, t.taxAmount, prefix: '+ ')
@@ -1005,6 +1005,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             _summaryRow(taxLabel, taxAmount, prefix: '+ '),
         if (normalDiscount > 0)
           _summaryRow('Discount', normalDiscount, prefix: '- '),
+        if (receiptOrder.deliveryFee > 0)
+          _summaryRow('Delivery Fee', receiptOrder.deliveryFee, prefix: '+ '),
       ];
     }
 
@@ -1029,7 +1031,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         ),
       if (normalDiscount > 0 || beforeCoupons.isNotEmpty)
         _summaryRow('Taxable Subtotal', taxableSubtotal),
-      if (taxAmount > 0)
+      if (taxAmount > 0 || receiptOrder.hasProductWiseTax)
         if (receiptOrder.hasDetailedTaxBreakdown)
           for (final t in receiptOrder.taxBreakdown)
             _summaryRow(t.displayLabel, t.taxAmount, prefix: '+ ')
@@ -1045,6 +1047,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             color: AppConstants.posGreenDark,
           ),
       ],
+      if (receiptOrder.deliveryFee > 0)
+        _summaryRow('Delivery Fee', receiptOrder.deliveryFee, prefix: '+ '),
     ];
   }
 
@@ -1744,6 +1748,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     String tableCustomerText = 'Takeaway';
     if (orderType == 'DineIn') {
       tableCustomerText = tableName != null && tableName.isNotEmpty ? tableName : 'Dine-In';
+    } else if (orderType == OrderService.typeDelivery) {
+      tableCustomerText = (customerName != null && customerName.isNotEmpty)
+          ? customerName
+          : 'Delivery Customer';
     } else {
       tableCustomerText = 'Quick Sale';
     }
@@ -1821,7 +1829,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    orderType == 'DineIn' ? 'DINE-IN' : 'TAKEAWAY',
+                    orderType == 'DineIn'
+                        ? 'DINE-IN'
+                        : (orderType == OrderService.typeDelivery ? 'DELIVERY' : 'TAKEAWAY'),
                     style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: const Color(0xFF64748B)),
                   ),
                 ),
@@ -2322,7 +2332,9 @@ class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> 
           Text(
             orderType == OrderService.typeDineIn
                 ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
-                : 'Quick Sale · Takeaway',
+                : (orderType == OrderService.typeDelivery
+                    ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
+                    : 'Quick Sale · Takeaway'),
             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
           ),
           const SizedBox(height: 14),
@@ -2713,7 +2725,9 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                       child: Text(
                         orderType == OrderService.typeDineIn
                             ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
-                            : 'Quick Sale · Takeaway',
+                            : (orderType == OrderService.typeDelivery
+                                ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
+                                : 'Quick Sale · Takeaway'),
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
                       ),
                     ),
@@ -2984,7 +2998,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             ),
                           if (discount > 0 || remSplit.beforeGst > 0)
                             widget.state._summaryRow('Rem. Taxable Subtotal', receiptInfo.remainingSummary.taxableSubtotal),
-                          if (taxAmount > 0)
+                          if (taxAmount > 0 || receiptInfo.hasProductWiseTax)
                             if (receiptInfo.hasDetailedTaxBreakdown)
                               for (final t in receiptInfo.effectiveRemainingTaxBreakdown)
                                 widget.state._summaryRow('Rem. ${t.displayLabel}', t.taxAmount, prefix: '+ ')

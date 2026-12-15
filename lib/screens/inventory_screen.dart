@@ -6,16 +6,22 @@ import '../constants/app_constants.dart';
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
+import '../models/tax_model.dart';
+import '../services/business_module_service.dart';
 import '../services/product_lookup_service.dart';
 import '../services/product_service.dart';
+import '../services/settings_service.dart';
 import '../services/terminal_service.dart';
 import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
+import '../utils/currency.dart';
 import '../widgets/api_error_dialog.dart';
 import '../widgets/app_dropdown.dart';
 import '../widgets/custom_on_screen_keyboard.dart';
 import '../widgets/image_upload_field.dart';
 import '../widgets/inventory_modifier_drawers.dart';
+import '../widgets/inventory_variation_section.dart';
 import '../widgets/product_image.dart';
 import '../utils/serving_schedule_helper.dart';
 import '../widgets/serving_schedule_pickers.dart';
@@ -94,6 +100,16 @@ class _InventoryScreenState extends State<InventoryScreen>
   final _stockCtrl = TextEditingController();
   bool _trackStock = false;
   bool _labelPrinterEnabled = false;
+  bool _productTaxEnabled = false;
+  bool _hasVariations = false;
+  List<int> _selectedVarAttrIds = [];
+  Map<int, Set<int>> _selectedVarOptionsByAttr = {};
+  List<ProductVariationModel> _variationDrafts = [];
+  String _productTaxType = 'custom';
+  int? _productTaxId;
+  int? _productTaxGroupId;
+  final _productTaxNameCtrl = TextEditingController();
+  final _productTaxPctCtrl = TextEditingController();
   final _servingSequenceCtrl = TextEditingController();
   String? _servingStartDate;
   String? _servingEndDate;
@@ -141,6 +157,11 @@ class _InventoryScreenState extends State<InventoryScreen>
   void initState() {
     super.initState();
     ProductCatalog.instance.addListener(_onCatalogChanged);
+    BusinessModuleService.instance.configNotifier.addListener(_onTaxMetaChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.addListener(_onTaxMetaChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.addListener(_onTaxMetaChanged);
+    SettingsService.instance.taxesNotifier.addListener(_onTaxMetaChanged);
+    SettingsService.instance.taxGroupsNotifier.addListener(_onTaxMetaChanged);
     _drawerAnimCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -152,11 +173,23 @@ class _InventoryScreenState extends State<InventoryScreen>
 
     _loadDataFromCatalog();
     unawaited(ProductCatalog.instance.ensureLoaded());
+    unawaited(SettingsService.instance.getLocalTaxes());
+    unawaited(SettingsService.instance.getLocalTaxGroups());
+    unawaited(SettingsService.instance.getProductBasedTaxEnabled());
+  }
+
+  void _onTaxMetaChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     ProductCatalog.instance.removeListener(_onCatalogChanged);
+    BusinessModuleService.instance.configNotifier.removeListener(_onTaxMetaChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.removeListener(_onTaxMetaChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.removeListener(_onTaxMetaChanged);
+    SettingsService.instance.taxesNotifier.removeListener(_onTaxMetaChanged);
+    SettingsService.instance.taxGroupsNotifier.removeListener(_onTaxMetaChanged);
     _drawerAnimCtrl.dispose();
     _searchCtrl.dispose();
     _nameCtrl.dispose();
@@ -165,6 +198,8 @@ class _InventoryScreenState extends State<InventoryScreen>
     _brandCtrl.dispose();
     _priceCtrl.dispose();
     _stockCtrl.dispose();
+    _productTaxNameCtrl.dispose();
+    _productTaxPctCtrl.dispose();
     _servingSequenceCtrl.dispose();
     _comboSearchCtrl.dispose();
     _modNameCtrl.dispose();
@@ -706,6 +741,18 @@ class _InventoryScreenState extends State<InventoryScreen>
       _priceCtrl.text = product != null ? product.price.toString() : '';
       _trackStock = product?.trackStock ?? false;
       _labelPrinterEnabled = product?.labelPrinterEnabled ?? false;
+      _productTaxEnabled = product?.productTaxEnabled ?? false;
+      final rawTaxType = (product?.productTaxType ?? '').trim().toLowerCase();
+      _productTaxType =
+          (rawTaxType == 'tax' || rawTaxType == 'tax_group' || rawTaxType == 'custom')
+              ? rawTaxType
+              : 'custom';
+      _productTaxId = product?.productTaxId;
+      _productTaxGroupId = product?.productTaxGroupId;
+      _productTaxNameCtrl.text = product?.productTaxName ?? '';
+      _productTaxPctCtrl.text = product?.productTaxPercentage != null
+          ? formatTaxPercentLabel(product!.productTaxPercentage!)
+          : '';
       _stockCtrl.text = product?.trackStock == true && product?.stock != null
           ? product!.stock.toString()
           : '';
@@ -725,6 +772,25 @@ class _InventoryScreenState extends State<InventoryScreen>
       _productImageUrl = product?.imageUrl;
       _selectedCategoryId = product?.categoryId;
       _productStatus = product?.status ?? 'Active';
+      _hasVariations = product?.hasVariations ?? false;
+      _selectedVarAttrIds = product != null
+          ? product.variationAttributes.map((a) => a.id).where((id) => id > 0).toList()
+          : [];
+      final varOptsMap = <int, Set<int>>{};
+      if (product != null) {
+        for (final v in product.variations) {
+          for (final o in v.options) {
+            if (!_selectedVarAttrIds.contains(o.attributeId) && o.attributeId > 0) {
+              _selectedVarAttrIds.add(o.attributeId);
+            }
+            varOptsMap.putIfAbsent(o.attributeId, () => <int>{}).add(o.optionId);
+          }
+        }
+      }
+      _selectedVarOptionsByAttr = varOptsMap;
+      _variationDrafts = product != null
+          ? List<ProductVariationModel>.from(product.variations)
+          : [];
 
       // Populate Combo Selection
       if (_currentProductType == 'combo') {
@@ -738,6 +804,12 @@ class _InventoryScreenState extends State<InventoryScreen>
 
       _activateDrawerState();
     });
+    if (SettingsService.instance.cachedTaxes.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxes());
+    }
+    if (SettingsService.instance.cachedTaxGroups.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxGroups());
+    }
     _finishOpenDrawer();
   }
 
@@ -753,6 +825,12 @@ class _InventoryScreenState extends State<InventoryScreen>
 
       _activateDrawerState();
     });
+    if (SettingsService.instance.cachedTaxes.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxes());
+    }
+    if (SettingsService.instance.cachedTaxGroups.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxGroups());
+    }
     _finishOpenDrawer();
   }
 
@@ -777,6 +855,12 @@ class _InventoryScreenState extends State<InventoryScreen>
 
       _activateDrawerState();
     });
+    if (SettingsService.instance.cachedTaxes.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxes());
+    }
+    if (SettingsService.instance.cachedTaxGroups.isEmpty) {
+      unawaited(SettingsService.instance.getLocalTaxGroups());
+    }
     _finishOpenDrawer();
   }
 
@@ -1094,6 +1178,50 @@ class _InventoryScreenState extends State<InventoryScreen>
       return;
     }
 
+    if (_currentProductType != 'combo' && _hasVariations) {
+      if (_selectedVarAttrIds.isEmpty || _variationDrafts.isEmpty) {
+        _showSnackBar(
+          'Select attributes/options and generate at least one variation combination.',
+          isError: true,
+        );
+        return;
+      }
+      final seenSku = <String>{};
+      final seenBc = <String>{};
+      for (final v in _variationDrafts) {
+        final sku = v.sku.trim();
+        if (sku.isEmpty) {
+          _showSnackBar(
+            'Variation "${v.combinationLabel}": SKU is required (use Auto-Generate or type a SKU).',
+            isError: true,
+          );
+          return;
+        }
+        if (!seenSku.add(sku.toUpperCase())) {
+          _showSnackBar(
+            'Duplicate variation SKU "$sku" found.',
+            isError: true,
+          );
+          return;
+        }
+        final bc = (v.barcode ?? '').trim();
+        if (bc.isNotEmpty && !seenBc.add(bc.toUpperCase())) {
+          _showSnackBar(
+            'Duplicate variation barcode "$bc" found.',
+            isError: true,
+          );
+          return;
+        }
+        if (v.price < 0) {
+          _showSnackBar(
+            'Variation "${v.combinationLabel}": Price cannot be negative.',
+            isError: true,
+          );
+          return;
+        }
+      }
+    }
+
     final normStartDate = ServingScheduleHelper.normalizeDateYmd(_servingStartDate);
     final normEndDate = ServingScheduleHelper.normalizeDateYmd(_servingEndDate);
     if (normStartDate != null &&
@@ -1120,6 +1248,67 @@ class _InventoryScreenState extends State<InventoryScreen>
     final normStartTime = ServingScheduleHelper.normalizeTimeHms(_servingStartTime);
     final normEndTime = ServingScheduleHelper.normalizeTimeHms(_servingEndTime);
     final normDays = ServingScheduleHelper.normalizeDaysCsv(_servingDays);
+
+    final bool productTaxAllowed =
+        BusinessModuleService.instance.isProductTaxEnabled();
+    bool saveProductTaxEnabled = false;
+    String? saveProductTaxType;
+    int? saveProductTaxId;
+    int? saveProductTaxGroupId;
+    String? saveProductTaxName;
+    double? saveProductTaxPercentage;
+
+    if (productTaxAllowed && _productTaxEnabled) {
+      saveProductTaxEnabled = true;
+      saveProductTaxType = _productTaxType;
+      if (_productTaxType == 'tax') {
+        if (_productTaxId == null || _productTaxId! <= 0) {
+          _showSnackBar('Please select a Tax for Product-Based Tax.', isError: true);
+          return;
+        }
+        TaxItemModel? matchedTax;
+        for (final t in SettingsService.instance.cachedTaxes) {
+          if (t.id == _productTaxId) {
+            matchedTax = t;
+            break;
+          }
+        }
+        saveProductTaxId = _productTaxId;
+        saveProductTaxName = matchedTax?.name;
+        saveProductTaxPercentage = matchedTax?.percentage;
+      } else if (_productTaxType == 'tax_group') {
+        if (_productTaxGroupId == null || _productTaxGroupId! <= 0) {
+          _showSnackBar('Please select a Tax Group for Product-Based Tax.', isError: true);
+          return;
+        }
+        TaxGroupModel? matchedGroup;
+        for (final g in SettingsService.instance.cachedTaxGroups) {
+          if (g.id == _productTaxGroupId) {
+            matchedGroup = g;
+            break;
+          }
+        }
+        saveProductTaxGroupId = _productTaxGroupId;
+        saveProductTaxName = matchedGroup?.name;
+        saveProductTaxPercentage = matchedGroup?.totalPercentage;
+      } else {
+        final pctRaw = _productTaxPctCtrl.text.trim();
+        final parsedPct = double.tryParse(pctRaw);
+        if (parsedPct == null || parsedPct < 0 || parsedPct > 100) {
+          _showSnackBar(
+            'Enter a valid Product Tax percentage between 0 and 100.',
+            isError: true,
+          );
+          return;
+        }
+        saveProductTaxType = 'custom';
+        saveProductTaxPercentage = double.parse(parsedPct.toStringAsFixed(4));
+        final customName = _productTaxNameCtrl.text.trim();
+        saveProductTaxName = customName.isNotEmpty
+            ? customName
+            : (saveProductTaxPercentage == 0 ? 'Exempt (0%)' : null);
+      }
+    }
 
     setState(() => _isSavingProduct = true);
 
@@ -1158,6 +1347,23 @@ class _InventoryScreenState extends State<InventoryScreen>
           servingDays: normDays,
           servingSequence: parsedSequence,
           includeServingSchedule: true,
+          productTaxEnabled: saveProductTaxEnabled,
+          productTaxType: saveProductTaxType,
+          productTaxId: saveProductTaxId,
+          productTaxGroupId: saveProductTaxGroupId,
+          productTaxName: saveProductTaxName,
+          productTaxPercentage: saveProductTaxPercentage,
+          includeProductTax: productTaxAllowed,
+          hasVariations: _currentProductType != 'combo' ? _hasVariations : false,
+          variationAttributes: _currentProductType != 'combo' && _hasVariations
+              ? [
+                  for (var i = 0; i < _selectedVarAttrIds.length; i++)
+                    {'attribute_id': _selectedVarAttrIds[i], 'display_order': i},
+                ]
+              : null,
+          variations: _currentProductType != 'combo' && _hasVariations
+              ? _variationDrafts.map((v) => v.toJson()).toList()
+              : null,
         );
       } else {
         res = await ProductService.instance.addProduct(
@@ -1183,6 +1389,23 @@ class _InventoryScreenState extends State<InventoryScreen>
           servingDays: normDays,
           servingSequence: parsedSequence,
           includeServingSchedule: true,
+          productTaxEnabled: saveProductTaxEnabled,
+          productTaxType: saveProductTaxType,
+          productTaxId: saveProductTaxId,
+          productTaxGroupId: saveProductTaxGroupId,
+          productTaxName: saveProductTaxName,
+          productTaxPercentage: saveProductTaxPercentage,
+          includeProductTax: productTaxAllowed,
+          hasVariations: _currentProductType != 'combo' ? _hasVariations : false,
+          variationAttributes: _currentProductType != 'combo' && _hasVariations
+              ? [
+                  for (var i = 0; i < _selectedVarAttrIds.length; i++)
+                    {'attribute_id': _selectedVarAttrIds[i], 'display_order': i},
+                ]
+              : null,
+          variations: _currentProductType != 'combo' && _hasVariations
+              ? _variationDrafts.map((v) => v.toJson()).toList()
+              : null,
         );
       }
     } catch (e) {
@@ -2456,6 +2679,74 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 11,
                               color: const Color(0xFF6D28D9),
                             ),
+                          ),
+                        ),
+                      if (product.hasVariationOptions)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3E8FF),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: const Color(0xFFD8B4FE),
+                              ),
+                            ),
+                            child: Text(
+                              '${product.variations.length} Variations (${formatCurrency(product.minVariationPrice)}${product.minVariationPrice != product.maxVariationPrice ? ' - ${formatCurrency(product.maxVariationPrice)}' : ''})',
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF6B21A8),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (BusinessModuleService.instance.isProductTaxEnabled() &&
+                          product.productTaxEnabled)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Wrap(
+                            spacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: SettingsService
+                                          .instance.productBasedTaxEnabledSync
+                                      ? const Color(0xFFECFDF5)
+                                      : const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: SettingsService
+                                            .instance.productBasedTaxEnabledSync
+                                        ? const Color(0xFF6EE7B7)
+                                        : const Color(0xFFD1D5DB),
+                                  ),
+                                ),
+                                child: Text(
+                                  SettingsService
+                                          .instance.productBasedTaxEnabledSync
+                                      ? 'Tax: ${product.productTaxBadgeLabel}'
+                                      : 'Tax: ${product.productTaxBadgeLabel} (Global Mode)',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: SettingsService
+                                            .instance.productBasedTaxEnabledSync
+                                        ? const Color(0xFF047857)
+                                        : const Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],
@@ -4389,6 +4680,12 @@ class _InventoryScreenState extends State<InventoryScreen>
                     ),
                     const SizedBox(height: 18),
 
+                    // ── PRODUCT-BASED TAX PER-PRODUCT ENABLE / DISABLE (Only if Business Allowed) ──
+                    if (BusinessModuleService.instance.isProductTaxEnabled()) ...[
+                      _buildProductBasedTaxSection(),
+                      const SizedBox(height: 18),
+                    ],
+
                     // ── SERVING SCHEDULE (Displayed by default below Track Stock) ──
                     _buildServingScheduleSection(),
                     const SizedBox(height: 18),
@@ -4397,9 +4694,30 @@ class _InventoryScreenState extends State<InventoryScreen>
 
                     // IF COMBO PRODUCT
                     if (_currentProductType == 'combo')
-                      _buildComboProductSection(),
-
-                    const SizedBox(height: 18),
+                      _buildComboProductSection()
+                    else ...[
+                      InventoryVariationSection(
+                        productId: _editingProduct?.id,
+                        hasVariations: _hasVariations,
+                        selectedAttrIds: _selectedVarAttrIds,
+                        selectedOptionsByAttr: _selectedVarOptionsByAttr,
+                        variations: _variationDrafts,
+                        defaultPrice:
+                            double.tryParse(_priceCtrl.text.trim()) ?? 0.0,
+                        defaultTrackStock: _trackStock,
+                        defaultStock:
+                            int.tryParse(_stockCtrl.text.trim()) ?? 0,
+                        onChanged: (hasVar, attrIds, optsMap, vars) {
+                          setState(() {
+                            _hasVariations = hasVar;
+                            _selectedVarAttrIds = attrIds;
+                            _selectedVarOptionsByAttr = optsMap;
+                            _variationDrafts = vars;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                    ],
 
                     // SKU & Brand Row
                     Row(
@@ -5094,6 +5412,343 @@ class _InventoryScreenState extends State<InventoryScreen>
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildProductBasedTaxSection() {
+    final globalEnabled = SettingsService.instance.productBasedTaxEnabledSync;
+    final rawTaxes = SettingsService.instance.cachedTaxes;
+    final rawGroups = SettingsService.instance.cachedTaxGroups;
+
+    final selectableTaxes = rawTaxes
+        .where(
+          (t) =>
+              (t.id ?? 0) > 0 &&
+              (t.status != 'Inactive' || t.id == _productTaxId),
+        )
+        .toList(growable: false);
+    final selectableGroups = rawGroups
+        .where(
+          (g) =>
+              g.id > 0 &&
+              (g.status != 'Inactive' || g.id == _productTaxGroupId),
+        )
+        .toList(growable: false);
+
+    TaxGroupModel? selectedGroup;
+    if (_productTaxGroupId != null) {
+      for (final g in selectableGroups) {
+        if (g.id == _productTaxGroupId) {
+          selectedGroup = g;
+          break;
+        }
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _productTaxEnabled
+            ? const Color(0xFFF0FDF4)
+            : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: _productTaxEnabled
+              ? const Color(0xFF86EFAC)
+              : const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.percent_rounded,
+                size: 20,
+                color: _productTaxEnabled
+                    ? AppConstants.posGreen
+                    : const Color(0xFF6B7280),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Product-Based Tax',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+              ),
+              Switch.adaptive(
+                key: const Key('inventory_enable_product_tax_switch'),
+                value: _productTaxEnabled,
+                activeThumbColor: AppConstants.posGreen,
+                activeTrackColor: AppConstants.posGreenLight,
+                onChanged: (val) {
+                  setState(() {
+                    _productTaxEnabled = val;
+                    if (val &&
+                        _productTaxType != 'tax' &&
+                        _productTaxType != 'tax_group' &&
+                        _productTaxType != 'custom') {
+                      _productTaxType = 'custom';
+                    }
+                  });
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _productTaxEnabled
+                ? 'Enabled: overrides the Global Tax Group / Overall Tax ONLY for this product (never stacked).'
+                : 'Disabled (Default): uses your location Global Tax Group or Overall Tax.',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF6B7280),
+            ),
+          ),
+          if (!globalEnabled) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: Text(
+                'Location switch is currently OFF in Settings -> Tax. Saved product tax will apply automatically once turned ON.',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF92400E),
+                ),
+              ),
+            ),
+          ],
+          if (_productTaxEnabled) ...[
+            const SizedBox(height: 14),
+            _drawerLabel('Tax Configuration Type *'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(
+                    'Custom %',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selected: _productTaxType == 'custom',
+                  selectedColor: AppConstants.posGreenLight,
+                  onSelected: (_) {
+                    setState(() {
+                      _productTaxType = 'custom';
+                      _productTaxId = null;
+                      _productTaxGroupId = null;
+                    });
+                  },
+                ),
+                ChoiceChip(
+                  label: Text(
+                    'Existing Tax',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selected: _productTaxType == 'tax',
+                  selectedColor: AppConstants.posGreenLight,
+                  onSelected: (_) {
+                    setState(() {
+                      _productTaxType = 'tax';
+                      _productTaxGroupId = null;
+                      if (_productTaxId == null && selectableTaxes.isNotEmpty) {
+                        _productTaxId = selectableTaxes.first.id;
+                      }
+                    });
+                  },
+                ),
+                ChoiceChip(
+                  label: Text(
+                    'Tax Group',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selected: _productTaxType == 'tax_group',
+                  selectedColor: AppConstants.posGreenLight,
+                  onSelected: (_) {
+                    setState(() {
+                      _productTaxType = 'tax_group';
+                      _productTaxId = null;
+                      if (_productTaxGroupId == null &&
+                          selectableGroups.isNotEmpty) {
+                        _productTaxGroupId = selectableGroups.first.id;
+                      }
+                    });
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_productTaxType == 'custom') ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _drawerLabel('Tax Name (Optional)'),
+                        TextFormField(
+                          controller: _productTaxNameCtrl,
+                          keyboardType: TextInputType.none,
+                          showCursor: true,
+                          onTap: () => _activateKeyboard(
+                            controller: _productTaxNameCtrl,
+                            label: 'Product Tax Name',
+                            isNumeric: false,
+                          ),
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            color: AppConstants.posTextDark,
+                          ),
+                          decoration: _drawerInputDeco(
+                            'e.g. Beverage Tax / Exempt',
+                            isActive: _activeInputCtrl == _productTaxNameCtrl &&
+                                _isKeyboardOpen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _drawerLabel('Percentage (%) *'),
+                        TextFormField(
+                          controller: _productTaxPctCtrl,
+                          keyboardType: TextInputType.none,
+                          showCursor: true,
+                          onTap: () => _activateKeyboard(
+                            controller: _productTaxPctCtrl,
+                            label: 'Product Tax %',
+                            isNumeric: true,
+                          ),
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            color: AppConstants.posTextDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          decoration: _drawerInputDeco(
+                            'e.g. 5 or 0',
+                            isActive: _activeInputCtrl == _productTaxPctCtrl &&
+                                _isKeyboardOpen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Enter 0 for tax-exempt items (0%).',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
+            ] else if (_productTaxType == 'tax') ...[
+              _drawerLabel('Select Tax *'),
+              if (selectableTaxes.isEmpty)
+                Text(
+                  'No active Taxes found locally. Create Taxes in Web Admin and run Settings Sync.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFFB45309),
+                  ),
+                )
+              else
+                DropdownButtonFormField<int?>(
+                  value: selectableTaxes.any((t) => t.id == _productTaxId)
+                      ? _productTaxId
+                      : null,
+                  isExpanded: true,
+                  decoration: _drawerInputDeco('Choose tax...'),
+                  items: selectableTaxes
+                      .map(
+                        (t) => DropdownMenuItem<int?>(
+                          value: t.id,
+                          child: Text(
+                            '${t.name} (${formatTaxPercentLabel(t.percentage)}%)',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(fontSize: 13.5),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) => setState(() => _productTaxId = val),
+                ),
+            ] else ...[
+              _drawerLabel('Select Tax Group *'),
+              if (selectableGroups.isEmpty)
+                Text(
+                  'No active Tax Groups found locally. Create Tax Groups in Web Admin and run Settings Sync.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFFB45309),
+                  ),
+                )
+              else ...[
+                DropdownButtonFormField<int?>(
+                  value: selectableGroups.any((g) => g.id == _productTaxGroupId)
+                      ? _productTaxGroupId
+                      : null,
+                  isExpanded: true,
+                  decoration: _drawerInputDeco('Choose tax group...'),
+                  items: selectableGroups
+                      .map(
+                        (g) => DropdownMenuItem<int?>(
+                          value: g.id,
+                          child: Text(
+                            '${g.name} (${formatTaxPercentLabel(g.totalPercentage)}%)',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(fontSize: 13.5),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) => setState(() => _productTaxGroupId = val),
+                ),
+                if (selectedGroup != null && selectedGroup.taxes.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Components: ${selectedGroup.taxes.map((t) => '${t.name} ${formatTaxPercentLabel(t.percentage)}%').join(' + ')}',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      color: const Color(0xFF047857),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ],
+        ],
+      ),
     );
   }
 

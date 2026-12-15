@@ -2,6 +2,7 @@ import '../constants/app_constants.dart';
 import '../utils/serving_schedule_helper.dart';
 import 'modifier_model.dart';
 import 'product_modifier_model.dart';
+import 'product_variation_model.dart';
 
 class ProductModel {
   final int id;
@@ -67,6 +68,15 @@ class ProductModel {
   final String? servingEndTime;
   final String? servingDays;
   final int? servingSequence;
+  final bool productTaxEnabled;
+  final String? productTaxType;
+  final int? productTaxId;
+  final int? productTaxGroupId;
+  final String? productTaxName;
+  final double? productTaxPercentage;
+  final bool hasVariations;
+  final List<VariationAttributeModel> variationAttributes;
+  final List<ProductVariationModel> variations;
 
   ProductModel({
     required this.id,
@@ -97,6 +107,15 @@ class ProductModel {
     this.servingEndTime,
     this.servingDays,
     this.servingSequence,
+    this.productTaxEnabled = false,
+    this.productTaxType,
+    this.productTaxId,
+    this.productTaxGroupId,
+    this.productTaxName,
+    this.productTaxPercentage,
+    this.hasVariations = false,
+    this.variationAttributes = const [],
+    this.variations = const [],
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -169,7 +188,48 @@ class ProductModel {
       servingEndTime: ServingScheduleHelper.normalizeTimeHms(json['serving_end_time']),
       servingDays: ServingScheduleHelper.normalizeDaysCsv(json['serving_days']),
       servingSequence: ServingScheduleHelper.normalizeSequence(json['serving_sequence']),
+      productTaxEnabled: _parseBoolFlag(json['product_tax_enabled']),
+      productTaxType: json['product_tax_type']?.toString().trim().isNotEmpty == true
+          ? json['product_tax_type'].toString().trim()
+          : null,
+      productTaxId: _parsePosInt(json['product_tax_id']),
+      productTaxGroupId: _parsePosInt(json['product_tax_group_id']),
+      productTaxName: json['product_tax_name']?.toString().trim().isNotEmpty == true
+          ? json['product_tax_name'].toString().trim()
+          : null,
+      productTaxPercentage: json['product_tax_percentage'] != null
+          ? double.tryParse(json['product_tax_percentage'].toString())
+          : null,
+      hasVariations: _parseBoolFlag(json['has_variations']) ||
+          (json['variations'] is List && (json['variations'] as List).isNotEmpty),
+      variationAttributes: json['variation_attributes'] is List
+          ? (json['variation_attributes'] as List)
+              .whereType<Map>()
+              .map((a) => VariationAttributeModel.fromJson(Map<String, dynamic>.from(a)))
+              .toList()
+          : const [],
+      variations: json['variations'] is List
+          ? (json['variations'] as List)
+              .whereType<Map>()
+              .map((v) => ProductVariationModel.fromJson(Map<String, dynamic>.from(v)))
+              .toList()
+          : const [],
     );
+  }
+
+  static bool _parseBoolFlag(dynamic v) {
+    if (v == true || v == 1 || v == '1') return true;
+    if (v is String) {
+      final s = v.trim().toLowerCase();
+      return s == 'true' || s == '1' || s == 'yes' || s == 'on' || s == 'enabled';
+    }
+    return false;
+  }
+
+  static int? _parsePosInt(dynamic v) {
+    if (v == null) return null;
+    final parsed = v is int ? v : int.tryParse(v.toString());
+    return (parsed != null && parsed > 0) ? parsed : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -202,6 +262,15 @@ class ProductModel {
       'serving_end_time': servingEndTime,
       'serving_days': servingDays,
       'serving_sequence': servingSequence,
+      'product_tax_enabled': productTaxEnabled ? 1 : 0,
+      'product_tax_type': productTaxType,
+      'product_tax_id': productTaxId,
+      'product_tax_group_id': productTaxGroupId,
+      'product_tax_name': productTaxName,
+      'product_tax_percentage': productTaxPercentage,
+      'has_variations': hasVariations ? 1 : 0,
+      'variation_attributes': variationAttributes.map((a) => a.toJson()).toList(),
+      'variations': variations.map((v) => v.toJson()).toList(),
     };
   }
 
@@ -235,6 +304,16 @@ class ProductModel {
     String? servingDays,
     int? servingSequence,
     bool clearServingSchedule = false,
+    bool? productTaxEnabled,
+    String? productTaxType,
+    int? productTaxId,
+    int? productTaxGroupId,
+    String? productTaxName,
+    double? productTaxPercentage,
+    bool clearProductTax = false,
+    bool? hasVariations,
+    List<VariationAttributeModel>? variationAttributes,
+    List<ProductVariationModel>? variations,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -265,7 +344,29 @@ class ProductModel {
       servingEndTime: clearServingSchedule ? null : (servingEndTime ?? this.servingEndTime),
       servingDays: clearServingSchedule ? null : (servingDays ?? this.servingDays),
       servingSequence: clearServingSchedule ? null : (servingSequence ?? this.servingSequence),
+      productTaxEnabled: clearProductTax ? false : (productTaxEnabled ?? this.productTaxEnabled),
+      productTaxType: clearProductTax ? null : (productTaxType ?? this.productTaxType),
+      productTaxId: clearProductTax ? null : (productTaxId ?? this.productTaxId),
+      productTaxGroupId: clearProductTax ? null : (productTaxGroupId ?? this.productTaxGroupId),
+      productTaxName: clearProductTax ? null : (productTaxName ?? this.productTaxName),
+      productTaxPercentage: clearProductTax ? null : (productTaxPercentage ?? this.productTaxPercentage),
+      hasVariations: hasVariations ?? this.hasVariations,
+      variationAttributes: variationAttributes ?? this.variationAttributes,
+      variations: variations ?? this.variations,
     );
+  }
+
+  String? get productTaxBadgeLabel {
+    if (!productTaxEnabled) return null;
+    final pct = productTaxPercentage ?? 0.0;
+    final pctStr = pct == pct.roundToDouble()
+        ? pct.toStringAsFixed(0)
+        : pct.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    final label = productTaxName?.trim();
+    if (pct <= 0.0) {
+      return label != null && label.isNotEmpty ? '$label (0%)' : 'Exempt (0%)';
+    }
+    return label != null && label.isNotEmpty ? '$label ($pctStr%)' : 'Tax $pctStr%';
   }
 
   bool get isActive => status == 'Active';
@@ -305,6 +406,70 @@ class ProductModel {
   bool get isNormal => productType == 'normal';
   bool get isModifier => productType == 'modifier';
   bool get isCombo => productType == 'combo';
+
+  bool get hasVariationOptions => hasVariations && variations.isNotEmpty;
+
+  List<ProductVariationModel> get activeVariations =>
+      variations.where((v) => v.isActive).toList(growable: false);
+
+  ProductVariationModel? get defaultVariation {
+    if (variations.isEmpty) return null;
+    for (final v in variations) {
+      if (v.isDefault && v.isSellable) return v;
+    }
+    for (final v in variations) {
+      if (v.isDefault && v.isActive) return v;
+    }
+    for (final v in variations) {
+      if (v.isSellable) return v;
+    }
+    for (final v in variations) {
+      if (v.isActive) return v;
+    }
+    return variations.first;
+  }
+
+  double get minVariationPrice {
+    final active = activeVariations;
+    final list = active.isNotEmpty ? active : variations;
+    if (list.isEmpty) return price;
+    var min = list.first.price;
+    for (final v in list.skip(1)) {
+      if (v.price < min) min = v.price;
+    }
+    return min;
+  }
+
+  double get maxVariationPrice {
+    final active = activeVariations;
+    final list = active.isNotEmpty ? active : variations;
+    if (list.isEmpty) return price;
+    var max = list.first.price;
+    for (final v in list.skip(1)) {
+      if (v.price > max) max = v.price;
+    }
+    return max;
+  }
+
+  ProductVariationModel? findVariationById(int? variationId) {
+    if (variationId == null || variationId <= 0) return null;
+    for (final v in variations) {
+      if (v.id == variationId) return v;
+    }
+    return null;
+  }
+
+  ProductVariationModel? findVariationByScanCode(String code) {
+    final wanted = code.trim().toLowerCase();
+    if (wanted.isEmpty) return null;
+    for (final v in variations) {
+      if (v.sku.trim().toLowerCase() == wanted) return v;
+    }
+    for (final v in variations) {
+      if ((v.barcode ?? '').trim().toLowerCase() == wanted) return v;
+    }
+    return null;
+  }
 
   bool get hasServingSchedule =>
       servingStartDate != null ||

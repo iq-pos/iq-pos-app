@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/cash_shift_model.dart';
 import '../models/receipt_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/cash_float_service.dart';
 import '../services/floor_table_service.dart';
@@ -98,7 +99,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     // Listen on unified order stream (debounced) filtered to Smart Ordering events.
     _orderChangedSub = SocketService.instance.onOrderChanged.listen(_onLiveOrder);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
-      if (!mounted) return;
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
       _scheduleLiveRefresh();
     });
   }
@@ -120,7 +121,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
   }
 
   void _onLiveOrder(OrderEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     if (!event.isSmartOrdering) return;
     _scheduleLiveRefresh();
   }

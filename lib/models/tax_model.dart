@@ -114,6 +114,7 @@ class OrderTaxBreakdownItem {
   final double taxableAmount;
   final double taxAmount;
   final bool isDefault;
+  final String? taxSource; // 'product_wise' | 'tax_group' | 'overall'
 
   const OrderTaxBreakdownItem({
     this.taxId,
@@ -122,12 +123,14 @@ class OrderTaxBreakdownItem {
     this.taxableAmount = 0.0,
     required this.taxAmount,
     this.isDefault = false,
+    this.taxSource,
   });
 
   String get componentKey {
-    if (taxId != null && taxId! > 0) return 'id:$taxId';
+    final prefix = taxSource == 'product_wise' ? 'pw:' : '';
+    if (taxId != null && taxId! > 0) return '${prefix}id:$taxId';
     final clean = name.trim().toLowerCase();
-    return 'name:${clean.isEmpty ? 'tax' : clean}:${_roundPct(percentage)}';
+    return '${prefix}name:${clean.isEmpty ? 'tax' : clean}:${_roundPct(percentage)}';
   }
 
   String get displayLabel {
@@ -144,6 +147,7 @@ class OrderTaxBreakdownItem {
     double? taxableAmount,
     double? taxAmount,
     bool? isDefault,
+    String? taxSource,
   }) {
     return OrderTaxBreakdownItem(
       taxId: taxId ?? this.taxId,
@@ -152,6 +156,7 @@ class OrderTaxBreakdownItem {
       taxableAmount: taxableAmount ?? this.taxableAmount,
       taxAmount: taxAmount ?? this.taxAmount,
       isDefault: isDefault ?? this.isDefault,
+      taxSource: taxSource ?? this.taxSource,
     );
   }
 
@@ -161,6 +166,7 @@ class OrderTaxBreakdownItem {
     final rawName = (json['name'] ?? json['tax_name'])?.toString().trim() ?? '';
     final rawPct = json['percentage'] ?? json['tax_percentage'];
     final rawAmt = json['tax_amount'] ?? json['refunded_tax_amount'] ?? json['amount'] ?? 0;
+    final rawSrc = json['tax_source']?.toString().trim();
     return OrderTaxBreakdownItem(
       taxId: (parsedTid != null && parsedTid > 0) ? parsedTid : null,
       name: rawName.isNotEmpty ? rawName : 'Tax',
@@ -168,6 +174,7 @@ class OrderTaxBreakdownItem {
       taxableAmount: AppConstants.parseDouble(json['taxable_amount']),
       taxAmount: AppConstants.parseDouble(rawAmt),
       isDefault: json['is_default'] == true,
+      taxSource: (rawSrc != null && rawSrc.isNotEmpty) ? rawSrc : null,
     );
   }
 
@@ -215,11 +222,19 @@ class OrderTaxBreakdownItem {
         'taxable_amount': taxableAmount,
         'tax_amount': taxAmount,
         if (isDefault) 'is_default': true,
+        if (taxSource != null) 'tax_source': taxSource,
       };
 }
 
 /// Per-line-item tax snapshot stored on `order_items.tax_breakdown`.
 class ItemTaxBreakdown {
+  final String? source; // 'product_wise' | 'tax_group' | 'overall'
+  final bool productTaxEnabled;
+  final String? productTaxType;
+  final int? productTaxId;
+  final int? productTaxGroupId;
+  final String? productTaxName;
+  final double? productTaxPercentage;
   final int? taxGroupId;
   final String? taxGroupName;
   final double taxableAmount;
@@ -227,6 +242,13 @@ class ItemTaxBreakdown {
   final List<OrderTaxBreakdownItem> taxes;
 
   const ItemTaxBreakdown({
+    this.source,
+    this.productTaxEnabled = false,
+    this.productTaxType,
+    this.productTaxId,
+    this.productTaxGroupId,
+    this.productTaxName,
+    this.productTaxPercentage,
     this.taxGroupId,
     this.taxGroupName,
     this.taxableAmount = 0.0,
@@ -237,6 +259,10 @@ class ItemTaxBreakdown {
   factory ItemTaxBreakdown.fromJson(Map<String, dynamic> json) {
     final rawGid = json['tax_group_id'];
     final gid = rawGid != null ? int.tryParse(rawGid.toString()) : null;
+    final rawTid = json['product_tax_id'];
+    final pTid = rawTid != null ? int.tryParse(rawTid.toString()) : null;
+    final rawPGid = json['product_tax_group_id'];
+    final pGid = rawPGid != null ? int.tryParse(rawPGid.toString()) : null;
     final rawTaxes = json['taxes'] as List<dynamic>? ?? const [];
     final taxes = rawTaxes
         .whereType<Map>()
@@ -245,7 +271,22 @@ class ItemTaxBreakdown {
     final total = json['total_tax_amount'] != null
         ? AppConstants.parseDouble(json['total_tax_amount'])
         : taxes.fold<double>(0.0, (s, t) => s + t.taxAmount);
+    final rawSource = json['source']?.toString().trim();
+    final isPw = json['product_tax_enabled'] == true ||
+        json['product_tax_enabled'] == 1 ||
+        rawSource == 'product_wise';
     return ItemTaxBreakdown(
+      source: (rawSource != null && rawSource.isNotEmpty)
+          ? rawSource
+          : (isPw ? 'product_wise' : null),
+      productTaxEnabled: isPw,
+      productTaxType: json['product_tax_type']?.toString(),
+      productTaxId: (pTid != null && pTid > 0) ? pTid : null,
+      productTaxGroupId: (pGid != null && pGid > 0) ? pGid : null,
+      productTaxName: json['product_tax_name']?.toString(),
+      productTaxPercentage: json['product_tax_percentage'] != null
+          ? AppConstants.parseDouble(json['product_tax_percentage'])
+          : null,
       taxGroupId: (gid != null && gid > 0) ? gid : null,
       taxGroupName: json['tax_group_name']?.toString(),
       taxableAmount: AppConstants.parseDouble(json['taxable_amount']),
@@ -254,7 +295,36 @@ class ItemTaxBreakdown {
     );
   }
 
+  static ItemTaxBreakdown? tryParse(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is ItemTaxBreakdown) return raw;
+    if (raw is Map) {
+      return ItemTaxBreakdown.fromJson(Map<String, dynamic>.from(raw));
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return ItemTaxBreakdown.fromJson(Map<String, dynamic>.from(decoded));
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   Map<String, dynamic> toJson() => {
+        if (source != null) 'source': source,
+        if (productTaxEnabled) 'product_tax_enabled': true,
+        if (productTaxEnabled && productTaxType != null)
+          'product_tax_type': productTaxType,
+        if (productTaxEnabled && productTaxId != null)
+          'product_tax_id': productTaxId,
+        if (productTaxEnabled && productTaxGroupId != null)
+          'product_tax_group_id': productTaxGroupId,
+        if (productTaxEnabled && productTaxName != null)
+          'product_tax_name': productTaxName,
+        if (productTaxEnabled && productTaxPercentage != null)
+          'product_tax_percentage': productTaxPercentage,
         if (taxGroupId != null) 'tax_group_id': taxGroupId,
         if (taxGroupName != null) 'tax_group_name': taxGroupName,
         'taxable_amount': taxableAmount,
@@ -267,5 +337,5 @@ class ItemTaxBreakdown {
 bool hasDetailedTaxBreakdown(List<OrderTaxBreakdownItem> list) {
   if (list.isEmpty) return false;
   if (list.length > 1) return true;
-  return !list.first.isDefault;
+  return !list.first.isDefault || list.first.taxSource == 'product_wise';
 }

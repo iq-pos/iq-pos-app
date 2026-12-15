@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
 import '../services/settings_service.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
@@ -59,6 +60,25 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
 
   Future<void> _refresh() async {
     if (_manualRefreshing) return;
+
+    if (AppModeController.instance.isOfflineMode) {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Offline Mode is active. Switch to Online Mode to refresh products and settings.',
+            style: GoogleFonts.inter(color: Colors.white),
+          ),
+          backgroundColor: AppConstants.posOrange,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
 
     final catalog = ProductCatalog.instance;
     final messenger = ScaffoldMessenger.of(context);

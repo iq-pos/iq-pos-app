@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/barcode_scanner_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import 'barcode_scanner_service.dart';
 import 'product_lookup_service.dart';
 
@@ -54,6 +55,15 @@ mixin BarcodeScanCartMixin<T extends StatefulWidget> on State<T> {
   /// Hands a resolved product to the screen's normal add-to-cart path — the
   /// same one a tap on the product card takes.
   void addScannedProductToCart(ProductModel product);
+
+  /// Hands a resolved product AND optional [matchedVariation] (when a variation's
+  /// own SKU or barcode was scanned) to the screen. Defaults to
+  /// [addScannedProductToCart] for callers without variation awareness.
+  void addScannedVariationToCart(
+    ProductModel product,
+    ProductVariationModel? variation,
+  ) =>
+      addScannedProductToCart(product);
 
   /// Screen-specific feedback. Both screens already own a snack bar.
   void showScanMessage(String message, {bool isError = false});
@@ -123,6 +133,19 @@ mixin BarcodeScanCartMixin<T extends StatefulWidget> on State<T> {
       }
 
       final product = result.product!;
+      final matchedVar = result.matchedVariation;
+
+      // Check matched variation sellability before general product sellability
+      // so scanning a variation-specific SKU gives accurate stock/status feedback.
+      if (matchedVar != null && !matchedVar.isSellable) {
+        showScanMessage(
+          matchedVar.isOutOfStock
+              ? '${product.name} (${matchedVar.displayLabel}) is out of stock.'
+              : '${product.name} (${matchedVar.displayLabel}) is not currently active.',
+          isError: true,
+        );
+        return;
+      }
 
       // Checked here rather than left to the cart, which returns silently for
       // an unsellable product. A scan gives no other feedback, so without this
@@ -137,11 +160,9 @@ mixin BarcodeScanCartMixin<T extends StatefulWidget> on State<T> {
         return;
       }
 
-      // Second scan of the same item lands here too. The screen's own
-      // add-to-cart matches it against the existing line and raises the
-      // quantity — no duplicate row, and no separate scanner-only code path
-      // that could drift away from what a tap does.
-      addScannedProductToCart(product);
+      // Direct variation scans pass `matchedVar` straight into cart without
+      // opening a variation selector popup; normal scans fall back to tap flow.
+      addScannedVariationToCart(product, matchedVar);
     } finally {
       _pendingBarcodes.remove(barcode);
     }

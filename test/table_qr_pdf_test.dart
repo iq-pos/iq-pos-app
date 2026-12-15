@@ -39,14 +39,14 @@ void main() {
         floorId: 1,
         tableName: 'Table 1',
         floorName: 'Ground Floor',
-        qrUrl: 'http://localhost:5173/?tableId=1',
+        qrUrl: 'https://iq-smart-ordering.vercel.app/?tableId=1',
       ),
       TableModel(
         id: 2,
         floorId: 1,
         tableName: 'Table 2',
         floorName: 'Ground Floor',
-        qrUrl: 'http://localhost:5173/?tableId=2',
+        qrUrl: 'https://iq-smart-ordering.vercel.app/?tableId=2',
       ),
     ];
 
@@ -64,7 +64,7 @@ void main() {
         floorId: 2,
         tableName: 'Table 9',
         floorName: 'First Floor',
-        qrUrl: 'http://localhost:5173/?tableId=9',
+        qrUrl: 'https://iq-smart-ordering.vercel.app/?tableId=9',
       ),
     ];
 

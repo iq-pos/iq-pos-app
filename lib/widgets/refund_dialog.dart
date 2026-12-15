@@ -767,7 +767,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                   _confirmRow('Discount Reduction', _refundAllocatedDiscount, prefix: '- ', valueColor: AppConstants.posRed),
                                 if (_snapshot.hasDetailedTaxBreakdown) ...[
                                   for (final t in _snapshot.currentReductionTaxBreakdown)
-                                    if (t.taxAmount > 0)
+                                    if (t.taxAmount > 0 || t.taxSource == 'product_wise')
                                       _confirmRow(
                                         '${t.displayLabel} Reduction',
                                         t.taxAmount,

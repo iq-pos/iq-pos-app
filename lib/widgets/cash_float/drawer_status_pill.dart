@@ -33,7 +33,11 @@ class DrawerStatusPill extends StatelessWidget {
 
     // 1. If API request failed due to connectivity / backend issues:
     if (!result.requestSucceeded) {
-      ApiErrorToaster.show(context, isOffline: result.isOffline);
+      ApiErrorToaster.show(
+        context,
+        message: result.errorMessage,
+        isOffline: result.isOffline,
+      );
       return;
     }
 

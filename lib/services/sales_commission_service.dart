@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 class StaffCommissionSummary {
@@ -146,6 +147,12 @@ class SalesCommissionService {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return (
+        totalCommissionAmount: 0.0,
+        staff: const <StaffCommissionSummary>[],
+      );
+    }
     final headers = await AuthService.instance.getAuthHeaders();
     final bizId = await AuthService.instance.getBusinessId();
     final locId = await AuthService.instance.getLocationId();
@@ -190,6 +197,9 @@ class SalesCommissionService {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      throw Exception('Sales commission server details are unavailable in Offline Mode.');
+    }
     final headers = await AuthService.instance.getAuthHeaders();
     final bizId = await AuthService.instance.getBusinessId();
     final locId = await AuthService.instance.getLocationId();

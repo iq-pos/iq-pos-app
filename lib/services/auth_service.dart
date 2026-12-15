@@ -174,6 +174,7 @@ class AuthService {
           user: user,
           token: token,
           rawUserJson: userMap,
+          offlineSecret: password,
         );
       }
 
@@ -190,6 +191,7 @@ class AuthService {
     required String token,
     Map<String, dynamic>? rawUserJson,
     bool? isActive,
+    String? offlineSecret,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(AppConstants.prefToken, token);
@@ -200,6 +202,7 @@ class AuthService {
       sessionToken: token,
       rawUserJson: rawUserJson,
       isActive: isActive,
+      offlineSecret: offlineSecret,
     );
   }
 

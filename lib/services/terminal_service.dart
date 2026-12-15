@@ -6,6 +6,7 @@ import '../constants/app_constants.dart';
 import '../models/location_model.dart';
 import '../models/terminal_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 
@@ -69,6 +70,17 @@ class TerminalService {
     bool includeInactive = false,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      final cur = _current;
+      final localTerminals = <TerminalModel>[
+        if (cur != null && (!subOnly || cur.isSub)) cur,
+      ];
+      return {
+        'success': true,
+        'offline': true,
+        'terminals': localTerminals,
+      };
+    }
     try {
       final token = await AuthService.instance.getToken();
       if (token == null || token.isEmpty) {

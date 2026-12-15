@@ -121,7 +121,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
       ApiErrorToaster.showIfStandardFailure(context, result: err);
       setState(() {
         _isUpdating = false;
-        _errorMessage = ApiErrorHelper.standardErrorMessage;
+        _errorMessage = err['message']?.toString();
       });
     }
   }

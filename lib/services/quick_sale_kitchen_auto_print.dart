@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'order_service.dart';
+import 'app_mode_controller.dart';
 import 'print_gate.dart';
 import 'printer_service.dart';
 import 'receipt_auto_print.dart';
@@ -52,6 +53,7 @@ class QuickSaleKitchenAutoPrint {
   /// Uses server-side `claimKitchenPrint` inside [ReceiptService.printKitchenTicket],
   /// guaranteeing each order prints at most once across the system.
   Future<void> syncPendingOrders() async {
+    if (AppModeController.instance.isOfflineMode) return;
     if (_isSyncingReconnect) return;
     final currentTerminal = TerminalService.instance.current;
     if (currentTerminal == null || !currentTerminal.isPrimary) return;
@@ -88,6 +90,7 @@ class QuickSaleKitchenAutoPrint {
   }
 
   Future<void> _handle(OrderEvent event) async {
+    if (AppModeController.instance.isOfflineMode) return;
     final currentTerminal = TerminalService.instance.current;
     if (currentTerminal == null || !currentTerminal.isPrimary) return;
     if (!PrintGate.allowed) return;

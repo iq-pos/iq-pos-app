@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 class AnalyticsService {
@@ -19,6 +20,13 @@ class AnalyticsService {
     String? startDate,
     String? endDate,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Analytics are unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -67,6 +75,13 @@ class AnalyticsService {
     String? toDate,
     String? businessId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Product analytics are unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = (businessId != null && businessId.isNotEmpty)
           ? businessId
@@ -117,6 +132,13 @@ class AnalyticsService {
     String? toDate,
     String? businessId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Category analytics are unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = (businessId != null && businessId.isNotEmpty)
           ? businessId
@@ -161,6 +183,13 @@ class AnalyticsService {
 
   /// Seed sample data if database is empty
   Future<Map<String, dynamic>> seedSampleData() async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Sample data seeding is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -196,6 +225,13 @@ class AnalyticsService {
     required String startDate,
     required String endDate,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server report generation is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -220,6 +256,13 @@ class AnalyticsService {
 
   /// Poll the status of a specific report job.
   Future<Map<String, dynamic>> getReportJobStatus(String jobId) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server report status is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final q = (bizId != null && bizId.isNotEmpty) ? '?business_id=${Uri.encodeComponent(bizId)}' : '';
@@ -238,6 +281,13 @@ class AnalyticsService {
 
   /// Get the most recent report job (for app reopen state restoration).
   Future<Map<String, dynamic>> getLatestReportJob() async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server report status is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -262,6 +312,7 @@ class AnalyticsService {
 
   /// Download the report PDF as raw bytes.
   Future<List<int>?> downloadReportPdfBytes(String jobId) async {
+    if (AppModeController.instance.isOfflineMode) return null;
     try {
       final bizId = await AuthService.instance.getBusinessId();
       final locId = await AuthService.instance.getLocationId();

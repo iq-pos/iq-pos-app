@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../data/user_sqlite.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
 import '../widgets/api_error_toaster.dart';
@@ -42,6 +43,11 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
   Future<void> _selectUser(StoredUserRecord record) async {
     if (_validatingUserId != null) return;
     setState(() => _validatingUserId = record.user.id);
+
+    if (AppModeController.instance.isOfflineMode) {
+      await _selectUserOffline(record);
+      return;
+    }
 
     final result = await AuthService.instance.validateStoredUser(record);
     if (!mounted) return;
@@ -116,6 +122,150 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
           backgroundColor: AppConstants.posRed,
         ),
       );
+  }
+
+  Future<void> _selectUserOffline(StoredUserRecord record) async {
+    // 1. Check local license expiration without network dependency
+    final isExpired =
+        AuthService.instance.isLicenseExpired(record.user.expirationDate);
+    if (isExpired) {
+      if (!mounted) return;
+      setState(() => _validatingUserId = null);
+      await LicenseExpiredDialog.show(
+        context,
+        response: {
+          'expiration_date': record.user.expirationDate,
+          'business_name': record.user.companyName,
+          'customer_id': record.user.customerId,
+          'can_renew': record.user.isAdmin,
+          'renewal_status': record.renewalStatus,
+        },
+      );
+      return;
+    }
+
+    // 2. If switching to a different user that has a local salted password hash,
+    // verify the password offline against SQLite.
+    final activeUserId = AuthService.instance.activeUserNotifier.value?.id;
+    final hasOfflineHash = record.offlineCredentialHash != null &&
+        record.offlineCredentialHash!.isNotEmpty;
+    if (hasOfflineHash && activeUserId != record.user.id) {
+      final verified = await _promptOfflinePasswordDialog(record);
+      if (!mounted) return;
+      if (!verified) {
+        setState(() => _validatingUserId = null);
+        return;
+      }
+    } else if (!hasOfflineHash && record.sessionToken.trim().isEmpty) {
+      if (!mounted) return;
+      setState(() => _validatingUserId = null);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Connect to the internet once to sign in this user before using Offline Mode.',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: AppConstants.posRed,
+          ),
+        );
+      return;
+    }
+
+    final tokenToUse = record.sessionToken.isNotEmpty
+        ? record.sessionToken
+        : 'offline-session-${record.user.id}';
+
+    await activateAuthenticatedUser(
+      user: record.user,
+      token: tokenToUse,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/terminal', (_) => false);
+  }
+
+  Future<bool> _promptOfflinePasswordDialog(StoredUserRecord record) async {
+    final ctrl = TextEditingController();
+    var errorText = '';
+    var obscure = true;
+
+    final verified = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> submit() async {
+              final ok = await UserSqlite.instance.verifyOfflineCredential(
+                record.user.id,
+                ctrl.text,
+              );
+              if (!ctx.mounted) return;
+              if (ok) {
+                Navigator.of(ctx).pop(true);
+              } else {
+                setDialogState(() {
+                  errorText = 'Incorrect password for ${record.user.username}.';
+                });
+              }
+            }
+
+            return AlertDialog(
+              title: Text(
+                'Offline Sign In',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Enter password for ${record.user.username} to continue in Offline Mode.',
+                    style: GoogleFonts.inter(fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: ctrl,
+                    obscureText: obscure,
+                    autofocus: true,
+                    onSubmitted: (_) => submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      errorText: errorText.isEmpty ? null : errorText,
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () =>
+                            setDialogState(() => obscure = !obscure),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppConstants.posGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Unlock'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    ctrl.dispose();
+    return verified == true;
   }
 
   void _openLoginScreen() {

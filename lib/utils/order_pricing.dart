@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../constants/app_constants.dart';
 import '../models/coupon_model.dart';
+import '../models/product_model.dart';
 import '../models/tax_model.dart';
 import '../utils/currency.dart';
 
@@ -14,15 +15,124 @@ import '../utils/currency.dart';
 class OrderPricingItem {
   final int? productId;
   final double lineSubtotal;
+  final bool productTaxEnabled;
+  final String? productTaxType;
+  final int? productTaxId;
+  final int? productTaxGroupId;
+  final String? productTaxName;
+  final double? productTaxPercentage;
+  final List<TaxItemModel>? productTaxComponents;
 
   const OrderPricingItem({
     this.productId,
     required this.lineSubtotal,
+    this.productTaxEnabled = false,
+    this.productTaxType,
+    this.productTaxId,
+    this.productTaxGroupId,
+    this.productTaxName,
+    this.productTaxPercentage,
+    this.productTaxComponents,
   });
+
+  factory OrderPricingItem.fromProduct(
+    ProductModel product, {
+    required double lineSubtotal,
+    bool productBasedTaxEnabled = true,
+    List<TaxItemModel> availableTaxes = const [],
+    List<TaxGroupModel> availableTaxGroups = const [],
+  }) {
+    if (!productBasedTaxEnabled || !product.productTaxEnabled) {
+      return OrderPricingItem(
+        productId: product.id > 0 ? product.id : null,
+        lineSubtotal: lineSubtotal,
+      );
+    }
+
+    final rawType = (product.productTaxType ?? '').trim();
+    final typeLower = rawType.toLowerCase();
+    final pTid = product.productTaxId;
+    final pGid = product.productTaxGroupId;
+    List<TaxItemModel> comps = const [];
+
+    if (typeLower == 'tax_group' && pGid != null && pGid > 0) {
+      TaxGroupModel? matchedGroup;
+      for (final g in availableTaxGroups) {
+        if (g.id == pGid) {
+          matchedGroup = g;
+          break;
+        }
+      }
+      if (matchedGroup != null) {
+        final active = matchedGroup.taxes
+            .where((t) => t.status != 'Inactive')
+            .toList(growable: false);
+        comps = active.isNotEmpty
+            ? active
+            : [
+                TaxItemModel(
+                  id: null,
+                  name: matchedGroup.name,
+                  percentage: 0.0,
+                ),
+              ];
+      }
+    } else if (typeLower == 'tax' && pTid != null && pTid > 0) {
+      TaxItemModel? matchedTax;
+      for (final t in availableTaxes) {
+        if (t.id == pTid) {
+          matchedTax = t;
+          break;
+        }
+      }
+      if (matchedTax != null) {
+        comps = [matchedTax];
+      }
+    }
+
+    if (comps.isEmpty) {
+      final pct = (product.productTaxPercentage ?? 0.0).clamp(0.0, 100.0);
+      final cleanName = product.productTaxName?.trim() ?? '';
+      final name = cleanName.isNotEmpty
+          ? cleanName
+          : (pct <= 0.0 ? 'Exempt (0%)' : 'Product Tax');
+      comps = [
+        TaxItemModel(
+          id: (typeLower == 'tax' && pTid != null && pTid > 0) ? pTid : null,
+          name: name,
+          percentage: pct,
+        ),
+      ];
+    }
+
+    return OrderPricingItem(
+      productId: product.id > 0 ? product.id : null,
+      lineSubtotal: lineSubtotal,
+      productTaxEnabled: true,
+      productTaxType: rawType.isNotEmpty ? rawType : (pGid != null ? 'tax_group' : (pTid != null ? 'tax' : 'custom')),
+      productTaxId: pTid,
+      productTaxGroupId: pGid,
+      productTaxName: product.productTaxName ?? comps.first.name,
+      productTaxPercentage: product.productTaxPercentage ??
+          comps.fold<double>(0.0, (s, c) => s + c.percentage),
+      productTaxComponents: comps,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         if (productId != null) 'product_id': productId,
         'line_subtotal': lineSubtotal,
+        if (productTaxEnabled) 'product_tax_enabled': true,
+        if (productTaxEnabled && productTaxType != null)
+          'product_tax_type': productTaxType,
+        if (productTaxEnabled && productTaxId != null)
+          'product_tax_id': productTaxId,
+        if (productTaxEnabled && productTaxGroupId != null)
+          'product_tax_group_id': productTaxGroupId,
+        if (productTaxEnabled && productTaxName != null)
+          'product_tax_name': productTaxName,
+        if (productTaxEnabled && productTaxPercentage != null)
+          'product_tax_percentage': productTaxPercentage,
       };
 }
 
@@ -292,6 +402,27 @@ class OrderPricing {
     return floors.map((p) => round2(p / 100.0)).toList();
   }
 
+  static List<TaxItemModel> _resolveItemComponents(OrderPricingItem it) {
+    if (it.productTaxComponents != null && it.productTaxComponents!.isNotEmpty) {
+      return it.productTaxComponents!;
+    }
+    final pct = _roundPct(math.max(0.0, it.productTaxPercentage ?? 0.0));
+    final cleanName = it.productTaxName?.trim() ?? '';
+    final fallbackName = cleanName.isNotEmpty
+        ? cleanName
+        : (pct <= 0.0 ? 'Exempt (0%)' : 'Product Tax');
+    final isLinkedTax =
+        (it.productTaxType ?? '').toLowerCase() == 'tax' &&
+        (it.productTaxId ?? 0) > 0;
+    return [
+      TaxItemModel(
+        id: isLinkedTax ? it.productTaxId : null,
+        name: fallbackName,
+        percentage: pct,
+      ),
+    ];
+  }
+
   static ({
     double taxAmount,
     List<OrderTaxBreakdownItem> taxBreakdown,
@@ -304,6 +435,7 @@ class OrderPricing {
     List<OrderPricingItem>? items,
     required double taxableSubtotal,
     required double fallbackTaxPercentage,
+    bool? productBasedTaxEnabled,
   }) {
     final tSub = round2(math.max(0.0, taxableSubtotal));
     final tPct = _roundPct(math.max(0.0, fallbackTaxPercentage));
@@ -329,10 +461,7 @@ class OrderPricing {
             : const <TaxItemModel>[]);
 
     final seenKeys = <String>{};
-    final taxBreakdown = <OrderTaxBreakdownItem>[];
-    int totalTaxPaise = 0;
-    double rateSum = 0.0;
-
+    final compList = <({int? taxId, String name, double percentage, bool isDefault})>[];
     for (final rawTax in rawList) {
       final pct = _roundPct(math.max(0.0, rawTax.percentage));
       final tid = (rawTax.id != null && rawTax.id! > 0) ? rawTax.id : null;
@@ -341,71 +470,267 @@ class OrderPricing {
       final key = tid != null
           ? 'id:$tid'
           : (isDef ? 'default:$pct' : 'custom:${tName.toLowerCase()}:$pct');
-
       if (!seenKeys.add(key)) continue;
-      rateSum = _roundPct(rateSum + pct);
-
-      final compTaxAmt = round2(tSub * (pct / 100.0));
-      totalTaxPaise += (compTaxAmt * 100).round();
-
-      taxBreakdown.add(
-        OrderTaxBreakdownItem(
-          taxId: tid,
-          name: tName,
-          percentage: pct,
-          taxableAmount: tSub,
-          taxAmount: compTaxAmt,
-          isDefault: isDef,
-        ),
-      );
+      compList.add((taxId: tid, name: tName, percentage: pct, isDefault: isDef));
     }
 
-    final totalTax = round2(totalTaxPaise / 100.0);
-    final effectivePct = hasGroup ? rateSum : tPct;
     final resolvedGroupId = hasGroup && taxGroup.id > 0 ? taxGroup.id : null;
     final resolvedGroupName =
         hasGroup && taxGroup.name.trim().isNotEmpty ? taxGroup.name.trim() : null;
 
-    var itemBreakdowns = const <ItemTaxBreakdown>[];
-    if (items != null && items.isNotEmpty) {
-      final lineTotals = items
-          .map((it) => round2(math.max(0.0, it.lineSubtotal)))
-          .toList();
-      final itemTaxables = allocateProportionalPaise(tSub, lineTotals);
-      final perItemBuckets = List<List<OrderTaxBreakdownItem>>.generate(
-        items.length,
-        (_) => <OrderTaxBreakdownItem>[],
-      );
+    final allowProductTax = productBasedTaxEnabled != false;
+    final hasAnyProductWiseItem =
+        allowProductTax &&
+        items != null &&
+        items.any((it) => it.productTaxEnabled);
 
-      for (final comp in taxBreakdown) {
-        final allocated =
-            allocateProportionalPaise(comp.taxAmount, itemTaxables);
-        for (int idx = 0; idx < items.length; idx++) {
-          perItemBuckets[idx].add(
+    if (!hasAnyProductWiseItem) {
+      final taxBreakdown = <OrderTaxBreakdownItem>[];
+      int totalTaxPaise = 0;
+      double rateSum = 0.0;
+
+      for (final comp in compList) {
+        rateSum = _roundPct(rateSum + comp.percentage);
+        final compTaxAmt = round2(tSub * (comp.percentage / 100.0));
+        totalTaxPaise += (compTaxAmt * 100).round();
+        taxBreakdown.add(
+          OrderTaxBreakdownItem(
+            taxId: comp.taxId,
+            name: comp.name,
+            percentage: comp.percentage,
+            taxableAmount: tSub,
+            taxAmount: compTaxAmt,
+            isDefault: comp.isDefault,
+          ),
+        );
+      }
+
+      final totalTax = round2(totalTaxPaise / 100.0);
+      final effectivePct = hasGroup ? rateSum : tPct;
+
+      var itemBreakdowns = const <ItemTaxBreakdown>[];
+      if (items != null && items.isNotEmpty) {
+        final lineTotals = items
+            .map((it) => round2(math.max(0.0, it.lineSubtotal)))
+            .toList();
+        final itemTaxables = allocateProportionalPaise(tSub, lineTotals);
+        final perItemBuckets = List<List<OrderTaxBreakdownItem>>.generate(
+          items.length,
+          (_) => <OrderTaxBreakdownItem>[],
+        );
+
+        for (final comp in taxBreakdown) {
+          final allocated =
+              allocateProportionalPaise(comp.taxAmount, itemTaxables);
+          for (int idx = 0; idx < items.length; idx++) {
+            perItemBuckets[idx].add(
+              OrderTaxBreakdownItem(
+                taxId: comp.taxId,
+                name: comp.name,
+                percentage: comp.percentage,
+                taxableAmount: itemTaxables[idx],
+                taxAmount: allocated[idx],
+                isDefault: comp.isDefault,
+              ),
+            );
+          }
+        }
+
+        itemBreakdowns = List<ItemTaxBreakdown>.generate(items.length, (idx) {
+          final bucket = perItemBuckets[idx];
+          final itemTaxSum =
+              round2(bucket.fold<double>(0.0, (s, x) => s + x.taxAmount));
+          return ItemTaxBreakdown(
+            taxGroupId: resolvedGroupId,
+            taxGroupName: resolvedGroupName,
+            taxableAmount: itemTaxables[idx],
+            totalTaxAmount: itemTaxSum,
+            taxes: bucket,
+          );
+        });
+      }
+
+      return (
+        taxAmount: totalTax,
+        taxBreakdown: taxBreakdown,
+        itemBreakdowns: itemBreakdowns,
+        effectiveTaxPercentage: effectivePct,
+        taxGroupId: resolvedGroupId,
+        taxGroupName: resolvedGroupName,
+      );
+    }
+
+    // Mixed / Product-Wise Cart Path (Configs 3 & 4)
+    final itemList = items;
+    final lineTotals = itemList
+        .map((it) => round2(math.max(0.0, it.lineSubtotal)))
+        .toList();
+    final itemTaxables = allocateProportionalPaise(tSub, lineTotals);
+    final perItemBuckets = List<List<OrderTaxBreakdownItem>>.generate(
+      itemList.length,
+      (_) => <OrderTaxBreakdownItem>[],
+    );
+
+    final pwIndices = <int>[];
+    final fallbackIndices = <int>[];
+    final pwResolvedByIdx = <int, List<TaxItemModel>>{};
+    for (int i = 0; i < itemList.length; i++) {
+      if (itemList[i].productTaxEnabled) {
+        pwIndices.add(i);
+        pwResolvedByIdx[i] = _resolveItemComponents(itemList[i]);
+      } else {
+        fallbackIndices.add(i);
+      }
+    }
+
+    final bucketMap = <String, OrderTaxBreakdownItem>{};
+    void addBucket(String key, OrderTaxBreakdownItem entry) {
+      final ex = bucketMap[key];
+      if (ex == null) {
+        bucketMap[key] = entry;
+      } else {
+        bucketMap[key] = ex.copyWith(
+          taxableAmount: round2(ex.taxableAmount + entry.taxableAmount),
+          taxAmount: round2(ex.taxAmount + entry.taxAmount),
+        );
+      }
+    }
+
+    final fallbackSource = hasGroup ? 'tax_group' : 'overall';
+    if (fallbackIndices.isNotEmpty) {
+      final fbItemTaxables = fallbackIndices.map((idx) => itemTaxables[idx]).toList();
+      final fbPoolTaxable = round2(fbItemTaxables.fold<double>(0.0, (s, x) => s + x));
+      if (compList.isNotEmpty) {
+        for (final comp in compList) {
+          final poolCompTax = round2(fbPoolTaxable * (comp.percentage / 100.0));
+          final allocPerFb = allocateProportionalPaise(poolCompTax, fbItemTaxables);
+          for (int j = 0; j < fallbackIndices.length; j++) {
+            final itemIdx = fallbackIndices[j];
+            perItemBuckets[itemIdx].add(
+              OrderTaxBreakdownItem(
+                taxId: comp.taxId,
+                name: comp.name,
+                percentage: comp.percentage,
+                taxableAmount: itemTaxables[itemIdx],
+                taxAmount: allocPerFb[j],
+                isDefault: comp.isDefault,
+                taxSource: fallbackSource,
+              ),
+            );
+          }
+          final gKey = comp.taxId != null
+              ? 'id:${comp.taxId}'
+              : 'name:${comp.name.trim().toLowerCase()}:${comp.percentage}';
+          addBucket(
+            gKey,
             OrderTaxBreakdownItem(
               taxId: comp.taxId,
               name: comp.name,
               percentage: comp.percentage,
-              taxableAmount: itemTaxables[idx],
-              taxAmount: allocated[idx],
+              taxableAmount: fbPoolTaxable,
+              taxAmount: poolCompTax,
               isDefault: comp.isDefault,
+              taxSource: fallbackSource,
+            ),
+          );
+        }
+      } else {
+        for (final itemIdx in fallbackIndices) {
+          perItemBuckets[itemIdx].add(
+            OrderTaxBreakdownItem(
+              taxId: null,
+              name: 'Tax',
+              percentage: 0.0,
+              taxableAmount: itemTaxables[itemIdx],
+              taxAmount: 0.0,
+              isDefault: true,
+              taxSource: 'overall',
             ),
           );
         }
       }
+    }
 
-      itemBreakdowns = List<ItemTaxBreakdown>.generate(items.length, (idx) {
-        final bucket = perItemBuckets[idx];
-        final itemTaxSum =
-            round2(bucket.fold<double>(0.0, (s, x) => s + x.taxAmount));
-        return ItemTaxBreakdown(
-          taxGroupId: resolvedGroupId,
-          taxGroupName: resolvedGroupName,
-          taxableAmount: itemTaxables[idx],
-          totalTaxAmount: itemTaxSum,
-          taxes: bucket,
+    for (final itemIdx in pwIndices) {
+      final pwComps = pwResolvedByIdx[itemIdx] ?? const <TaxItemModel>[];
+      final itemTaxable = itemTaxables[itemIdx];
+      for (final comp in pwComps) {
+        final pct = _roundPct(math.max(0.0, comp.percentage));
+        final tid = (comp.id != null && comp.id! > 0) ? comp.id : null;
+        final cName = comp.name.trim().isNotEmpty ? comp.name.trim() : 'Product Tax';
+        final compTaxAmt = round2(itemTaxable * (pct / 100.0));
+        perItemBuckets[itemIdx].add(
+          OrderTaxBreakdownItem(
+            taxId: tid,
+            name: cName,
+            percentage: pct,
+            taxableAmount: itemTaxable,
+            taxAmount: compTaxAmt,
+            taxSource: 'product_wise',
+          ),
         );
-      });
+        final pwKey = tid != null
+            ? 'pw:id:$tid'
+            : 'pw:name:${cName.toLowerCase()}:$pct';
+        addBucket(
+          pwKey,
+          OrderTaxBreakdownItem(
+            taxId: tid,
+            name: cName,
+            percentage: pct,
+            taxableAmount: itemTaxable,
+            taxAmount: compTaxAmt,
+            taxSource: 'product_wise',
+          ),
+        );
+      }
+    }
+
+    final taxBreakdown = bucketMap.values.toList(growable: false);
+    final totalTax = round2(taxBreakdown.fold<double>(0.0, (s, b) => s + b.taxAmount));
+
+    final itemBreakdowns = List<ItemTaxBreakdown>.generate(itemList.length, (idx) {
+      final it = itemList[idx];
+      final isPw = it.productTaxEnabled;
+      final bucket = perItemBuckets[idx];
+      final itemTaxSum = round2(bucket.fold<double>(0.0, (s, x) => s + x.taxAmount));
+      final pwComps = pwResolvedByIdx[idx] ?? const <TaxItemModel>[];
+      return ItemTaxBreakdown(
+        source: isPw ? 'product_wise' : fallbackSource,
+        productTaxEnabled: isPw,
+        productTaxType: isPw ? it.productTaxType : null,
+        productTaxId: isPw ? it.productTaxId : null,
+        productTaxGroupId: isPw ? it.productTaxGroupId : null,
+        productTaxName: isPw ? it.productTaxName : null,
+        productTaxPercentage: isPw
+            ? _roundPct(pwComps.fold<double>(0.0, (s, c) => s + c.percentage))
+            : null,
+        taxGroupId: isPw ? it.productTaxGroupId : resolvedGroupId,
+        taxGroupName: isPw ? it.productTaxName : resolvedGroupName,
+        taxableAmount: itemTaxables[idx],
+        totalTaxAmount: itemTaxSum,
+        taxes: bucket,
+      );
+    });
+
+    double effectivePct = 0.0;
+    if (tSub > 0) {
+      effectivePct = _roundPct((totalTax / tSub) * 100.0);
+    } else {
+      final totalLines = lineTotals.fold<double>(0.0, (s, v) => s + v);
+      if (totalLines > 0) {
+        double weightedSum = 0.0;
+        for (int i = 0; i < itemList.length; i++) {
+          final rate = itemList[i].productTaxEnabled
+              ? (pwResolvedByIdx[i] ?? const <TaxItemModel>[])
+                  .fold<double>(0.0, (s, c) => s + c.percentage)
+              : (hasGroup
+                  ? compList.fold<double>(0.0, (s, c) => s + c.percentage)
+                  : tPct);
+          weightedSum += lineTotals[i] * rate;
+        }
+        effectivePct = _roundPct(weightedSum / totalLines);
+      }
     }
 
     return (
@@ -510,6 +835,7 @@ class OrderPricing {
     String roundOffType = 'Round Up',
     double roundOffValue = 0.05,
     List<OrderPricingItem>? items,
+    bool? productBasedTaxEnabled,
   }) {
     final s = round2(math.max(0.0, subtotal));
     final dNorm = normalDiscountAmountOverride != null
@@ -536,6 +862,7 @@ class OrderPricing {
         items: items,
         taxableSubtotal: taxableSubtotal,
         fallbackTaxPercentage: tPct,
+        productBasedTaxEnabled: productBasedTaxEnabled,
       );
       final taxAmount = taxCalc.taxAmount;
       final totalIncludingGst = round2(taxableSubtotal + taxAmount);
@@ -607,6 +934,7 @@ class OrderPricing {
       items: items,
       taxableSubtotal: taxableSubtotal,
       fallbackTaxPercentage: tPct,
+      productBasedTaxEnabled: productBasedTaxEnabled,
     );
     final taxAmount = taxCalc.taxAmount;
     final totalIncludingGst = round2(taxableSubtotal + taxAmount);
@@ -678,6 +1006,7 @@ class OrderPricing {
     double taxPercentage = 5.0,
     TaxGroupModel? taxGroup,
     List<OrderPricingItem>? items,
+    bool? productBasedTaxEnabled,
     DateTime? now,
   }) {
     // Check 7: Code match (when manually typed)
@@ -857,6 +1186,7 @@ class OrderPricing {
       taxGroup: taxGroup,
       coupons: combinedEntries,
       items: items,
+      productBasedTaxEnabled: productBasedTaxEnabled,
     );
 
     return CouponValidationResult(

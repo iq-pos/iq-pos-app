@@ -8,6 +8,7 @@ import '../models/category_model.dart';
 import '../models/coupon_model.dart';
 import '../models/floor_table_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../models/tax_model.dart';
 import '../services/barcode_cart_mixin.dart';
 import '../services/floor_table_service.dart';
@@ -18,17 +19,21 @@ import '../widgets/category_selector.dart';
 import '../widgets/out_of_stock_overlay.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_search_bar.dart';
+import '../widgets/variation_selection_dialog.dart';
 import '../data/order_sqlite.dart';
+import '../services/app_mode_controller.dart';
 import '../services/order_service.dart';
 import '../services/product_service.dart';
 import '../services/settings_service.dart';
 import '../services/receipt_auto_print.dart';
 import '../services/receipt_service.dart';
 import '../services/socket_service.dart';
+import '../services/terminal_service.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/cart_signature.dart';
 import '../utils/kitchen_delta.dart';
 import '../utils/order_pricing.dart';
+import '../widgets/api_error_dialog.dart';
 import '../widgets/api_error_toaster.dart';
 import '../utils/order_void_helper.dart';
 
@@ -56,6 +61,7 @@ import '../widgets/table_pax_selection_dialog.dart';
 
 class _DineInCartItem {
   final ProductModel product;
+  final ProductVariationModel? selectedVariation;
   int quantity;
   double customPrice;
   List<ProductModifierModel> selectedModifiers;
@@ -64,9 +70,11 @@ class _DineInCartItem {
   final bool isHistoricalSnapshot;
   final String? historicalFormattedName;
   final double? explicitBasePrice;
+  final ItemTaxBreakdown? historicalTaxSnapshot;
 
   _DineInCartItem({
     required this.product,
+    this.selectedVariation,
     int quantity = 1,
     double? customPrice,
     List<ProductModifierModel>? selectedModifiers,
@@ -75,6 +83,7 @@ class _DineInCartItem {
     this.isHistoricalSnapshot = false,
     this.historicalFormattedName,
     this.explicitBasePrice,
+    this.historicalTaxSnapshot,
   }) : quantity = quantity,
        selectedModifiers =
            selectedModifiers ??
@@ -85,7 +94,7 @@ class _DineInCartItem {
        comboSelections = comboSelections ?? const [],
        customPrice =
            customPrice ??
-           (product.price +
+           ((selectedVariation?.price ?? product.price) +
                ((modifierEntries != null && modifierEntries.isNotEmpty)
                    ? modifierEntries.fold(
                        0.0,
@@ -102,12 +111,14 @@ class _DineInCartItem {
 
   double get unitPrice => customPrice;
   double get total => unitPrice * quantity;
-  double get basePrice => explicitBasePrice ?? product.price;
+  double get basePrice =>
+      explicitBasePrice ?? selectedVariation?.price ?? product.price;
 
   String get signature {
     final baseSig = cartSignatureV2(
       product: product,
       unitPrice: unitPrice,
+      variationId: selectedVariation?.id,
       legacyModifiers: selectedModifiers,
       modifierEntries: modifierEntries,
       comboSelections: comboSelections,
@@ -125,9 +136,14 @@ class _DineInCartItem {
       return historicalFormattedName!;
     }
 
+    final varLabel = selectedVariation?.displayLabel.trim() ?? '';
+    final title =
+        varLabel.isNotEmpty ? '${product.name} ($varLabel)' : product.name;
+
     if (modifierEntries.isNotEmpty || comboSelections.isNotEmpty) {
       return formatOrderItemDisplayName(
         product: product,
+        variationLabel: varLabel.isEmpty ? null : varLabel,
         modifierEntries: modifierEntries,
         comboSelections: comboSelections,
         formatPrice: formatCurrency,
@@ -135,7 +151,7 @@ class _DineInCartItem {
     }
 
     if (product.isCombo && product.comboItems.isNotEmpty) {
-      return '${product.name}\n'
+      return '$title\n'
           '${product.comboItems.map((c) => '> ${c.name}').join('\n')}';
     }
 
@@ -144,11 +160,11 @@ class _DineInCartItem {
       for (final m in selectedModifiers) {
         counts[m.name] = (counts[m.name] ?? 0) + 1;
       }
-      return '${product.name}\n'
+      return '$title\n'
           '${counts.entries.map((e) => e.value > 1 ? '• ${e.key} (x${e.value})' : '• ${e.key}').join('\n')}';
     }
 
-    return product.name;
+    return title;
   }
 
   /// Shape the orders API expects for this line.
@@ -161,12 +177,23 @@ class _DineInCartItem {
 
     return {
       'product_id': product.id,
+      if (selectedVariation != null) ...{
+        'variation_id': selectedVariation!.id,
+        'variation_sku': selectedVariation!.sku,
+        if (selectedVariation!.barcode != null)
+          'variation_barcode': selectedVariation!.barcode,
+        'variation_label': selectedVariation!.displayLabel,
+        'variation_options_json':
+            selectedVariation!.options.map((o) => o.toJson()).toList(),
+      },
       'product_name': formattedName,
       'product_type': product.productType,
       'base_price': basePrice,
       'quantity': quantity,
       'price': unitPrice,
       if (isHistoricalSnapshot) 'preserve_snapshot': true,
+      if (historicalTaxSnapshot != null)
+        'tax_breakdown': historicalTaxSnapshot!.toJson(),
       if (modifiersPayload != null) 'modifiers': modifiersPayload,
       if (product.isCombo && comboSelections.isNotEmpty)
         'combo_selections': comboSelections.map((c) => c.toOrderJson()).toList(),
@@ -342,6 +369,9 @@ class _DineInScreenState extends State<DineInScreen>
   // Global tax & active business/cart Tax Group from settings
   double _taxPercentage = 5.0;
   TaxGroupModel? _activeTaxGroup;
+  bool _productBasedTaxEnabled = false;
+  List<TaxItemModel> _availableTaxes = const [];
+  List<TaxGroupModel> _availableTaxGroups = const [];
 
   // Round-Off from settings
   bool _roundOffEnabled = true;
@@ -375,6 +405,10 @@ class _DineInScreenState extends State<DineInScreen>
     _catalog.addListener(_onCatalogChanged);
     SettingsService.instance.syncRevision.addListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.addListener(_onActiveTaxGroupChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxesNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxGroupsNotifier.addListener(_onProductTaxSettingsChanged);
     // Cache-first, and a no-op once the catalogue is loaded. Arriving here from
     // Quick Sale issues no product request.
     _catalog.ensureLoaded();
@@ -403,7 +437,7 @@ class _DineInScreenState extends State<DineInScreen>
     _orderSub = SocketService.instance.onOrderChanged.listen(_onLiveOrder);
     _tableSub = SocketService.instance.onTableUpdated.listen(_onLiveTableUpdated);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
-      if (!mounted) return;
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
       final open = _cartTable;
       if (open != null && !_cartState.hasLocalEdits) {
         _reloadOpenTableCart(open);
@@ -432,6 +466,10 @@ class _DineInScreenState extends State<DineInScreen>
     FloorPlanState.instance.removeListener(_onFloorPlanChanged);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.removeListener(_onActiveTaxGroupChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxesNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxGroupsNotifier.removeListener(_onProductTaxSettingsChanged);
     stopBarcodeScanning();
     _orderSub?.cancel();
     _tableSub?.cancel();
@@ -451,6 +489,16 @@ class _DineInScreenState extends State<DineInScreen>
     });
   }
 
+  void _onProductTaxSettingsChanged() {
+    if (!mounted) return;
+    setState(() {
+      _productBasedTaxEnabled =
+          SettingsService.instance.productBasedTaxEnabledSync;
+      _availableTaxes = SettingsService.instance.cachedTaxes;
+      _availableTaxGroups = SettingsService.instance.cachedTaxGroups;
+    });
+  }
+
   void _onCatalogChanged() {
     if (!mounted) return;
     _reconcileDineInCartWithCatalog();
@@ -467,6 +515,7 @@ class _DineInScreenState extends State<DineInScreen>
       if ((_cartState.kitchenSent[item.kitchenKey] ?? 0) > 0) continue;
       final res = reconcileCartItemWithCatalog(
         product: item.product,
+        selectedVariation: item.selectedVariation,
         modifierEntries: item.modifierEntries,
         comboSelections: item.comboSelections,
         legacyModifiers: item.selectedModifiers,
@@ -478,12 +527,13 @@ class _DineInScreenState extends State<DineInScreen>
       if (res.changed) {
         items[idx] = _DineInCartItem(
           product: res.product,
+          selectedVariation: res.selectedVariation,
           quantity: item.quantity,
           customPrice: res.customPrice,
           selectedModifiers: item.selectedModifiers,
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
-          explicitBasePrice: res.product.price,
+          explicitBasePrice: res.selectedVariation?.price ?? res.product.price,
         );
       }
     }
@@ -597,6 +647,25 @@ class _DineInScreenState extends State<DineInScreen>
       _handleProductTap(product);
 
   @override
+  void addScannedVariationToCart(
+    ProductModel product,
+    ProductVariationModel? variation,
+  ) {
+    if (variation != null) {
+      final modifierSets = _catalog.getModifierSetsForProduct(product);
+      if (modifierSets.isNotEmpty) {
+        _openModifierSetsPopup(product, modifierSets, selectedVariation: variation);
+      } else if (product.isModifier && product.modifiers.isNotEmpty) {
+        _openModifierCustomizationPopup(product, selectedVariation: variation);
+      } else {
+        _addLineToCart(product, selectedVariation: variation);
+      }
+      return;
+    }
+    _handleProductTap(product);
+  }
+
+  @override
   TextEditingController? get scanSearchController => _searchCtrl;
 
   @override
@@ -614,7 +683,7 @@ class _DineInScreenState extends State<DineInScreen>
   /// FloorPlanState already mutated the in-memory table status via SocketService.
   /// We only need to handle the open-cart reload here.
   void _onLiveOrder(OrderEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     if (!event.isDineIn) return;
 
     final open = _cartTable;
@@ -629,7 +698,7 @@ class _DineInScreenState extends State<DineInScreen>
   /// Also refreshes the currently open cart if another terminal released the
   /// table (e.g. completed or voided remotely) and there are no unsaved local edits.
   void _onLiveTableUpdated(Map<String, dynamic> data) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     final open = _cartTable;
     if (open == null) return;
     final tableId = data['table_id'] != null
@@ -694,16 +763,58 @@ class _DineInScreenState extends State<DineInScreen>
 
   double get _subtotal => _currentCart.fold(0.0, (s, i) => s + i.total);
 
-  List<OrderPricingItem> get _pricingItems {
-    return _currentCart
-        .map(
-          (item) => OrderPricingItem(
+  List<OrderPricingItem> _buildPricingItemsFor(List<_DineInCartItem> items) {
+    return items.map((item) {
+      final hist = item.historicalTaxSnapshot;
+      if (hist != null) {
+        if (!hist.productTaxEnabled) {
+          return OrderPricingItem(
             productId: item.product.id > 0 ? item.product.id : null,
             lineSubtotal: item.total,
-          ),
-        )
-        .toList();
+            productTaxEnabled: false,
+          );
+        }
+        final histComps = hist.taxes
+            .map(
+              (t) => TaxItemModel(
+                id: t.taxId,
+                name: t.name,
+                percentage: t.percentage,
+                isDefault: t.isDefault,
+              ),
+            )
+            .toList(growable: false);
+        return OrderPricingItem(
+          productId: item.product.id > 0 ? item.product.id : null,
+          lineSubtotal: item.total,
+          productTaxEnabled: true,
+          productTaxType: hist.productTaxType,
+          productTaxId: hist.productTaxId,
+          productTaxGroupId: hist.productTaxGroupId,
+          productTaxName: hist.productTaxName,
+          productTaxPercentage: hist.productTaxPercentage,
+          productTaxComponents: histComps.isNotEmpty
+              ? histComps
+              : [
+                  TaxItemModel(
+                    id: hist.productTaxId,
+                    name: hist.productTaxName ?? 'Product Tax',
+                    percentage: hist.productTaxPercentage ?? 0.0,
+                  ),
+                ],
+        );
+      }
+      return OrderPricingItem.fromProduct(
+        item.product,
+        lineSubtotal: item.total,
+        productBasedTaxEnabled: _productBasedTaxEnabled,
+        availableTaxes: _availableTaxes,
+        availableTaxGroups: _availableTaxGroups,
+      );
+    }).toList();
   }
+
+  List<OrderPricingItem> get _pricingItems => _buildPricingItemsFor(_currentCart);
 
   OrderPricingBreakdown get _pricing => OrderPricing.computeTotals(
     subtotal: _subtotal,
@@ -716,6 +827,11 @@ class _DineInScreenState extends State<DineInScreen>
     roundOffType: _roundOffType,
     roundOffValue: _roundOffValue,
     items: _pricingItems,
+    productBasedTaxEnabled:
+        _productBasedTaxEnabled ||
+        _currentCart.any(
+          (i) => i.historicalTaxSnapshot?.productTaxEnabled == true,
+        ),
   );
 
   double get _discountAmount => _pricing.normalDiscountAmount;
@@ -779,14 +895,11 @@ class _DineInScreenState extends State<DineInScreen>
       return true;
     }
 
-    final itemsPayload = cartState.items
-        .map(
-          (item) => OrderPricingItem(
-            productId: item.product.id > 0 ? item.product.id : null,
-            lineSubtotal: item.total,
-          ),
-        )
-        .toList();
+    final itemsPayload = _buildPricingItemsFor(cartState.items);
+    final hasProductTaxInCart = _productBasedTaxEnabled ||
+        cartState.items.any(
+          (i) => i.historicalTaxSnapshot?.productTaxEnabled == true,
+        );
     final validList = <AppliedCouponEntry>[];
     final droppedNames = <String>[];
     CouponValidationResult? lastFailure;
@@ -806,6 +919,7 @@ class _DineInScreenState extends State<DineInScreen>
           taxPercentage: _taxPercentage,
           taxGroup: _activeTaxGroup,
           items: itemsPayload,
+          productBasedTaxEnabled: hasProductTaxInCart,
         );
         if (check.ok) {
           validList.add(entry.copyWith(quantity: candidateQty));
@@ -860,14 +974,7 @@ class _DineInScreenState extends State<DineInScreen>
       normalDiscountAmount: normAmt,
       taxPercentage: _taxPercentage,
       taxGroup: _activeTaxGroup,
-      items: cartState.items
-          .map(
-            (item) => OrderPricingItem(
-              productId: item.product.id > 0 ? item.product.id : null,
-              lineSubtotal: item.total,
-            ),
-          )
-          .toList(),
+      items: _buildPricingItemsFor(cartState.items),
       initialCoupons: cartState.appliedCoupons,
     );
     if (chosen != null && mounted) {
@@ -891,6 +998,9 @@ class _DineInScreenState extends State<DineInScreen>
     await SettingsService.instance.ensureMultiTaxCacheLoaded();
     final activeGroup = SettingsService.instance.getActiveTaxGroupSync();
     final tax = await SettingsService.instance.getTaxPercentage();
+    final pTaxEnabled = await SettingsService.instance.getProductBasedTaxEnabled();
+    final localTaxes = await SettingsService.instance.getLocalTaxes();
+    final localGroups = await SettingsService.instance.getLocalTaxGroups();
     final roundOff = await SettingsService.instance.getRoundOffSettings();
     final cols = await SettingsService.instance.getProductGridColumns();
     final showImages = await SettingsService.instance.getShowProductImages();
@@ -908,6 +1018,10 @@ class _DineInScreenState extends State<DineInScreen>
     setState(() {
       _activeTaxGroup = activeGroup;
       _taxPercentage = tax;
+      _productBasedTaxEnabled =
+          pTaxEnabled && SettingsService.instance.productBasedTaxAllowedSync;
+      _availableTaxes = localTaxes;
+      _availableTaxGroups = localGroups;
       _roundOffEnabled = roundOff.enabled;
       _roundOffType = roundOff.type;
       _roundOffValue = roundOff.value;
@@ -945,10 +1059,50 @@ class _DineInScreenState extends State<DineInScreen>
     bool reopenIfClosed = true,
     int? initialPax,
   }) async {
+    if (reopenIfClosed &&
+        AppModeController.instance.isOfflineMode &&
+        (TerminalService.instance.current?.isSub ?? false)) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.table_restaurant_outlined, color: AppConstants.posOrange),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Dine-In Not Available',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 17),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Primary POS Offline Mode does not support Dine-In ordering from Sub-Terminals.\n\nPlease switch to Online Mode to use Dine-In functionality.',
+            style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextMedium),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppConstants.posGreen,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     if (reopenIfClosed && _openingTableId == table.id) return;
 
     final int seq = ++_openTableSeq;
 
+    final prevCartState = _cartState;
     if (reopenIfClosed) {
       // Immediately clear previous temporary cart state before fetching the next table.
       if (mounted) {
@@ -979,11 +1133,24 @@ class _DineInScreenState extends State<DineInScreen>
                 : null);
 
       // Load existing KitchenIn order for this table directly from backend API
-      final existing = await OrderService.instance.getActiveOrderForTable(
+      // (or local SQLite strictly when Offline Mode is explicitly selected).
+      final existingRes = await OrderService.instance.getActiveOrderForTableResult(
         table.id,
         businessId: resolvedBizId,
       );
       if (!mounted || seq != _openTableSeq) return;
+      if (existingRes['success'] != true) {
+        if (reopenIfClosed && mounted) {
+          setState(() {
+            _cartState = prevCartState;
+          });
+          await showApiErrorPopupFromResult(context, existingRes);
+        }
+        return;
+      }
+      final existing = existingRes['order'] is Map
+          ? Map<String, dynamic>.from(existingRes['order'] as Map)
+          : null;
       if (!reopenIfClosed &&
           (_cartTable?.id != table.id || _cartState.hasLocalEdits)) {
         return;
@@ -1223,9 +1390,42 @@ class _DineInScreenState extends State<DineInScreen>
     final rawComboList =
         (oi['combo_items'] is List) ? oi['combo_items'] as List : const [];
     final storedProductType = oi['product_type']?.toString();
+    final parsedTaxSnap = ItemTaxBreakdown.tryParse(oi['tax_breakdown']);
 
     final match =
         (productId == null || productId <= 0) ? null : _catalog.productById(productId);
+
+    final varId = oi['variation_id'] != null
+        ? AppConstants.parseInt(oi['variation_id'])
+        : 0;
+    ProductVariationModel? restoredVar;
+    if (varId > 0) {
+      restoredVar = match?.findVariationById(varId);
+      if (restoredVar == null) {
+        final rawVarOpts = oi['variation_options_json'];
+        final parsedOpts = <VariationOptionModel>[];
+        if (rawVarOpts is List) {
+          for (final o in rawVarOpts) {
+            if (o is Map) {
+              parsedOpts.add(
+                VariationOptionModel.fromJson(Map<String, dynamic>.from(o)),
+              );
+            }
+          }
+        }
+        final vLabel = oi['variation_label']?.toString().trim() ?? '';
+        restoredVar = ProductVariationModel(
+          id: varId,
+          productId: productId ?? 0,
+          variationKey: '',
+          combinationLabel: vLabel,
+          sku: oi['variation_sku']?.toString() ?? '',
+          barcode: oi['variation_barcode']?.toString(),
+          price: explicitBase ?? price,
+          options: parsedOpts,
+        );
+      }
+    }
 
     // Structured historical snapshot (normal w/ modifiers or combo w/ per-item modifiers)
     if (structuredMods.isNotEmpty ||
@@ -1333,6 +1533,7 @@ class _DineInScreenState extends State<DineInScreen>
           isHistoricalSnapshot: true,
           historicalFormattedName: productName,
           explicitBasePrice: explicitBase,
+          historicalTaxSnapshot: parsedTaxSnap,
         );
       }
 
@@ -1345,21 +1546,27 @@ class _DineInScreenState extends State<DineInScreen>
           );
       return _DineInCartItem(
         product: targetProduct,
+        selectedVariation: restoredVar,
         quantity: qty,
         customPrice: price,
         modifierEntries: structuredMods,
         isHistoricalSnapshot: true,
         historicalFormattedName: productName,
         explicitBasePrice: explicitBase,
+        historicalTaxSnapshot: parsedTaxSnap,
       );
     }
 
     if (match != null) {
       return _DineInCartItem(
         product: match,
+        selectedVariation: restoredVar,
         quantity: qty,
         customPrice: price,
         selectedModifiers: _modifiersFromStoredName(match, productName),
+        historicalFormattedName: restoredVar != null ? productName : null,
+        explicitBasePrice: explicitBase ?? restoredVar?.price,
+        historicalTaxSnapshot: parsedTaxSnap,
       );
     }
 
@@ -1432,6 +1639,7 @@ class _DineInScreenState extends State<DineInScreen>
         price: price,
         categoryName: '',
       ),
+      selectedVariation: restoredVar,
       quantity: qty,
       customPrice: price,
       // The stub's name already carries the sub-lines verbatim, so
@@ -1506,7 +1714,7 @@ class _DineInScreenState extends State<DineInScreen>
     final orderId = cartState.activeOrderId ?? table.activeOrderId;
     await OrderVoidHelper.voidKitchenInOrder(
       order: {
-        if (orderId != null && orderId > 0) 'id': orderId,
+        if (orderId != null && orderId != 0) 'id': orderId,
         'order_number': orderNumber,
         'order_type': 'DineIn',
         'table_id': table.id,
@@ -1606,47 +1814,78 @@ class _DineInScreenState extends State<DineInScreen>
     _onProductCardTapped(product);
   }
 
-  void _onProductCardTapped(ProductModel product) {
+  Future<void> _onProductCardTapped(ProductModel product) async {
+    ProductVariationModel? chosenVariation;
+    if (product.hasVariationOptions) {
+      chosenVariation = await VariationSelectionDialog.show(
+        context,
+        product: product,
+        formatCurrency: formatCurrency,
+      );
+      if (chosenVariation == null || !mounted) return;
+    }
+
     final modifierSets = _catalog.getModifierSetsForProduct(product);
     if (product.isCombo) {
       _openComboPopup(product);
     } else if (modifierSets.isNotEmpty) {
-      _openModifierSetsPopup(product, modifierSets);
+      _openModifierSetsPopup(
+        product,
+        modifierSets,
+        selectedVariation: chosenVariation,
+      );
     } else if (product.isModifier && product.modifiers.isNotEmpty) {
-      _openModifierCustomizationPopup(product);
+      _openModifierCustomizationPopup(
+        product,
+        selectedVariation: chosenVariation,
+      );
     } else {
-      _addToCart(product);
+      _addLineToCart(product, selectedVariation: chosenVariation);
     }
   }
 
   Future<void> _openModifierSetsPopup(
     ProductModel product,
-    List<ResolvedModifierSet> sets,
-  ) async {
+    List<ResolvedModifierSet> sets, {
+    ProductVariationModel? selectedVariation,
+  }) async {
+    final displayProduct = selectedVariation != null
+        ? product.copyWith(
+            name: '${product.name} (${selectedVariation.displayLabel})',
+            price: selectedVariation.price,
+          )
+        : product;
     final chosen = await ProductModifierSelectionDialog.show(
       context,
-      product: product,
+      product: displayProduct,
       modifierSets: sets,
       formatCurrency: formatCurrency,
     );
     if (chosen == null || !mounted) return;
-    _addLineToCart(product, modifierEntries: chosen);
+    _addLineToCart(
+      product,
+      selectedVariation: selectedVariation,
+      modifierEntries: chosen,
+    );
   }
 
   void _addToCart(
     ProductModel product, [
     List<ProductModifierModel>? chosenModifiers,
     int quantity = 1,
+    ProductVariationModel? selectedVariation,
   ]) {
     _addLineToCart(
       product,
       chosenModifiers: chosenModifiers,
       quantity: quantity,
+      selectedVariation: selectedVariation,
     );
   }
 
   void _addLineToCart(
     ProductModel product, {
+    ProductVariationModel? selectedVariation,
     List<ProductModifierModel>? chosenModifiers,
     int quantity = 1,
     List<SelectedModifierEntry>? modifierEntries,
@@ -1654,7 +1893,28 @@ class _DineInScreenState extends State<DineInScreen>
   }) {
     if (_cartTable == null) return;
     if (!product.isSellable) return;
-    if (product.trackStock) {
+    if (selectedVariation != null) {
+      if (!selectedVariation.isSellable) {
+        _showSnackBar(
+          selectedVariation.isOutOfStock
+              ? '${product.name} (${selectedVariation.displayLabel}) is out of stock.'
+              : '${product.name} (${selectedVariation.displayLabel}) is inactive.',
+          isError: true,
+        );
+        return;
+      }
+      if (selectedVariation.trackStock) {
+        final currentInCart = _getVariationQty(product.id, selectedVariation.id);
+        final maxAvailable = selectedVariation.stock ?? 0;
+        if (currentInCart + quantity > maxAvailable) {
+          _showSnackBar(
+            'Cannot add more "${product.name} (${selectedVariation.displayLabel})". Only $maxAvailable available in stock ($currentInCart already on table).',
+            isError: true,
+          );
+          return;
+        }
+      }
+    } else if (product.trackStock) {
       final currentInCart = _getQty(product.id);
       final maxAvailable = product.stock ?? 0;
       if (currentInCart + quantity > maxAvailable) {
@@ -1673,6 +1933,7 @@ class _DineInScreenState extends State<DineInScreen>
 
       final incoming = _DineInCartItem(
         product: product,
+        selectedVariation: selectedVariation,
         quantity: quantity,
         selectedModifiers:
             chosenModifiers ??
@@ -1694,7 +1955,10 @@ class _DineInScreenState extends State<DineInScreen>
     _handlePostItemMutation(state, removedMsg);
   }
 
-  void _openModifierCustomizationPopup(ProductModel product) {
+  void _openModifierCustomizationPopup(
+    ProductModel product, {
+    ProductVariationModel? selectedVariation,
+  }) {
     // Track quantity per modifier name (default 1 for all modifiers)
     final Map<String, int> modQuantities = {
       for (var m in product.modifiers) m.name: 1,
@@ -1710,7 +1974,8 @@ class _DineInScreenState extends State<DineInScreen>
             final qty = modQuantities[mod.name] ?? 0;
             modTotal += mod.price * qty;
           }
-          final double totalPrice = product.price + modTotal;
+          final double effectiveBase = selectedVariation?.price ?? product.price;
+          final double totalPrice = effectiveBase + modTotal;
 
           return AlertDialog(
             backgroundColor: Colors.white,
@@ -1765,7 +2030,7 @@ class _DineInScreenState extends State<DineInScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'BASE PRICE: ${formatCurrency(product.price)}',
+                    'BASE PRICE: ${formatCurrency(selectedVariation?.price ?? product.price)}',
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -1937,7 +2202,7 @@ class _DineInScreenState extends State<DineInScreen>
                       finalSelectedMods.add(mod);
                     }
                   }
-                  _addToCart(product, finalSelectedMods);
+                  _addToCart(product, finalSelectedMods, 1, selectedVariation);
                 },
                 icon: const Icon(
                   Icons.add_shopping_cart_rounded,
@@ -1992,7 +2257,21 @@ class _DineInScreenState extends State<DineInScreen>
   void _incrementLine(_DineInCartItem item) {
     if (_cartTable == null) return;
     if (!item.product.isSellable) return;
-    if (item.product.trackStock) {
+    final selVar = item.selectedVariation;
+    if (selVar != null) {
+      if (!selVar.isSellable) return;
+      if (selVar.trackStock) {
+        final currentInCart = _getVariationQty(item.product.id, selVar.id);
+        final maxAvailable = selVar.stock ?? 0;
+        if (currentInCart + 1 > maxAvailable) {
+          _showSnackBar(
+            'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+            isError: true,
+          );
+          return;
+        }
+      }
+    } else if (item.product.trackStock) {
       final currentInCart = _getQty(item.product.id);
       final maxAvailable = item.product.stock ?? 0;
       if (currentInCart + 1 > maxAvailable) {
@@ -2043,6 +2322,14 @@ class _DineInScreenState extends State<DineInScreen>
 
   int? _maxQtyForLine(_DineInCartItem item) {
     if (!item.product.isSellable) return item.quantity;
+    final selVar = item.selectedVariation;
+    if (selVar != null) {
+      if (!selVar.isSellable) return item.quantity;
+      if (!selVar.trackStock) return null;
+      final otherInCart = _getVariationQty(item.product.id, selVar.id) - item.quantity;
+      final remaining = (selVar.stock ?? 0) - otherInCart;
+      return remaining > item.quantity ? remaining : item.quantity;
+    }
     if (!item.product.trackStock) return null;
     final otherInCart = _getQty(item.product.id) - item.quantity;
     final remaining = (item.product.stock ?? 0) - otherInCart;
@@ -2053,7 +2340,22 @@ class _DineInScreenState extends State<DineInScreen>
     if (_cartTable == null || newQty < 1) return;
     if (newQty > item.quantity) {
       if (!item.product.isSellable) return;
-      if (item.product.trackStock) {
+      final selVar = item.selectedVariation;
+      if (selVar != null) {
+        if (!selVar.isSellable) return;
+        if (selVar.trackStock) {
+          final otherInCart =
+              _getVariationQty(item.product.id, selVar.id) - item.quantity;
+          final maxAvailable = selVar.stock ?? 0;
+          if (otherInCart + newQty > maxAvailable) {
+            _showSnackBar(
+              'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+              isError: true,
+            );
+            return;
+          }
+        }
+      } else if (item.product.trackStock) {
         final otherInCart = _getQty(item.product.id) - item.quantity;
         final maxAvailable = item.product.stock ?? 0;
         if (otherInCart + newQty > maxAvailable) {
@@ -2083,6 +2385,16 @@ class _DineInScreenState extends State<DineInScreen>
     return _stateFor(_cartTable!.id)
         .items
         .where((i) => i.product.id == id)
+        .fold(0, (s, i) => s + i.quantity);
+  }
+
+  int _getVariationQty(int productId, int variationId) {
+    if (_cartTable == null) return 0;
+    return _stateFor(_cartTable!.id)
+        .items
+        .where(
+          (i) => i.product.id == productId && i.selectedVariation?.id == variationId,
+        )
         .fold(0, (s, i) => s + i.quantity);
   }
 
@@ -2261,6 +2573,8 @@ class _DineInScreenState extends State<DineInScreen>
           taxGroupId: _pricing.taxGroupId,
           taxGroupName: _pricing.taxGroupName,
           taxBreakdown: _pricing.taxBreakdown,
+          itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+          productBasedTaxEnabled: _productBasedTaxEnabled,
           grandTotal: _grandTotal,
           orderStatus: OrderService.statusKitchenIn,
           orderType: OrderService.typeDineIn,
@@ -2294,7 +2608,7 @@ class _DineInScreenState extends State<DineInScreen>
 
           final orderId = AppConstants.parseInt(res['order_id']);
           KitchenDeltaResult? printResult;
-          if (orderId > 0) {
+          if (orderId != 0) {
             printResult = await ReceiptService.printKitchenDelta(
               order: {'id': orderId, 'order_number': cartState.activeOrderNumber},
             );
@@ -2343,7 +2657,7 @@ class _DineInScreenState extends State<DineInScreen>
             );
           }
 
-          if (orderId > 0) {
+          if (orderId != 0) {
             await FloorPlanState.instance.onTableOrderPlaced(
               tableId: table.id,
               orderId: orderId,
@@ -2564,7 +2878,17 @@ class _DineInScreenState extends State<DineInScreen>
       forceShowPreview: true,
       loadReceipt: () async {
         if (cartState.activeOrderId == null || cartState.activeOrderId! <= 0) {
-          final active = await OrderService.instance.getActiveOrderForTable(table.id);
+          final activeRes = await OrderService.instance.getActiveOrderForTableResult(
+            table.id,
+          );
+          if (activeRes['success'] != true) {
+            throw Exception(
+              activeRes['message'] ?? ApiErrorHelper.internetUnavailableMessage,
+            );
+          }
+          final active = activeRes['order'] is Map
+              ? Map<String, dynamic>.from(activeRes['order'] as Map)
+              : null;
           if (active != null) {
             cartState.activeOrderId = AppConstants.parseInt(active['id']);
             cartState.activeOrderNumber = active['order_number'] as String?;
@@ -2597,6 +2921,8 @@ class _DineInScreenState extends State<DineInScreen>
             taxGroupId: _pricing.taxGroupId,
             taxGroupName: _pricing.taxGroupName,
             taxBreakdown: _pricing.taxBreakdown,
+            itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+            productBasedTaxEnabled: _productBasedTaxEnabled,
             grandTotal: _grandTotal,
             orderStatus: OrderService.statusKitchenIn,
             orderType: OrderService.typeDineIn,
@@ -2631,14 +2957,14 @@ class _DineInScreenState extends State<DineInScreen>
 
           cartState.serverHadCoupon = cartState.appliedCoupons.isNotEmpty;
           orderId = AppConstants.parseInt(saveRes['order_id']);
-          cartState.activeOrderId = orderId > 0 ? orderId : cartState.activeOrderId;
+          cartState.activeOrderId = orderId != 0 ? orderId : cartState.activeOrderId;
           orderNum = saveRes['order_number'] as String? ??
               cartState.activeOrderNumber ??
               orderNum;
           cartState.activeOrderNumber = orderNum;
 
           // Print any pending unsent items for the kitchen
-          if (orderId > 0) {
+          if (orderId != 0) {
             await ReceiptService.printKitchenDelta(
               order: {'id': orderId, 'order_number': orderNum},
             );
@@ -2646,7 +2972,7 @@ class _DineInScreenState extends State<DineInScreen>
         }
 
         final finalOrderId = cartState.activeOrderId ?? orderId;
-        if (finalOrderId > 0) {
+        if (finalOrderId != 0) {
           ReceiptAutoPrint.instance.markAsPrinted(finalOrderId);
         }
 
@@ -2776,6 +3102,19 @@ class _DineInScreenState extends State<DineInScreen>
           pax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
           discountType: cartState.discountType,
           discountValue: cartState.discountValue,
+          subtotal: _subtotal,
+          discountAmount: _discountAmount,
+          taxPercentage: _pricing.taxPercentage,
+          taxAmount: _taxAmount,
+          taxGroupId: _pricing.taxGroupId,
+          taxGroupName: _pricing.taxGroupName,
+          taxBreakdown: _pricing.taxBreakdown,
+          itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+          grandTotal: _grandTotal,
+          productBasedTaxEnabled: _productBasedTaxEnabled ||
+              _currentCart.any(
+                (i) => i.historicalTaxSnapshot?.productTaxEnabled == true,
+              ),
           couponId: cartState.appliedCoupons.isNotEmpty &&
                   cartState.appliedCoupons.first.id > 0
               ? cartState.appliedCoupons.first.id
@@ -2794,7 +3133,7 @@ class _DineInScreenState extends State<DineInScreen>
         );
 
         if (res['success'] == true) {
-          if (finalOrderId > 0) {
+          if (finalOrderId != 0) {
             ReceiptAutoPrint.instance.markAsPrinted(finalOrderId);
           }
           // Mark the table as Available immediately in shared state + SQLite.
@@ -4222,7 +4561,8 @@ class _DineInScreenState extends State<DineInScreen>
                     : _emojiFallback(product.name),
               ),
               if (!product.isCombo &&
-                      (_catalog.getModifierSetsForProduct(product).isNotEmpty ||
+                      (product.hasVariationOptions ||
+                          _catalog.getModifierSetsForProduct(product).isNotEmpty ||
                           (product.isModifier && product.modifiers.isNotEmpty)) ||
                   product.isCombo)
                 Positioned(
@@ -4233,11 +4573,17 @@ class _DineInScreenState extends State<DineInScreen>
                     decoration: BoxDecoration(
                       color: product.isCombo
                           ? const Color(0xFFF59E0B)
-                          : const Color(0xFF8B5CF6),
+                          : product.hasVariationOptions
+                              ? const Color(0xFF7C3AED)
+                              : const Color(0xFF8B5CF6),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      product.isCombo ? 'Combo' : 'Modifiers',
+                      product.isCombo
+                          ? 'Combo'
+                          : product.hasVariationOptions
+                              ? '${product.variations.length} Vars'
+                              : 'Modifiers',
                       style: GoogleFonts.inter(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
@@ -4292,14 +4638,18 @@ class _DineInScreenState extends State<DineInScreen>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      formatCurrency(product.price),
+                      product.hasVariationOptions
+                          ? (product.minVariationPrice == product.maxVariationPrice
+                              ? formatCurrency(product.minVariationPrice)
+                              : 'From ${formatCurrency(product.minVariationPrice)}')
+                          : formatCurrency(product.price),
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posGreen,
                       ),
                     ),
-                    if (product.trackStock)
+                    if (!product.hasVariationOptions && product.trackStock)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,
@@ -4345,7 +4695,8 @@ class _DineInScreenState extends State<DineInScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (!product.isCombo &&
-                      (_catalog.getModifierSetsForProduct(product).isNotEmpty ||
+                      (product.hasVariationOptions ||
+                          _catalog.getModifierSetsForProduct(product).isNotEmpty ||
                           (product.isModifier && product.modifiers.isNotEmpty)) ||
                   product.isCombo)
                 Container(
@@ -4357,13 +4708,17 @@ class _DineInScreenState extends State<DineInScreen>
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
-                    product.isCombo ? 'Combo' : 'Modifiers',
+                    product.isCombo
+                        ? 'Combo'
+                        : product.hasVariationOptions
+                            ? '${product.variations.length} Vars'
+                            : 'Modifiers',
                     style: GoogleFonts.inter(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w800,
                       color: product.isCombo
                           ? const Color(0xFFD97706)
-                          : const Color(0xFF8B5CF6),
+                          : const Color(0xFF7C3AED),
                     ),
                   ),
                 )
@@ -4411,14 +4766,18 @@ class _DineInScreenState extends State<DineInScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                formatCurrency(product.price),
+                product.hasVariationOptions
+                    ? (product.minVariationPrice == product.maxVariationPrice
+                        ? formatCurrency(product.minVariationPrice)
+                        : 'From ${formatCurrency(product.minVariationPrice)}')
+                    : formatCurrency(product.price),
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
                 ),
               ),
-              if (product.trackStock)
+              if (!product.hasVariationOptions && product.trackStock)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -5059,6 +5418,25 @@ class _DineInScreenState extends State<DineInScreen>
     );
   }
 
+  String? _buildDineInItemTaxLabel(_DineInCartItem item) {
+    final hist = item.historicalTaxSnapshot;
+    if (hist != null) {
+      if (!hist.productTaxEnabled) return null;
+      final pctStr = hist.productTaxPercentage != null
+          ? '${formatTaxPercentLabel(hist.productTaxPercentage!)}%'
+          : '';
+      final name = (hist.productTaxName ?? '').trim();
+      final suffix = (name.isNotEmpty && pctStr.isNotEmpty)
+          ? '$name ($pctStr)'
+          : (pctStr.isNotEmpty ? pctStr : name);
+      return suffix.isNotEmpty ? 'Product Tax: $suffix' : 'Product Tax';
+    }
+    if (_productBasedTaxEnabled && item.product.productTaxEnabled) {
+      return 'Product Tax: ${item.product.productTaxBadgeLabel}';
+    }
+    return null;
+  }
+
   Widget _buildCartItem(_DineInCartItem item) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -5100,6 +5478,47 @@ class _DineInScreenState extends State<DineInScreen>
             legacyModifiers: item.selectedModifiers,
             formatCurrency: formatCurrency,
           ),
+          if (item.selectedVariation != null &&
+              item.selectedVariation!.displayLabel.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3E8FF),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFFD8B4FE)),
+                ),
+                child: Text(
+                  '${item.selectedVariation!.displayLabel}${item.selectedVariation!.sku.isNotEmpty ? '  •  SKU: ${item.selectedVariation!.sku}' : ''}',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF6B21A8),
+                  ),
+                ),
+              ),
+            ),
+          if (_buildDineInItemTaxLabel(item) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFF6EE7B7)),
+                ),
+                child: Text(
+                  _buildDineInItemTaxLabel(item)!,
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF047857),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

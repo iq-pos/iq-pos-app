@@ -8,6 +8,7 @@ import '../data/product_repository.dart';
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/product_lookup_service.dart';
@@ -352,6 +353,11 @@ class ProductCatalog extends ChangeNotifier {
     List<int>? modifierSetIds,
     bool syncModifiersToo = false,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      notifyListeners();
+      return false;
+    }
     _businessId = await resolveBusinessId();
     final bizId = _businessId;
 
@@ -547,6 +553,12 @@ class ProductCatalog extends ChangeNotifier {
   }
 
   Future<bool> _sync({bool forceFull = false}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      _status = ProductCatalogStatus.ready;
+      notifyListeners();
+      return false;
+    }
     _isRefreshing = true;
     _lastError = null;
     notifyListeners();
@@ -770,6 +782,9 @@ class ProductCatalog extends ChangeNotifier {
       if (prodId == null || !byId.containsKey(prodId)) continue;
 
       final current = byId[prodId]!;
+      final variationId = raw['variation_id'] is int
+          ? raw['variation_id'] as int
+          : int.tryParse(raw['variation_id']?.toString() ?? '');
       final newStock = raw['stock'] != null
           ? (raw['stock'] is int
               ? raw['stock'] as int
@@ -785,11 +800,24 @@ class ProductCatalog extends ChangeNotifier {
               trackStockRaw == 'true')
           : current.trackStock;
 
-      final modified = current.copyWith(
-        stock: newStock,
-        trackStock: newTrackStock,
-        stockStatus: newStockStatus,
-      );
+      final ProductModel modified;
+      if (variationId != null && variationId > 0 && current.variations.isNotEmpty) {
+        final nextVars = current.variations.map((v) {
+          if (v.id != variationId) return v;
+          return v.copyWith(
+            stock: newStock,
+            trackStock: trackStockRaw != null ? newTrackStock : v.trackStock,
+            stockStatus: raw['stock_status'] as String? ?? v.stockStatus,
+          );
+        }).toList(growable: false);
+        modified = current.copyWith(variations: nextVars);
+      } else {
+        modified = current.copyWith(
+          stock: newStock,
+          trackStock: newTrackStock,
+          stockStatus: newStockStatus,
+        );
+      }
 
       byId[prodId] = modified;
       changed = true;
@@ -802,6 +830,7 @@ class ProductCatalog extends ChangeNotifier {
           newStock,
           newStockStatus,
           trackStock: newTrackStock,
+          variationId: variationId,
         ),
       );
     }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../services/category_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/product_service.dart';
@@ -148,6 +149,9 @@ class ProductRepository {
   /// is the only thing allowed to say a product does not exist.
   Future<ProductModel?> findCachedByScanCode(String businessId, String code) =>
       _guard<ProductModel?>(() => cache.findByScanCode(businessId, code), 'scan lookup');
+
+  Future<ProductScanMatch?> findCachedScanMatchByCode(String businessId, String code) =>
+      _guard<ProductScanMatch?>(() => cache.findScanMatchByCode(businessId, code), 'variation scan lookup');
 
   /// Searches products stored locally in SQLite cache by query matching name, SKU, or barcode.
   ///
@@ -512,6 +516,7 @@ class ProductRepository {
     int? stock,
     String stockStatus, {
     bool? trackStock,
+    int? variationId,
   }) async {
     await _guard(
       () => cache.updateStockDirect(
@@ -520,8 +525,27 @@ class ProductRepository {
         stock,
         stockStatus,
         trackStock: trackStock,
+        variationId: variationId,
       ),
       'updateStockDirect',
+    );
+  }
+
+  /// Adjusts cached stock quantities locally by relative deltas (`deductQty > 0`)
+  /// during offline order creation/updates.
+  Future<void> adjustLocalStockDelta(
+    String businessId,
+    Map<int, int> qtyDeltaByProductId, {
+    Map<int, int> qtyDeltaByVariationId = const {},
+  }) async {
+    if (qtyDeltaByProductId.isEmpty && qtyDeltaByVariationId.isEmpty) return;
+    await _guard(
+      () => cache.adjustLocalStockDelta(
+        businessId: businessId,
+        qtyDeltaByProductId: qtyDeltaByProductId,
+        qtyDeltaByVariationId: qtyDeltaByVariationId,
+      ),
+      'adjustLocalStockDelta',
     );
   }
 

@@ -333,6 +333,8 @@ class ApplyCouponDialog extends StatefulWidget {
 
 class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
   final TextEditingController _codeCtrl = TextEditingController();
+  final FocusNode _codeFocusNode = FocusNode();
+  final ScrollController _dialogScrollCtrl = ScrollController();
 
   bool _isLoadingList = true;
   bool _isApplying = false;
@@ -370,6 +372,8 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
   @override
   void dispose() {
     _codeCtrl.dispose();
+    _codeFocusNode.dispose();
+    _dialogScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -622,330 +626,361 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isCompactHeight = constraints.maxHeight < 500;
-            final listSection = isCompactHeight
-                ? SizedBox(height: 200, child: _buildCouponsBody())
-                : Expanded(child: _buildCouponsBody());
+            final availableInnerHeight =
+                (constraints.maxHeight - 40).clamp(0.0, double.infinity);
+            final estimatedChromeHeight = hasApplied ? 355.0 : 285.0;
+            final listHeight = isCompactHeight
+                ? 200.0
+                : (availableInnerHeight - estimatedChromeHeight)
+                    .clamp(180.0, 420.0);
 
-            final content = Column(
-              mainAxisSize:
-                  isCompactHeight ? MainAxisSize.min : MainAxisSize.max,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header
-                Row(
+            // Keep one stable SingleChildScrollView -> Column -> TextField tree
+            // across height changes so opening the soft keyboard never unmounts
+            // the TextField and immediately dismisses the keyboard.
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: SingleChildScrollView(
+                controller: _dialogScrollCtrl,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.manual,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppConstants.posGreenLight,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.confirmation_number_outlined,
-                        color: AppConstants.posGreen,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.singleSelectMode
-                                ? (hasApplied ? 'Change Coupon' : 'Apply Coupon')
-                                : (hasApplied
-                                    ? 'Manage Coupons ($totalSelectedCount)'
-                                    : 'Apply Coupons'),
-                            style: GoogleFonts.inter(
-                              fontSize: 17.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppConstants.posTextDark,
-                            ),
+                    // Header
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppConstants.posGreenLight,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          Text(
-                            widget.singleSelectMode
-                                ? (hasApplied
-                                    ? 'Select a different coupon, enter a new code, or remove the active coupon'
-                                    : 'Select an available coupon or enter a coupon code below')
-                                : 'Add multiple coupons or increase quantity of the same coupon, then tap Done',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: AppConstants.posTextMedium,
+                          child: const Icon(
+                            Icons.confirmation_number_outlined,
+                            color: AppConstants.posGreen,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.singleSelectMode
+                                    ? (hasApplied
+                                        ? 'Change Coupon'
+                                        : 'Apply Coupon')
+                                    : (hasApplied
+                                        ? 'Manage Coupons ($totalSelectedCount)'
+                                        : 'Apply Coupons'),
+                                style: GoogleFonts.inter(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppConstants.posTextDark,
+                                ),
+                              ),
+                              Text(
+                                widget.singleSelectMode
+                                    ? (hasApplied
+                                        ? 'Select a different coupon, enter a new code, or remove the active coupon'
+                                        : 'Select an available coupon or enter a coupon code below')
+                                    : 'Add multiple coupons or increase quantity of the same coupon, then tap Done',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: AppConstants.posTextMedium,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: _isApplying
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppConstants.posTextLight,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Cart Eligibility Banner
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9FAFB),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Wrap(
+                        spacing: 14,
+                        runSpacing: 6,
+                        children: [
+                          _metricPill(
+                            'Cart Subtotal',
+                            formatCurrency(widget.subtotal),
+                            AppConstants.posTextDark,
+                          ),
+                          _metricPill(
+                            'Items',
+                            '${widget.totalQuantity}',
+                            AppConstants.posTextDark,
+                          ),
+                          if (widget.normalDiscountAmount > 0)
+                            _metricPill(
+                              'Normal Discount',
+                              '-${formatCurrency(widget.normalDiscountAmount)}',
+                              AppConstants.posRed,
                             ),
+                          _metricPill(
+                            'Remaining Eligible',
+                            formatCurrency(_remainingEligible),
+                            AppConstants.posGreenDark,
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: _isApplying
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: AppConstants.posTextLight,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
 
-                // Cart Eligibility Banner
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF9FAFB),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    children: [
-                      _metricPill(
-                        'Cart Subtotal',
-                        formatCurrency(widget.subtotal),
-                        AppConstants.posTextDark,
-                      ),
-                      _metricPill(
-                        'Items',
-                        '${widget.totalQuantity}',
-                        AppConstants.posTextDark,
-                      ),
-                      if (widget.normalDiscountAmount > 0)
-                        _metricPill(
-                          'Normal Discount',
-                          '-${formatCurrency(widget.normalDiscountAmount)}',
-                          AppConstants.posRed,
-                        ),
-                      _metricPill(
-                        'Remaining Eligible',
-                        formatCurrency(_remainingEligible),
-                        AppConstants.posGreenDark,
-                      ),
-                    ],
-                  ),
-                ),
+                    if (widget.singleSelectMode && applied != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: _buildCurrentlyAppliedBanner(applied),
+                      )
+                    else if (!widget.singleSelectMode &&
+                        _selectedCoupons.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child:
+                            _buildSelectedCouponsSummaryRow(totalSelectedCount),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    const SizedBox(height: 12),
 
-                if (widget.singleSelectMode && applied != null) ...[
-                  const SizedBox(height: 10),
-                  _buildCurrentlyAppliedBanner(applied),
-                ] else if (!widget.singleSelectMode &&
-                    _selectedCoupons.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  _buildSelectedCouponsSummaryRow(totalSelectedCount),
-                ],
-                const SizedBox(height: 12),
-
-                // Manual Code Entry
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _codeCtrl,
-                        textCapitalization: TextCapitalization.characters,
-                        enabled: !_isApplying,
-                        cursorColor: AppConstants.posGreen,
-                        onSubmitted: (val) => _attemptApply(manualCode: val),
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: AppConstants.posTextDark,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Enter coupon code (e.g., DIWALI20)',
-                          hintStyle: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                            color: AppConstants.posTextLight,
-                            letterSpacing: 0,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.qr_code_2_rounded,
-                            color: AppConstants.posTextMedium,
-                            size: 20,
-                          ),
-                          filled: true,
-                          fillColor: const Color(0xFFF9FAFB),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE5E7EB)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE5E7EB)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: AppConstants.posGreen,
-                              width: 1.5,
+                    // Manual Code Entry
+                    Row(
+                      key: const ValueKey('apply_coupon_manual_code_row'),
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _codeCtrl,
+                            focusNode: _codeFocusNode,
+                            textCapitalization: TextCapitalization.characters,
+                            enabled: !_isApplying,
+                            cursorColor: AppConstants.posGreen,
+                            scrollPadding: const EdgeInsets.only(bottom: 24),
+                            onSubmitted: (val) =>
+                                _attemptApply(manualCode: val),
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: AppConstants.posTextDark,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Enter coupon code (e.g., DIWALI20)',
+                              hintStyle: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                color: AppConstants.posTextLight,
+                                letterSpacing: 0,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.qr_code_2_rounded,
+                                color: AppConstants.posTextMedium,
+                                size: 20,
+                              ),
+                              filled: true,
+                              fillColor: const Color(0xFFF9FAFB),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE5E7EB),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE5E7EB),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: AppConstants.posGreen,
+                                  width: 1.5,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 46,
-                      child: ElevatedButton(
-                        onPressed: _isApplying
-                            ? null
-                            : () => _attemptApply(manualCode: _codeCtrl.text),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppConstants.posGreen,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                              AppConstants.posGreen.withValues(alpha: 0.6),
-                          disabledForegroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        child: _isApplying
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                'Apply Code',
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          height: 46,
+                          child: ElevatedButton(
+                            onPressed: _isApplying
+                                ? null
+                                : () =>
+                                    _attemptApply(manualCode: _codeCtrl.text),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppConstants.posGreen,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor:
+                                  AppConstants.posGreen.withValues(alpha: 0.6),
+                              disabledForegroundColor: Colors.white,
+                              elevation: 0,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Available Coupons Header
-                Row(
-                  children: [
-                    Text(
-                      'Available Coupons (${_availableCoupons.length})',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppConstants.posTextDark,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: _isLoadingList ? null : _loadCoupons,
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: Text(
-                        'Refresh',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                            ),
+                            child: _isApplying
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    'Apply Code',
+                                    style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                          ),
                         ),
-                      ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppConstants.posGreenDark,
-                        disabledForegroundColor: AppConstants.posTextLight,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
+                    const SizedBox(height: 14),
 
-                // Available Coupons List
-                listSection,
-
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (!widget.singleSelectMode && _selectedCoupons.isNotEmpty)
-                      TextButton.icon(
-                        onPressed:
-                            _isApplying ? null : _handleRemoveCurrentCoupon,
-                        icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-                        label: Text(
-                          'Clear All',
+                    // Available Coupons Header
+                    Row(
+                      children: [
+                        Text(
+                          'Available Coupons (${_availableCoupons.length})',
                           style: GoogleFonts.inter(
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppConstants.posRed,
+                            color: AppConstants.posTextDark,
                           ),
                         ),
-                      ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: _isApplying
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppConstants.posTextMedium,
-                      ),
-                      child: Text(
-                        'Cancel',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600,
-                          color: AppConstants.posTextMedium,
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: _isLoadingList ? null : _loadCoupons,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: Text(
+                            'Refresh',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppConstants.posGreenDark,
+                            disabledForegroundColor: AppConstants.posTextLight,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    if (!widget.singleSelectMode) ...[
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _isApplying ? null : _handleConfirmMultiCoupons,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppConstants.posGreen,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 10,
+                    const SizedBox(height: 6),
+
+                    // Available Coupons List
+                    SizedBox(
+                      height: listHeight,
+                      child: _buildCouponsBody(),
+                    ),
+
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (!widget.singleSelectMode &&
+                            _selectedCoupons.isNotEmpty)
+                          TextButton.icon(
+                            onPressed:
+                                _isApplying ? null : _handleRemoveCurrentCoupon,
+                            icon: const Icon(
+                              Icons.delete_sweep_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Clear All',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w700,
+                                color: AppConstants.posRed,
+                              ),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: _isApplying
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppConstants.posTextMedium,
+                          ),
+                          child: Text(
+                            'Cancel',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              color: AppConstants.posTextMedium,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          _selectedCoupons.isEmpty
-                              ? 'Done'
-                              : 'Done ($totalSelectedCount Applied)',
-                          style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
+                        if (!widget.singleSelectMode) ...[
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed:
+                                _isApplying ? null : _handleConfirmMultiCoupons,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppConstants.posGreen,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(
+                              _selectedCoupons.isEmpty
+                                  ? 'Done'
+                                  : 'Done ($totalSelectedCount Applied)',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            );
-
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: isCompactHeight
-                  ? SingleChildScrollView(child: content)
-                  : content,
+              ),
             );
           },
         ),

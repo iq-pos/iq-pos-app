@@ -118,7 +118,7 @@ MockClient _buildMockClient() {
           'round_off_value': '0.05',
           'show_product_images': 'true',
           'register_with_password': 'false',
-          'smart_ordering_base_url': 'http://localhost:5173',
+          'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
           'report_recipient_email': 'manager@restaurant.com',
         },
         'floors': [],

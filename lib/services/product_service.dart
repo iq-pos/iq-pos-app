@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'cash_float_service.dart';
 import 'terminal_service.dart';
@@ -262,6 +263,15 @@ class ProductService {
     int? terminalId,
     String? businessId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server product fetch is unavailable in Offline Mode.',
+        'products': <ProductModel>[],
+        'stats': InventoryStats(),
+      };
+    }
     try {
       final tid = terminalId ?? TerminalService.instance.current?.id;
       final effectiveBizId = await _resolveBusinessId(businessId);
@@ -319,6 +329,9 @@ class ProductService {
   /// proceeding to payment (Dine-In Kitchen In / Complete Order, Quick Sale
   /// Pending Order / Complete Order).
   Future<ProductSyncStatus> checkSyncStatus({int? terminalId, String? businessId}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ProductSyncStatus.notRequired();
+    }
     final tid = terminalId ?? TerminalService.instance.current?.id;
     final effectiveBizId = await _resolveBusinessId(businessId);
     if ((tid == null || tid <= 0) && effectiveBizId.isEmpty) {
@@ -418,6 +431,7 @@ class ProductService {
 
   /// Fetches a single product by ID from `GET /api/products/:id`.
   Future<ProductModel?> getProduct(int id, {String? businessId}) async {
+    if (AppModeController.instance.isOfflineMode) return null;
     final effectiveBizId = await _resolveBusinessId(businessId);
     try {
       final bizParam = effectiveBizId.isNotEmpty
@@ -446,6 +460,9 @@ class ProductService {
   /// Fetches ONLY newly added, updated, and deleted products pending for this
   /// terminal from `GET /api/products/sync-delta?terminal_id=<id>`.
   Future<ProductSyncDelta> fetchSyncDelta({int? terminalId, String? businessId}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ProductSyncDelta.unsupported();
+    }
     final tid = terminalId ?? TerminalService.instance.current?.id;
     final effectiveBizId = await _resolveBusinessId(businessId);
     if ((tid == null || tid <= 0) && effectiveBizId.isEmpty) {
@@ -565,6 +582,9 @@ class ProductService {
   /// Fetch the full active/non-deleted Modifier & Modifier Set catalog bundle
   /// (`GET /api/modifiers/sync-bundle`) for initial full catalog sync.
   Future<ModifierSyncBundle?> getModifierSyncBundle({String? businessId}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ModifierSyncBundle();
+    }
     final effectiveBizId = await _resolveBusinessId(businessId);
     if (effectiveBizId.isEmpty) return const ModifierSyncBundle();
 
@@ -619,6 +639,7 @@ class ProductService {
     List<int>? modifierSetIds,
     String? syncedBefore,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return false;
     final tid = terminalId ?? TerminalService.instance.current?.id;
     final effectiveBizId = await _resolveBusinessId(businessId);
     if ((tid == null || tid <= 0) && effectiveBizId.isEmpty) return true;
@@ -666,6 +687,14 @@ class ProductService {
     String productType = '',
     String? businessId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Server product fetch is unavailable in Offline Mode.',
+        'products': <ProductModel>[],
+      };
+    }
     try {
       final effectiveBizId = await _resolveBusinessId(businessId);
       final locId = await AuthService.instance.getLocationId();
@@ -745,6 +774,16 @@ class ProductService {
     String? servingDays,
     int? servingSequence,
     bool includeServingSchedule = false,
+    bool? productTaxEnabled,
+    String? productTaxType,
+    int? productTaxId,
+    int? productTaxGroupId,
+    String? productTaxName,
+    double? productTaxPercentage,
+    bool includeProductTax = false,
+    bool? hasVariations,
+    List<Map<String, dynamic>>? variationAttributes,
+    List<Map<String, dynamic>>? variations,
   }) async {
     try {
       final tid = TerminalService.instance.current?.id;
@@ -758,6 +797,7 @@ class ProductService {
           servingEndTime != null ||
           servingDays != null ||
           servingSequence != null;
+      final hasProductTaxField = includeProductTax || productTaxEnabled != null;
       final response = await client
           .post(
             uri,
@@ -787,6 +827,19 @@ class ProductService {
                 'serving_end_time': servingEndTime,
                 'serving_days': servingDays,
                 'serving_sequence': servingSequence,
+              },
+              if (hasProductTaxField) ...{
+                'product_tax_enabled': productTaxEnabled ?? false,
+                'product_tax_type': productTaxType,
+                'product_tax_id': productTaxId,
+                'product_tax_group_id': productTaxGroupId,
+                'product_tax_name': productTaxName,
+                'product_tax_percentage': productTaxPercentage,
+              },
+              if (hasVariations != null) ...{
+                'has_variations': hasVariations,
+                'variation_attributes': variationAttributes ?? const [],
+                'variations': variations ?? const [],
               },
             }),
           )
@@ -823,6 +876,16 @@ class ProductService {
     String? servingDays,
     int? servingSequence,
     bool includeServingSchedule = false,
+    bool? productTaxEnabled,
+    String? productTaxType,
+    int? productTaxId,
+    int? productTaxGroupId,
+    String? productTaxName,
+    double? productTaxPercentage,
+    bool includeProductTax = false,
+    bool? hasVariations,
+    List<Map<String, dynamic>>? variationAttributes,
+    List<Map<String, dynamic>>? variations,
   }) async {
     try {
       final tid = TerminalService.instance.current?.id;
@@ -835,6 +898,7 @@ class ProductService {
           servingEndTime != null ||
           servingDays != null ||
           servingSequence != null;
+      final hasProductTaxField = includeProductTax || productTaxEnabled != null;
       final response = await client
           .put(
             uri,
@@ -864,6 +928,19 @@ class ProductService {
                 'serving_end_time': servingEndTime,
                 'serving_days': servingDays,
                 'serving_sequence': servingSequence,
+              },
+              if (hasProductTaxField) ...{
+                'product_tax_enabled': productTaxEnabled ?? false,
+                'product_tax_type': productTaxType,
+                'product_tax_id': productTaxId,
+                'product_tax_group_id': productTaxGroupId,
+                'product_tax_name': productTaxName,
+                'product_tax_percentage': productTaxPercentage,
+              },
+              if (hasVariations != null) ...{
+                'has_variations': hasVariations,
+                'variation_attributes': variationAttributes ?? const [],
+                'variations': variations ?? const [],
               },
             }),
           )

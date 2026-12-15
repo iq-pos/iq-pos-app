@@ -6,6 +6,7 @@ import '../data/floor_table_repository.dart';
 import '../models/floor_table_model.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'settings_service.dart';
 
@@ -50,7 +51,7 @@ class FloorTableService {
   /// empty. The Repository / FloorPlanState layer handles all of that; this
   /// method is the raw network path used by the repository itself.
   Future<Map<String, dynamic>> getFloors({bool forceApi = false}) async {
-    if (!forceApi) {
+    if (!forceApi || AppModeController.instance.isOfflineMode) {
       // 1. Check in-memory state first when active (free).
       final state = FloorPlanState.instance;
       if (state.isReady && state.floors.isNotEmpty) {
@@ -63,7 +64,7 @@ class FloorTableService {
       }
       // 3. Fall back to legacy SQLite cache (settings_service path).
       final cachedFloors = await SettingsService.instance.getFloorsFromSqlite();
-      if (cachedFloors.isNotEmpty) {
+      if (cachedFloors.isNotEmpty || AppModeController.instance.isOfflineMode) {
         return {'success': true, 'floors': cachedFloors};
       }
     }
@@ -97,10 +98,12 @@ class FloorTableService {
         };
       }
     } catch (e) {
-      // Network down — try local SharedPreferences / SQLite fallback.
-      final fallbackFloors = await SettingsService.instance.getLocalFloors();
-      if (fallbackFloors.isNotEmpty) {
-        return {'success': true, 'floors': fallbackFloors};
+      // Network down — never mask an explicit Online API refresh failure with stale cache.
+      if (!forceApi || AppModeController.instance.isOfflineMode) {
+        final fallbackFloors = await SettingsService.instance.getLocalFloors();
+        if (fallbackFloors.isNotEmpty) {
+          return {'success': true, 'floors': fallbackFloors};
+        }
       }
       return ApiErrorHelper.fromException(
         e,
@@ -114,6 +117,13 @@ class FloorTableService {
   /// On success, writes through to the new FloorTableRepository cache and
   /// notifies FloorPlanState so the Dine-In screen updates instantly.
   Future<Map<String, dynamic>> addFloor(String name) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Adding floors is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -154,6 +164,13 @@ class FloorTableService {
 
   /// Update floor name.
   Future<Map<String, dynamic>> updateFloor(int id, String name) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Updating floors is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -187,6 +204,13 @@ class FloorTableService {
 
   /// Delete floor.
   Future<Map<String, dynamic>> deleteFloor(int id) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Deleting floors is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -220,7 +244,7 @@ class FloorTableService {
     int? floorId,
     bool forceApi = false,
   }) async {
-    if (!forceApi) {
+    if (!forceApi || AppModeController.instance.isOfflineMode) {
       final state = FloorPlanState.instance;
       if (state.isReady) {
         final localTables = floorId != null
@@ -232,6 +256,9 @@ class FloorTableService {
         final syncedTables =
             await SettingsService.instance.getLocalTables(floorId: floorId);
         return {'success': true, 'tables': syncedTables};
+      }
+      if (AppModeController.instance.isOfflineMode) {
+        return {'success': true, 'tables': <TableModel>[]};
       }
     }
 
@@ -265,7 +292,8 @@ class FloorTableService {
         };
       }
     } catch (e) {
-      if (await SettingsService.instance.hasSyncedTables()) {
+      if ((!forceApi || AppModeController.instance.isOfflineMode) &&
+          await SettingsService.instance.hasSyncedTables()) {
         final fallback =
             await SettingsService.instance.getLocalTables(floorId: floorId);
         return {'success': true, 'tables': fallback};
@@ -283,6 +311,13 @@ class FloorTableService {
     required String tableName,
     String status = 'Available',
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Adding tables is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -325,6 +360,13 @@ class FloorTableService {
     int? floorId,
     required String tableName,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Updating tables is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -364,6 +406,14 @@ class FloorTableService {
   /// so the Dine-In grid repaints without a table refetch.
   Future<Map<String, dynamic>> updateTableStatus(
       int id, String status) async {
+    if (AppModeController.instance.isOfflineMode) {
+      await FloorPlanState.instance.onTableStatusChanged(
+        tableId: id,
+        status: status,
+      );
+      return {'success': true, 'offline': true};
+    }
+
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -396,6 +446,13 @@ class FloorTableService {
 
   /// Delete table.
   Future<Map<String, dynamic>> deleteTable(int id) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Deleting tables is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -425,6 +482,13 @@ class FloorTableService {
     required double canvasHeight,
     required List<Map<String, dynamic>> tables,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Saving floor layout is unavailable in Offline Mode.',
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
@@ -455,6 +519,14 @@ class FloorTableService {
   /// along with the latest statuses (`GET /api/floors/statuses`) without QR
   /// generation, layout geometry, products, or full order details.
   Future<Map<String, dynamic>> getFloorTableStatuses() async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': true,
+        'offline': true,
+        'floors': FloorPlanState.instance.floors,
+        'tables': FloorPlanState.instance.tables,
+      };
+    }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);

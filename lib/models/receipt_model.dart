@@ -507,6 +507,10 @@ class ReceiptOrder {
   final int? pax;
   final String? customerName;
   final String? customerPhone;
+  final String? deliveryAddress;
+  final String? deliveryPartnerName;
+  final String? deliveryPartnerPhone;
+  final double deliveryFee;
   final String? terminalName;
   final String? paymentMethod;
   final List<Map<String, dynamic>>? splitPayments;
@@ -556,6 +560,10 @@ class ReceiptOrder {
     this.pax,
     this.customerName,
     this.customerPhone,
+    this.deliveryAddress,
+    this.deliveryPartnerName,
+    this.deliveryPartnerPhone,
+    this.deliveryFee = 0.0,
     this.terminalName,
     this.paymentMethod,
     this.splitPayments,
@@ -663,9 +671,14 @@ class ReceiptOrder {
     );
   }
 
+  bool get hasProductWiseTax =>
+      taxBreakdown.any((t) => t.taxSource == 'product_wise');
+
   bool get hasDetailedTaxBreakdown =>
       taxBreakdown.length > 1 ||
-      (taxBreakdown.isNotEmpty && !taxBreakdown.first.isDefault);
+      (taxBreakdown.isNotEmpty &&
+          (!taxBreakdown.first.isDefault ||
+              taxBreakdown.first.taxSource == 'product_wise'));
 
   List<OrderTaxBreakdownItem> get effectiveRemainingTaxBreakdown {
     if (remainingTaxBreakdown.isNotEmpty) return remainingTaxBreakdown;
@@ -984,6 +997,12 @@ class ReceiptOrder {
           : null,
       customerName: raw['customer_name'] as String?,
       customerPhone: raw['customer_phone'] as String?,
+      deliveryAddress: _nonEmptyString(raw['delivery_address']),
+      deliveryPartnerName: _nonEmptyString(raw['delivery_partner_name'] ?? raw['partner_name']),
+      deliveryPartnerPhone: _nonEmptyString(raw['delivery_partner_phone'] ?? raw['partner_phone']),
+      deliveryFee: raw['delivery_fee'] != null
+          ? AppConstants.parseDouble(raw['delivery_fee'])
+          : 0.0,
       terminalName: raw['terminal_name'] as String?,
       paymentMethod: raw['payment_method'] as String?,
       splitPayments: _resolveSplitPayments(raw),

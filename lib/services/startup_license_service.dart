@@ -4,6 +4,7 @@ import '../data/business_details_sqlite.dart';
 import '../data/user_sqlite.dart';
 import '../models/user_model.dart';
 import '../screens/login_screen.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'business_module_service.dart';
 import 'location_service.dart';
@@ -97,7 +98,8 @@ class StartupLicenseService {
     }
 
     // 1 & 2: Call existing POS Modules API to retrieve and update local expiration date
-    if (businessId.isNotEmpty) {
+    // Strict Mode-Based Execution: NEVER call backend APIs on startup when Offline Mode is active.
+    if (businessId.isNotEmpty && !AppModeController.instance.isOfflineMode) {
       try {
         await BusinessModuleService.instance
             .refreshFromBackend(businessId)

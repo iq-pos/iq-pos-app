@@ -9,6 +9,7 @@ import '../models/category_model.dart';
 import '../models/coupon_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../models/tax_model.dart';
 import '../models/product_modifier_model.dart';
 import '../widgets/modifier_selection_dialogs.dart';
@@ -23,6 +24,7 @@ import '../widgets/category_selector.dart';
 import '../widgets/out_of_stock_overlay.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_search_bar.dart';
+import '../widgets/variation_selection_dialog.dart';
 import '../services/order_service.dart';
 import '../services/product_service.dart';
 import '../services/receipt_auto_print.dart';
@@ -47,6 +49,7 @@ import '../widgets/tax_breakdown_dialog.dart';
 
 class _CartItem {
   final ProductModel product;
+  final ProductVariationModel? selectedVariation;
   int quantity;
   double customPrice;
   List<ProductModifierModel> selectedModifiers;
@@ -55,6 +58,7 @@ class _CartItem {
 
   _CartItem({
     required this.product,
+    this.selectedVariation,
     int quantity = 1,
     double? customPrice,
     List<ProductModifierModel>? selectedModifiers,
@@ -66,7 +70,7 @@ class _CartItem {
        comboSelections = comboSelections ?? const [],
        customPrice =
            customPrice ??
-           (product.price +
+           ((selectedVariation?.price ?? product.price) +
                ((modifierEntries != null && modifierEntries.isNotEmpty)
                    ? modifierEntries.fold(
                        0.0,
@@ -84,11 +88,12 @@ class _CartItem {
 
   double get unitPrice => customPrice;
   double get total => unitPrice * quantity;
-  double get basePrice => product.price;
+  double get basePrice => selectedVariation?.price ?? product.price;
 
   String get signature => cartSignatureV2(
         product: product,
         unitPrice: unitPrice,
+        variationId: selectedVariation?.id,
         legacyModifiers: selectedModifiers,
         modifierEntries: modifierEntries,
         comboSelections: comboSelections,
@@ -160,6 +165,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   // Tax from settings (active business/cart Tax Group or fallback single rate)
   double _taxPercentage = 5.0;
   TaxGroupModel? _activeTaxGroup;
+  bool _productBasedTaxEnabled = false;
+  List<TaxItemModel> _availableTaxes = const [];
+  List<TaxGroupModel> _availableTaxGroups = const [];
 
   // Round-Off from settings
   bool _roundOffEnabled = true;
@@ -182,6 +190,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     _catalog.addListener(_onCatalogChanged);
     SettingsService.instance.syncRevision.addListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.addListener(_onActiveTaxGroupChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxesNotifier.addListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxGroupsNotifier.addListener(_onProductTaxSettingsChanged);
     // Cache-first, and a no-op once the catalogue is loaded. Navigating here
     // from Dine-In issues no request at all.
     _catalog.ensureLoaded();
@@ -211,12 +223,26 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     });
   }
 
+  void _onProductTaxSettingsChanged() {
+    if (!mounted) return;
+    setState(() {
+      _productBasedTaxEnabled =
+          SettingsService.instance.productBasedTaxEnabledSync;
+      _availableTaxes = SettingsService.instance.cachedTaxes;
+      _availableTaxGroups = SettingsService.instance.cachedTaxGroups;
+    });
+  }
+
   @override
   void dispose() {
     _servingScheduleTimer?.cancel();
     _catalog.removeListener(_onCatalogChanged);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.removeListener(_onActiveTaxGroupChanged);
+    SettingsService.instance.productBasedTaxAllowedNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.productBasedTaxEnabledNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxesNotifier.removeListener(_onProductTaxSettingsChanged);
+    SettingsService.instance.taxGroupsNotifier.removeListener(_onProductTaxSettingsChanged);
     stopBarcodeScanning();
     _searchCtrl.dispose();
     super.dispose();
@@ -244,6 +270,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       final item = _cart[idx];
       final res = reconcileCartItemWithCatalog(
         product: item.product,
+        selectedVariation: item.selectedVariation,
         modifierEntries: item.modifierEntries,
         comboSelections: item.comboSelections,
         legacyModifiers: item.selectedModifiers,
@@ -255,6 +282,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       if (res.changed) {
         _cart[idx] = _CartItem(
           product: res.product,
+          selectedVariation: res.selectedVariation,
           quantity: item.quantity,
           customPrice: res.customPrice,
           selectedModifiers: item.selectedModifiers,
@@ -291,6 +319,25 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       _handleProductTap(product);
 
   @override
+  void addScannedVariationToCart(
+    ProductModel product,
+    ProductVariationModel? variation,
+  ) {
+    if (variation != null) {
+      final modifierSets = _catalog.getModifierSetsForProduct(product);
+      if (modifierSets.isNotEmpty) {
+        _openModifierSetsPopup(product, modifierSets, selectedVariation: variation);
+      } else if (product.isModifier && product.modifiers.isNotEmpty) {
+        _openModifierCustomizationPopup(product, selectedVariation: variation);
+      } else {
+        _addLineToCart(product, selectedVariation: variation);
+      }
+      return;
+    }
+    _handleProductTap(product);
+  }
+
+  @override
   TextEditingController? get scanSearchController => _searchCtrl;
 
   @override
@@ -325,6 +372,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     final tax = await SettingsService.instance.getTaxPercentage();
     await SettingsService.instance.ensureMultiTaxCacheLoaded();
     final activeGroup = SettingsService.instance.getActiveTaxGroupSync();
+    final pTaxEnabled = await SettingsService.instance.getProductBasedTaxEnabled();
+    final localTaxes = await SettingsService.instance.getLocalTaxes();
+    final localGroups = await SettingsService.instance.getLocalTaxGroups();
     final roundOff = await SettingsService.instance.getRoundOffSettings();
     final cols = await SettingsService.instance.getProductGridColumns();
     final showImages = await SettingsService.instance.getShowProductImages();
@@ -335,6 +385,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     setState(() {
       _taxPercentage = tax;
       _activeTaxGroup = activeGroup;
+      _productBasedTaxEnabled =
+          pTaxEnabled && SettingsService.instance.productBasedTaxAllowedSync;
+      _availableTaxes = localTaxes;
+      _availableTaxGroups = localGroups;
       _roundOffEnabled = roundOff.enabled;
       _roundOffType = roundOff.type;
       _roundOffValue = roundOff.value;
@@ -362,9 +416,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   List<OrderPricingItem> get _pricingItems {
     return _cart
         .map(
-          (item) => OrderPricingItem(
-            productId: item.product.id,
+          (item) => OrderPricingItem.fromProduct(
+            item.product,
             lineSubtotal: item.total,
+            productBasedTaxEnabled: _productBasedTaxEnabled,
+            availableTaxes: _availableTaxes,
+            availableTaxGroups: _availableTaxGroups,
           ),
         )
         .toList();
@@ -381,6 +438,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     roundOffType: _roundOffType,
     roundOffValue: _roundOffValue,
     items: _pricingItems,
+    productBasedTaxEnabled: _productBasedTaxEnabled,
   );
 
   double get _discountAmount => _pricing.normalDiscountAmount;
@@ -425,6 +483,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           taxPercentage: _taxPercentage,
           taxGroup: _activeTaxGroup,
           items: _pricingItems,
+          productBasedTaxEnabled: _productBasedTaxEnabled,
         );
         if (check.ok) {
           validList.add(entry.copyWith(quantity: candidateQty));
@@ -486,31 +545,59 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     _onProductCardTapped(product);
   }
 
-  void _onProductCardTapped(ProductModel product) {
+  Future<void> _onProductCardTapped(ProductModel product) async {
+    ProductVariationModel? chosenVariation;
+    if (product.hasVariationOptions) {
+      chosenVariation = await VariationSelectionDialog.show(
+        context,
+        product: product,
+        formatCurrency: formatCurrency,
+      );
+      if (chosenVariation == null || !mounted) return;
+    }
+
     final modifierSets = _catalog.getModifierSetsForProduct(product);
     if (product.isCombo) {
       _openComboPopup(product);
     } else if (modifierSets.isNotEmpty) {
-      _openModifierSetsPopup(product, modifierSets);
+      _openModifierSetsPopup(
+        product,
+        modifierSets,
+        selectedVariation: chosenVariation,
+      );
     } else if (product.isModifier && product.modifiers.isNotEmpty) {
-      _openModifierCustomizationPopup(product);
+      _openModifierCustomizationPopup(
+        product,
+        selectedVariation: chosenVariation,
+      );
     } else {
-      _addToCart(product);
+      _addLineToCart(product, selectedVariation: chosenVariation);
     }
   }
 
   Future<void> _openModifierSetsPopup(
     ProductModel product,
-    List<ResolvedModifierSet> sets,
-  ) async {
+    List<ResolvedModifierSet> sets, {
+    ProductVariationModel? selectedVariation,
+  }) async {
+    final displayProduct = selectedVariation != null
+        ? product.copyWith(
+            name: '${product.name} (${selectedVariation.displayLabel})',
+            price: selectedVariation.price,
+          )
+        : product;
     final chosen = await ProductModifierSelectionDialog.show(
       context,
-      product: product,
+      product: displayProduct,
       modifierSets: sets,
       formatCurrency: formatCurrency,
     );
     if (chosen == null || !mounted) return;
-    _addLineToCart(product, modifierEntries: chosen);
+    _addLineToCart(
+      product,
+      selectedVariation: selectedVariation,
+      modifierEntries: chosen,
+    );
   }
 
   void _addToCart(
@@ -519,10 +606,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     int quantity = 1,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
+    ProductVariationModel? selectedVariation,
   ]) {
     // Support named calls too cleanly via local alias wrapper below
     _addLineToCart(
       product,
+      selectedVariation: selectedVariation,
       chosenModifiers: chosenModifiers,
       quantity: quantity,
       modifierEntries: modifierEntries,
@@ -532,6 +621,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
 
   void _addLineToCart(
     ProductModel product, {
+    ProductVariationModel? selectedVariation,
     List<ProductModifierModel>? chosenModifiers,
     int quantity = 1,
     List<SelectedModifierEntry>? modifierEntries,
@@ -539,7 +629,40 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   }) {
     _ensureOrderNumber();
     if (!product.isSellable) return;
-    if (product.trackStock) {
+    if (selectedVariation != null) {
+      if (!selectedVariation.isSellable) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              selectedVariation.isOutOfStock
+                  ? '${product.name} (${selectedVariation.displayLabel}) is out of stock.'
+                  : '${product.name} (${selectedVariation.displayLabel}) is inactive.',
+            ),
+            backgroundColor: Colors.red.shade700,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        return;
+      }
+      if (selectedVariation.trackStock) {
+        final currentInCart = _getVariationQty(product.id, selectedVariation.id);
+        final maxAvailable = selectedVariation.stock ?? 0;
+        if (currentInCart + quantity > maxAvailable) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Cannot add more "${product.name} (${selectedVariation.displayLabel})". Only $maxAvailable available in stock ($currentInCart already in cart).',
+              ),
+              backgroundColor: Colors.red.shade700,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+          return;
+        }
+      }
+    } else if (product.trackStock) {
       final currentInCart = _getQty(product.id);
       final maxAvailable = product.stock ?? 0;
       if (currentInCart + quantity > maxAvailable) {
@@ -559,6 +682,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     setState(() {
       final incoming = _CartItem(
         product: product,
+        selectedVariation: selectedVariation,
         quantity: quantity,
         selectedModifiers:
             chosenModifiers ??
@@ -586,7 +710,27 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   /// first one — or add a third row at the default configuration.
   void _incrementLine(_CartItem item) {
     if (!item.product.isSellable) return;
-    if (item.product.trackStock) {
+    final selVar = item.selectedVariation;
+    if (selVar != null) {
+      if (!selVar.isSellable) return;
+      if (selVar.trackStock) {
+        final currentInCart = _getVariationQty(item.product.id, selVar.id);
+        final maxAvailable = selVar.stock ?? 0;
+        if (currentInCart + 1 > maxAvailable) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+              ),
+              backgroundColor: Colors.red.shade700,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+          return;
+        }
+      }
+    } else if (item.product.trackStock) {
       final currentInCart = _getQty(item.product.id);
       final maxAvailable = item.product.stock ?? 0;
       if (currentInCart + 1 > maxAvailable) {
@@ -625,6 +769,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
 
   int? _maxQtyForLine(_CartItem item) {
     if (!item.product.isSellable) return item.quantity;
+    final selVar = item.selectedVariation;
+    if (selVar != null) {
+      if (!selVar.isSellable) return item.quantity;
+      if (!selVar.trackStock) return null;
+      final otherInCart = _getVariationQty(item.product.id, selVar.id) - item.quantity;
+      final remaining = (selVar.stock ?? 0) - otherInCart;
+      return remaining > item.quantity ? remaining : item.quantity;
+    }
     if (!item.product.trackStock) return null;
     final otherInCart = _getQty(item.product.id) - item.quantity;
     final remaining = (item.product.stock ?? 0) - otherInCart;
@@ -635,7 +787,28 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     if (newQty < 1) return;
     if (newQty > item.quantity) {
       if (!item.product.isSellable) return;
-      if (item.product.trackStock) {
+      final selVar = item.selectedVariation;
+      if (selVar != null) {
+        if (!selVar.isSellable) return;
+        if (selVar.trackStock) {
+          final otherInCart =
+              _getVariationQty(item.product.id, selVar.id) - item.quantity;
+          final maxAvailable = selVar.stock ?? 0;
+          if (otherInCart + newQty > maxAvailable) {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+                ),
+                backgroundColor: Colors.red.shade700,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+            return;
+          }
+        }
+      } else if (item.product.trackStock) {
         final otherInCart = _getQty(item.product.id) - item.quantity;
         final maxAvailable = item.product.stock ?? 0;
         if (otherInCart + newQty > maxAvailable) {
@@ -663,8 +836,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   int _getQty(int id) =>
       _cart.where((i) => i.product.id == id).fold(0, (s, i) => s + i.quantity);
 
+  int _getVariationQty(int productId, int variationId) => _cart
+      .where(
+        (i) => i.product.id == productId && i.selectedVariation?.id == variationId,
+      )
+      .fold(0, (s, i) => s + i.quantity);
+
   // ── MODIFIER CUSTOMIZATION POPUP ──
-  void _openModifierCustomizationPopup(ProductModel product) {
+  void _openModifierCustomizationPopup(
+    ProductModel product, {
+    ProductVariationModel? selectedVariation,
+  }) {
     // Track quantity per modifier name (default 1 for all modifiers)
     final Map<String, int> modQuantities = {
       for (var m in product.modifiers) m.name: 1,
@@ -680,7 +862,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             final qty = modQuantities[mod.name] ?? 0;
             modTotal += mod.price * qty;
           }
-          final double totalPrice = product.price + modTotal;
+          final double totalPrice =
+              (selectedVariation?.price ?? product.price) + modTotal;
 
           return AlertDialog(
             backgroundColor: Colors.white,
@@ -735,7 +918,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'BASE PRICE: ${formatCurrency(product.price)}',
+                    'BASE PRICE: ${formatCurrency(selectedVariation?.price ?? product.price)}',
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -905,7 +1088,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       finalSelectedMods.add(mod);
                     }
                   }
-                  _addToCart(product, finalSelectedMods);
+                  _addToCart(product, finalSelectedMods, 1, null, null, selectedVariation);
                 },
                 icon: const Icon(
                   Icons.add_shopping_cart_rounded,
@@ -1212,7 +1395,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     : _emojiFallback(product.name),
               ),
               if (!product.isCombo &&
-                      (_catalog.getModifierSetsForProduct(product).isNotEmpty ||
+                      (product.hasVariationOptions ||
+                          _catalog.getModifierSetsForProduct(product).isNotEmpty ||
                           (product.isModifier && product.modifiers.isNotEmpty)) ||
                   product.isCombo)
                 Positioned(
@@ -1223,11 +1407,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     decoration: BoxDecoration(
                       color: product.isCombo
                           ? const Color(0xFFF59E0B)
-                          : const Color(0xFF8B5CF6),
+                          : product.hasVariationOptions
+                              ? const Color(0xFF7C3AED)
+                              : const Color(0xFF8B5CF6),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      product.isCombo ? 'Combo' : 'Modifiers',
+                      product.isCombo
+                          ? 'Combo'
+                          : product.hasVariationOptions
+                              ? '${product.variations.length} Vars'
+                              : 'Modifiers',
                       style: GoogleFonts.inter(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
@@ -1282,14 +1472,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      formatCurrency(product.price),
+                      product.hasVariationOptions
+                          ? (product.minVariationPrice == product.maxVariationPrice
+                              ? formatCurrency(product.minVariationPrice)
+                              : 'From ${formatCurrency(product.minVariationPrice)}')
+                          : formatCurrency(product.price),
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posGreen,
                       ),
                     ),
-                    if (product.trackStock)
+                    if (!product.hasVariationOptions && product.trackStock)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,
@@ -1335,7 +1529,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (!product.isCombo &&
-                      (_catalog.getModifierSetsForProduct(product).isNotEmpty ||
+                      (product.hasVariationOptions ||
+                          _catalog.getModifierSetsForProduct(product).isNotEmpty ||
                           (product.isModifier && product.modifiers.isNotEmpty)) ||
                   product.isCombo)
                 Container(
@@ -1347,13 +1542,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
-                    product.isCombo ? 'Combo' : 'Modifiers',
+                    product.isCombo
+                        ? 'Combo'
+                        : product.hasVariationOptions
+                            ? '${product.variations.length} Vars'
+                            : 'Modifiers',
                     style: GoogleFonts.inter(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w800,
                       color: product.isCombo
                           ? const Color(0xFFD97706)
-                          : const Color(0xFF8B5CF6),
+                          : const Color(0xFF7C3AED),
                     ),
                   ),
                 )
@@ -1401,14 +1600,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                formatCurrency(product.price),
+                product.hasVariationOptions
+                    ? (product.minVariationPrice == product.maxVariationPrice
+                        ? formatCurrency(product.minVariationPrice)
+                        : 'From ${formatCurrency(product.minVariationPrice)}')
+                    : formatCurrency(product.price),
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
                 ),
               ),
-              if (product.trackStock)
+              if (!product.hasVariationOptions && product.trackStock)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -1899,6 +2102,47 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             legacyModifiers: item.selectedModifiers,
             formatCurrency: formatCurrency,
           ),
+          if (item.selectedVariation != null &&
+              item.selectedVariation!.displayLabel.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3E8FF),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFFD8B4FE)),
+                ),
+                child: Text(
+                  '${item.selectedVariation!.displayLabel}${item.selectedVariation!.sku.isNotEmpty ? '  •  SKU: ${item.selectedVariation!.sku}' : ''}',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF6B21A8),
+                  ),
+                ),
+              ),
+            ),
+          if (_productBasedTaxEnabled && item.product.productTaxEnabled)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFF6EE7B7)),
+                ),
+                child: Text(
+                  'Product Tax: ${item.product.productTaxBadgeLabel}',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF047857),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -2072,16 +2316,20 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
 
   List<Map<String, dynamic>> _buildItemsPayload() {
     return _cart.map((i) {
+      final varLabel = i.selectedVariation?.displayLabel.trim() ?? '';
+      final title =
+          varLabel.isNotEmpty ? '${i.product.name} ($varLabel)' : i.product.name;
       String formattedName;
       if (i.modifierEntries.isNotEmpty || i.comboSelections.isNotEmpty) {
         formattedName = formatOrderItemDisplayName(
           product: i.product,
+          variationLabel: varLabel.isEmpty ? null : varLabel,
           modifierEntries: i.modifierEntries,
           comboSelections: i.comboSelections,
           formatPrice: formatCurrency,
         );
       } else {
-        formattedName = i.product.name;
+        formattedName = title;
         if (i.product.isCombo && i.product.comboItems.isNotEmpty) {
           final comboSubItems = i.product.comboItems
               .map((c) => '> ${c.name}')
@@ -2107,6 +2355,15 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
 
       return {
         'product_id': i.product.id,
+        if (i.selectedVariation != null) ...{
+          'variation_id': i.selectedVariation!.id,
+          'variation_sku': i.selectedVariation!.sku,
+          if (i.selectedVariation!.barcode != null)
+            'variation_barcode': i.selectedVariation!.barcode,
+          'variation_label': i.selectedVariation!.displayLabel,
+          'variation_options_json':
+              i.selectedVariation!.options.map((o) => o.toJson()).toList(),
+        },
         'product_name': formattedName,
         'product_type': i.product.productType,
         'base_price': i.basePrice,
@@ -2212,6 +2469,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             taxGroupId: _pricing.taxGroupId,
             taxGroupName: _pricing.taxGroupName,
             taxBreakdown: _pricing.taxBreakdown,
+            itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+            productBasedTaxEnabled: _productBasedTaxEnabled,
             grandTotal: _grandTotal,
             orderStatus: OrderService.statusPending,
             orderType: OrderService.typeQuickSale,
@@ -2314,6 +2573,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           taxGroupId: _pricing.taxGroupId,
           taxGroupName: _pricing.taxGroupName,
           taxBreakdown: _pricing.taxBreakdown,
+          itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+          productBasedTaxEnabled: _productBasedTaxEnabled,
           grandTotal: _grandTotal,
           orderStatus: OrderService.statusCompleted,
           orderType: OrderService.typeQuickSale,
@@ -2419,7 +2680,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         final finalRoType = serverRoType ?? (_pricing.hasRoundOff ? _roundOffType : null);
 
         final completedId = AppConstants.parseInt(res['order_id'] ?? res['id']);
-        if (completedId > 0) {
+        if (completedId != 0) {
           ReceiptAutoPrint.instance.markAsPrinted(completedId);
           final fullOrderMap = Map<String, dynamic>.from(
             res['order'] is Map ? res['order'] as Map : {},

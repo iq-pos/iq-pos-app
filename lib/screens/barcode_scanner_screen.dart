@@ -7,6 +7,7 @@ import '../constants/app_constants.dart';
 import '../data/product_repository.dart';
 import '../models/barcode_scanner_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../services/auth_service.dart';
 import '../services/barcode_label_print_service.dart';
 import '../services/barcode_pdf_service.dart';
@@ -53,6 +54,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
 
   /// The product currently shown on the left, from a scan or from a search hit.
   ProductModel? _shownProduct;
+  ProductVariationModel? _matchedVariation;
 
   /// Set when the last scan matched nothing, so the left pane can say so.
   String? _unmatchedBarcode;
@@ -178,7 +180,27 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     try {
       final businessId = await _resolveBusinessId();
       final catalog = await ProductRepository.instance.loadFromCache(businessId);
-      return catalog.products;
+      final expanded = <ProductModel>[];
+      for (final p in catalog.products) {
+        if (p.hasVariationOptions) {
+          for (final v in p.variations) {
+            expanded.add(
+              p.copyWith(
+                name: '${p.name} (${v.displayLabel})',
+                sku: v.sku,
+                barcode: v.barcode ?? v.sku,
+                price: v.price,
+                stock: v.stock,
+                trackStock: v.trackStock,
+                stockStatus: v.stockStatus,
+              ),
+            );
+          }
+        } else {
+          expanded.add(p);
+        }
+      }
+      return expanded;
     } catch (e) {
       debugPrint('Error loading cached products for picker: $e');
       return [];
@@ -208,12 +230,15 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       _isLookingUp = false;
       if (result.isFound) {
         _shownProduct = result.product;
+        _matchedVariation = result.matchedVariation;
       } else if (result.hasError) {
         _lookupError = ApiErrorHelper.sanitizeFailureMessage(result.error);
         _shownProduct = null;
+        _matchedVariation = null;
       } else {
         _unmatchedBarcode = event.barcode;
         _shownProduct = null;
+        _matchedVariation = null;
       }
     });
   }
@@ -224,6 +249,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   void _showSearchedProduct(ProductModel product) {
     setState(() {
       _shownProduct = product;
+      _matchedVariation =
+          product.hasVariationOptions ? product.defaultVariation : null;
       _unmatchedBarcode = null;
       _lookupError = null;
       _lastScan = null;
@@ -846,6 +873,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
             : 'Scan an item, or pick a product from the search on the right.',
       );
     }
+    final activeVar = _matchedVariation;
+    final displayPrice = activeVar?.price ?? product.price;
+    final displayInStock =
+        activeVar != null ? activeVar.isInStock : product.isInStock;
+    final displaySku = activeVar != null ? activeVar.sku : product.sku;
+    final displayScanCode = activeVar?.scanCode ?? product.scanCode;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -997,6 +1030,51 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         const SizedBox(height: 16),
 
         // ── 2. Key Details Section (Neat 2-Column Key/Value Grid) ──
+        if (product.hasVariationOptions) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F3FF),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFDDD6FE)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  activeVar != null
+                      ? 'Matched Variation: ${activeVar.displayLabel}'
+                      : 'Variations (${product.variations.length})',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF5B21B6),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: product.variations.map((v) {
+                    final selected = activeVar?.id == v.id;
+                    return ChoiceChip(
+                      label: Text('${v.displayLabel} (${v.sku})'),
+                      selected: selected,
+                      selectedColor: const Color(0xFF7C3AED),
+                      labelStyle: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? Colors.white : AppConstants.posTextDark,
+                      ),
+                      onSelected: (_) => setState(() => _matchedVariation = v),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
@@ -1011,7 +1089,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   Expanded(
                     child: _Field(
                       label: 'Price',
-                      value: formatCurrency(product.price),
+                      value: formatCurrency(displayPrice),
                       valueColor: AppConstants.posGreenDark,
                     ),
                   ),
@@ -1019,8 +1097,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   Expanded(
                     child: _Field(
                       label: 'Stock',
-                      value: product.isInStock ? 'In Stock' : 'Out of Stock',
-                      valueColor: product.isInStock
+                      value: displayInStock ? 'In Stock' : 'Out of Stock',
+                      valueColor: displayInStock
                           ? AppConstants.posGreen
                           : AppConstants.posRed,
                     ),
@@ -1033,8 +1111,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   Expanded(
                     child: _Field(
                       label: 'SKU',
-                      value: product.sku?.trim().isNotEmpty == true
-                          ? product.sku!
+                      value: displaySku?.trim().isNotEmpty == true
+                          ? displaySku!
                           : '—',
                     ),
                   ),
@@ -1053,7 +1131,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         const SizedBox(height: 16),
 
         // ── 3. Barcode Card ──
-        if (product.scanCode != null) ...[
+        if (displayScanCode != null) ...[
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
@@ -1085,7 +1163,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                 Center(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: BarcodeView(value: product.scanCode!),
+                    child: BarcodeView(value: displayScanCode),
                   ),
                 ),
               ],

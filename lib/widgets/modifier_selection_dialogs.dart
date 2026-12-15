@@ -9,11 +9,15 @@ import '../models/product_modifier_model.dart';
 /// Format canonical `product_name` multiline text matching backend & kitchen printers.
 String formatOrderItemDisplayName({
   required ProductModel product,
+  String? variationLabel,
   required List<SelectedModifierEntry> modifierEntries,
   required List<SelectedComboItemConfig> comboSelections,
   required String Function(double) formatPrice,
 }) {
-  final buf = StringBuffer(product.name);
+  final trimmedVar = variationLabel?.trim() ?? '';
+  final baseTitle =
+      trimmedVar.isNotEmpty ? '${product.name} ($trimmedVar)' : product.name;
+  final buf = StringBuffer(baseTitle);
   if (product.isCombo && (comboSelections.isNotEmpty || product.comboItems.isNotEmpty)) {
     if (comboSelections.isNotEmpty) {
       for (final ci in comboSelections) {

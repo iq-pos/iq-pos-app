@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../models/dashboard_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 /// Raised when a dashboard endpoint is unreachable or answers with an error.
@@ -37,6 +38,11 @@ class DashboardService {
   http.Client client = http.Client();
 
   Future<Map<String, dynamic>> _get(String path, Map<String, String> query) async {
+    if (AppModeController.instance.isOfflineMode) {
+      throw const DashboardException(
+        'Dashboard server metrics are unavailable in Offline Mode.',
+      );
+    }
     final bizId = await AuthService.instance.getBusinessId();
     final locId = await AuthService.instance.getLocationId();
     final effectiveQuery = <String, String>{
@@ -52,8 +58,11 @@ class DashboardService {
     try {
       final headers = await AuthService.instance.getAuthHeaders();
       response = await client.get(uri, headers: headers).timeout(_timeout);
-    } catch (_) {
-      throw const DashboardException(ApiErrorHelper.standardErrorMessage);
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      throw DashboardException(
+        err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
+      );
     }
 
     final body = ApiErrorHelper.fromHttpResponse(response);

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
+import '../data/order_sqlite.dart';
 import '../models/cash_shift_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'receipt_service.dart';
 import 'settings_service.dart';
@@ -57,6 +59,7 @@ class CashFloatService {
 
   void _initSocketListeners() {
     _socketSub = SocketService.instance.onCashFloatEvent.listen((event) {
+      if (AppModeController.instance.isOfflineMode) return;
       final evType = event['event']?.toString();
       if (evType == 'opened' || evType == 'transaction') {
         _scheduleShiftRefresh(persistShiftId: true);
@@ -72,6 +75,7 @@ class CashFloatService {
     // Only order events that settle payment or reverse drawer totals (Completed,
     // Refunded, Cancelled) can change cash drawer totals — skip KitchenIn/Pending.
     _orderSub = SocketService.instance.onOrderChanged.listen((event) {
+      if (AppModeController.instance.isOfflineMode) return;
       if (!isOpen.value) return;
       final affectsDrawer = event.isCompleted ||
           event.isRefunded ||
@@ -146,6 +150,13 @@ class CashFloatService {
     int? terminalId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _checkOfflineStatus(
+        terminalId: terminalId,
+        locationId: locationId,
+      );
+    }
+
     try {
       isLoading.value = true;
       final headers = await AuthService.instance.getAuthHeaders(
@@ -168,6 +179,12 @@ class CashFloatService {
         currentShift.value = status.activeShift;
         if (status.isOpen && status.activeShift?.id != null && status.activeShift!.id > 0) {
           unawaited(SettingsService.instance.setLocalShiftId(status.activeShift!.id));
+          final resolvedLocId = locationId ?? await AuthService.instance.getLocationId() ?? 0;
+          unawaited(OrderSqlite.instance.saveLocalCashShift({
+            ...status.activeShift!.toJson(),
+            'location_id': resolvedLocId,
+            'sync_status': 'synced',
+          }));
         } else if (!status.isOpen) {
           unawaited(SettingsService.instance.setLocalShiftId(null));
         }
@@ -184,10 +201,12 @@ class CashFloatService {
       );
     } catch (e) {
       debugPrint('[CashFloatService] checkStatus error: $e');
-      return const CashRegisterStatusModel(
+      final err = ApiErrorHelper.fromException(e);
+      return CashRegisterStatusModel(
         isOpen: false,
         requestSucceeded: false,
-        errorMessage: ApiErrorHelper.standardErrorMessage,
+        errorMessage:
+            err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
       );
     } finally {
       isLoading.value = false;
@@ -197,6 +216,10 @@ class CashFloatService {
   /// Fetches enriched active shift with dynamically calculated live figures,
   /// reporting whether the request succeeded and distinguishing network/offline errors.
   Future<CurrentShiftResult> fetchCurrentShiftWithStatus() async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _fetchOfflineCurrentShift();
+    }
+
     try {
       final headers = await _headers();
       final bizId = await _resolveBusinessId();
@@ -224,6 +247,11 @@ class CashFloatService {
         final shift = CashShiftModel.fromJson(Map<String, dynamic>.from(decoded['shift'] as Map));
         currentShift.value = shift;
         isOpen.value = true;
+        unawaited(OrderSqlite.instance.saveLocalCashShift({
+          ...shift.toJson(),
+          'location_id': locId ?? 0,
+          'sync_status': 'synced',
+        }));
         return CurrentShiftResult(
           requestSucceeded: true,
           isOpen: true,
@@ -248,13 +276,14 @@ class CashFloatService {
       );
     } catch (e) {
       debugPrint('[CashFloatService] fetchCurrentShift error: $e');
-      final isOffline = ApiErrorHelper.isOfflineException(e);
+      final err = ApiErrorHelper.fromException(e);
       return CurrentShiftResult(
         requestSucceeded: false,
-        isOffline: isOffline,
+        isOffline: err['offline'] == true,
         isOpen: isOpen.value,
         shift: currentShift.value,
-        errorMessage: ApiErrorHelper.standardErrorMessage,
+        errorMessage:
+            err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
       );
     }
   }
@@ -272,6 +301,15 @@ class CashFloatService {
     String? notes,
     Map<String, int>? denominations,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _openOfflineShift(
+        terminalId: terminalId,
+        openingFloat: openingFloat,
+        notes: notes,
+        denominations: denominations,
+      );
+    }
+
     try {
       isLoading.value = true;
       final headers = await _headers(json: true);
@@ -338,6 +376,16 @@ class CashFloatService {
     String? notes,
     bool printSlip = true,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _addOfflineTransaction(
+        type: type,
+        amount: amount,
+        reason: reason,
+        notes: notes,
+        printSlip: printSlip,
+      );
+    }
+
     try {
       final headers = await _headers(json: true);
       final uri = Uri.parse('${AppConstants.baseUrl}/api/cash-float/transaction');
@@ -393,6 +441,10 @@ class CashFloatService {
   /// Checks for uncompleted ('Pending' and 'KitchenIn') orders grouped by
   /// Dine-In and Takeaway (Quick Sale) before closing the cash register shift.
   Future<UncompletedOrdersSummary?> fetchUncompletedOrders() async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _fetchOfflineUncompletedOrders();
+    }
+
     try {
       final headers = await _headers();
       final bizId = await _resolveBusinessId();
@@ -432,6 +484,15 @@ class CashFloatService {
     String? closingNotes,
     bool printZReport = true,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return _closeOfflineShift(
+        actualCash: actualCash,
+        denominations: denominations,
+        closingNotes: closingNotes,
+        printZReport: printZReport,
+      );
+    }
+
     try {
       isLoading.value = true;
       final headers = await _headers(json: true);
@@ -509,6 +570,20 @@ class CashFloatService {
 
   /// Fetches structured summary ready for Z-Report printing.
   Future<Map<String, dynamic>?> fetchShiftSummary(int shiftId, {int? terminalId}) async {
+    if (AppModeController.instance.isOfflineMode || shiftId < 0) {
+      final bizId = await _resolveBusinessId();
+      final locId = await AuthService.instance.getLocationId();
+      final local = await OrderSqlite.instance.getActiveLocalCashShift(
+        businessId: bizId,
+        locationId: locId,
+      );
+      final active = currentShift.value;
+      if (active != null && (shiftId < 0 || active.id == shiftId)) {
+        return active.toJson();
+      }
+      return local;
+    }
+
     try {
       final headers = await _headers();
       final bizId = await _resolveBusinessId();
@@ -536,6 +611,18 @@ class CashFloatService {
 
   /// Fetches full breakdown for a single shift: transactions, orders, refunds.
   Future<Map<String, dynamic>?> fetchShiftDetails(int shiftId, {int? terminalId}) async {
+    if (AppModeController.instance.isOfflineMode || shiftId < 0) {
+      final summary = await fetchShiftSummary(shiftId, terminalId: terminalId);
+      if (summary == null) return null;
+      return {
+        'success': true,
+        'offline': true,
+        'shift': summary,
+        'transactions': const <dynamic>[],
+        'orders': const <dynamic>[],
+      };
+    }
+
     try {
       final headers = await _headers();
       final bizId = await _resolveBusinessId();
@@ -571,6 +658,21 @@ class CashFloatService {
     int limit = 20,
     bool includeActive = true,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      final summary = await fetchShiftSummary(-1, terminalId: terminalId);
+      final shifts = summary != null
+          ? [CashShiftModel.fromJson(summary)]
+          : <CashShiftModel>[];
+      return {
+        'success': true,
+        'offline': true,
+        'total': shifts.length,
+        'page': page,
+        'limit': limit,
+        'shifts': shifts,
+      };
+    }
+
     try {
       final headers = await _headers();
       final bizId = await _resolveBusinessId();
@@ -625,6 +727,13 @@ class CashFloatService {
     String? startDate,
     String? endDate,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Daily server consolidated reports are unavailable in Offline Mode.',
+      };
+    }
     try {
       final headers = await _headers();
       final now = DateTime.now();
@@ -662,6 +771,13 @@ class CashFloatService {
     String? endDate,
     int? terminalId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Terminal server shift reports are unavailable in Offline Mode.',
+      };
+    }
     try {
       final headers = await _headers();
       final now = DateTime.now();
@@ -687,6 +803,488 @@ class CashFloatService {
       return ApiErrorHelper.fromHttpResponse(res, requireSuccessFlag: false);
     } catch (e) {
       return ApiErrorHelper.fromException(e);
+    }
+  }
+
+  // ── Offline Mode Cash Register Helpers ─────────────────────────────────
+
+  Future<CashRegisterStatusModel> _checkOfflineStatus({
+    int? terminalId,
+    int? locationId,
+  }) async {
+    isLoading.value = true;
+    try {
+      final bizId = await _resolveBusinessId();
+      final locId = locationId ?? await AuthService.instance.getLocationId();
+      final local = await OrderSqlite.instance.getActiveLocalCashShift(
+        businessId: bizId,
+        locationId: locId,
+      );
+      if (local != null) {
+        final shift = CashShiftModel.fromJson(local);
+        isOpen.value = true;
+        currentShift.value = shift;
+        return CashRegisterStatusModel(
+          isOpen: true,
+          activeShift: shift,
+          requestSucceeded: true,
+        );
+      }
+
+      final active = currentShift.value;
+      if (isOpen.value && active != null && active.status == 'Open') {
+        await OrderSqlite.instance.saveLocalCashShift({
+          ...active.toJson(),
+          'location_id': locId ?? 0,
+          'sync_status': 'synced',
+        });
+        return CashRegisterStatusModel(
+          isOpen: true,
+          activeShift: active,
+          requestSucceeded: true,
+        );
+      }
+
+      // In Sub-Terminal Offline Mode, Quick Sale runs locally on the device
+      // without needing Primary's live online register status.
+      if (TerminalService.instance.current?.isSub == true) {
+        return const CashRegisterStatusModel(
+          isOpen: true,
+          requestSucceeded: true,
+        );
+      }
+
+      isOpen.value = false;
+      currentShift.value = null;
+      return const CashRegisterStatusModel(
+        isOpen: false,
+        requestSucceeded: true,
+      );
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<CurrentShiftResult> _fetchOfflineCurrentShift() async {
+    final bizId = await _resolveBusinessId();
+    final locId = await AuthService.instance.getLocationId();
+    final local = await OrderSqlite.instance.getActiveLocalCashShift(
+      businessId: bizId,
+      locationId: locId,
+    );
+    if (local != null) {
+      final shift = CashShiftModel.fromJson(local);
+      currentShift.value = shift;
+      isOpen.value = true;
+      return CurrentShiftResult(
+        requestSucceeded: true,
+        isOffline: true,
+        isOpen: true,
+        shift: shift,
+      );
+    }
+    return CurrentShiftResult(
+      requestSucceeded: true,
+      isOffline: true,
+      isOpen: isOpen.value,
+      shift: currentShift.value,
+    );
+  }
+
+  Future<Map<String, dynamic>> _openOfflineShift({
+    required int terminalId,
+    required double openingFloat,
+    String? notes,
+    Map<String, int>? denominations,
+  }) async {
+    isLoading.value = true;
+    try {
+      final bizId = await _resolveBusinessId();
+      final locId = await AuthService.instance.getLocationId() ?? 0;
+      final user = await AuthService.instance.getStoredUser();
+      final terminal = TerminalService.instance.current;
+      final now = DateTime.now();
+      final nowIso = now.toUtc().toIso8601String();
+      final clientShiftUuid = AppModeController.generateUuidV4();
+      final localId = -((now.millisecondsSinceEpoch % 100000000) + 1);
+      final shiftNumber =
+          'OFF-SH-${now.millisecondsSinceEpoch.toString().substring(7)}';
+
+      final shiftJson = <String, dynamic>{
+        'id': localId,
+        'client_shift_uuid': clientShiftUuid,
+        'shift_number': shiftNumber,
+        'business_id': bizId,
+        'location_id': locId,
+        'terminal_id': terminalId,
+        'terminal_name': terminal?.terminalName ?? 'Primary POS',
+        'terminal_type': terminal?.terminalType ?? 'Primary',
+        'opened_by_user_id': user?.id ?? 0,
+        'opened_by_username': user?.username ?? 'Staff',
+        'status': 'Open',
+        'opened_at': nowIso,
+        'opening_float': openingFloat,
+        'total_cash_in': 0.0,
+        'total_cash_out': 0.0,
+        'total_cash_sales': 0.0,
+        'total_cash_refunds': 0.0,
+        'total_card_sales': 0.0,
+        'total_upi_sales': 0.0,
+        'total_credits_sales': 0.0,
+        'total_points_sales': 0.0,
+        'total_other_sales': 0.0,
+        'expected_cash': openingFloat,
+        'denominations': denominations,
+        'opening_notes': notes,
+        'sync_status': 'pending',
+      };
+
+      await OrderSqlite.instance.saveLocalCashShift(shiftJson);
+      await OrderSqlite.instance.addLocalCashFloatTx({
+        'client_tx_uuid': AppModeController.generateUuidV4(),
+        'client_shift_uuid': clientShiftUuid,
+        'shift_id': localId,
+        'business_id': bizId,
+        'location_id': locId,
+        'terminal_id': terminalId,
+        'transaction_type': 'Opening Float',
+        'amount': openingFloat,
+        'reason': 'Opening Float (Offline)',
+        'notes': notes,
+        'user_id': user?.id ?? 0,
+        'username': user?.username ?? 'Staff',
+        'sync_status': 'pending',
+        'created_at': nowIso,
+      });
+
+      final shift = CashShiftModel.fromJson(shiftJson);
+      isOpen.value = true;
+      currentShift.value = shift;
+      try {
+        await ReceiptService.openCashDrawer();
+      } catch (_) {}
+      unawaited(OrderSqlite.instance.refreshAppModeQueueCounts());
+      return {'success': true, 'shift_number': shiftNumber, 'offline': true};
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<Map<String, dynamic>> _addOfflineTransaction({
+    required String type,
+    required double amount,
+    required String reason,
+    String? notes,
+    bool printSlip = true,
+  }) async {
+    final bizId = await _resolveBusinessId();
+    final locId = await AuthService.instance.getLocationId() ?? 0;
+    final user = await AuthService.instance.getStoredUser();
+    var local = await OrderSqlite.instance.getActiveLocalCashShift(
+      businessId: bizId,
+      locationId: locId,
+    );
+    local ??= currentShift.value?.toJson();
+    if (local == null) {
+      return {
+        'success': false,
+        'message': 'No active open cash register shift in Offline Mode.',
+      };
+    }
+
+    final termId =
+        TerminalService.instance.current?.id ?? AppConstants.parseInt(local['terminal_id'], 1);
+    final clientShiftUuid = (local['client_shift_uuid']?.toString().trim().isNotEmpty ?? false)
+        ? local['client_shift_uuid'].toString().trim()
+        : 'server_${local['id'] ?? AppModeController.generateUuidV4()}';
+    local['client_shift_uuid'] = clientShiftUuid;
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await OrderSqlite.instance.addLocalCashFloatTx({
+      'client_tx_uuid': AppModeController.generateUuidV4(),
+      'client_shift_uuid': clientShiftUuid,
+      'shift_id': local['id'],
+      'business_id': bizId,
+      'location_id': locId,
+      'terminal_id': termId,
+      'transaction_type': type,
+      'amount': amount,
+      'reason': reason,
+      'notes': notes,
+      'user_id': user?.id ?? 0,
+      'username': user?.username ?? 'Staff',
+      'sync_status': 'pending',
+      'created_at': nowIso,
+    });
+
+    var cashIn = AppConstants.parseDouble(local['total_cash_in']);
+    var cashOut = AppConstants.parseDouble(local['total_cash_out']);
+    if (type == 'Cash In') {
+      cashIn += amount;
+    } else if (type == 'Cash Out' || type == 'Safe Drop') {
+      cashOut += amount;
+    }
+    local['total_cash_in'] = cashIn;
+    local['total_cash_out'] = cashOut;
+    final opening = AppConstants.parseDouble(local['opening_float']);
+    final cashSales = AppConstants.parseDouble(local['total_cash_sales']);
+    final cashRefunds = AppConstants.parseDouble(local['total_cash_refunds']);
+    local['expected_cash'] = opening + cashIn + cashSales - cashOut - cashRefunds;
+    local['location_id'] = locId;
+    local['sync_status'] = 'pending';
+
+    await OrderSqlite.instance.saveLocalCashShift(local);
+    currentShift.value = CashShiftModel.fromJson(local);
+
+    try {
+      await ReceiptService.openCashDrawer();
+      if (printSlip && type != 'No Sale') {
+        await ReceiptService.printCashMovementSlip(
+          slipType: type.toUpperCase(),
+          shiftNumber: local['shift_number']?.toString() ?? 'OFFLINE',
+          terminalName: local['terminal_name']?.toString() ?? 'Primary POS',
+          cashierName: user?.username ?? 'Cashier',
+          amount: amount,
+          reason: reason,
+          notes: notes,
+        );
+      }
+    } catch (_) {}
+
+    unawaited(OrderSqlite.instance.refreshAppModeQueueCounts());
+    return {
+      'success': true,
+      'message': 'Offline $type recorded.',
+      'offline': true,
+    };
+  }
+
+  Future<UncompletedOrdersSummary?> _fetchOfflineUncompletedOrders() async {
+    final bizId = await _resolveBusinessId();
+    final locId = await AuthService.instance.getLocationId();
+    final pendingRes = await OrderSqlite.instance.queryLocalOrders(
+      businessId: bizId,
+      locationId: locId,
+      orderStatus: 'Pending',
+      page: 1,
+      limit: 500,
+    );
+    final kitchenRes = await OrderSqlite.instance.queryLocalOrders(
+      businessId: bizId,
+      locationId: locId,
+      orderStatus: 'KitchenIn',
+      page: 1,
+      limit: 500,
+    );
+    final all = <Map<String, dynamic>>[
+      ...(pendingRes['orders'] as List<Map<String, dynamic>>? ?? const []),
+      ...(kitchenRes['orders'] as List<Map<String, dynamic>>? ?? const []),
+    ];
+
+    int dinePending = 0, dineKitchen = 0;
+    int takePending = 0, takeKitchen = 0;
+    for (final o in all) {
+      final t = (o['order_type'] ?? '').toString();
+      final s = (o['order_status'] ?? '').toString();
+      if (t == 'Dine-In') {
+        if (s == 'Pending') dinePending++;
+        if (s == 'KitchenIn') dineKitchen++;
+      } else {
+        if (s == 'Pending') takePending++;
+        if (s == 'KitchenIn') takeKitchen++;
+      }
+    }
+    return UncompletedOrdersSummary.fromJson({
+      'dine_in_total': dinePending + dineKitchen,
+      'dine_in_pending': dinePending,
+      'dine_in_kitchen_in': dineKitchen,
+      'takeaway_total': takePending + takeKitchen,
+      'takeaway_pending': takePending,
+      'takeaway_kitchen_in': takeKitchen,
+      'total': all.length,
+    });
+  }
+
+  Future<Map<String, dynamic>> _closeOfflineShift({
+    required double actualCash,
+    Map<String, dynamic>? denominations,
+    String? closingNotes,
+    bool printZReport = true,
+  }) async {
+    isLoading.value = true;
+    try {
+      final uncompleted = await _fetchOfflineUncompletedOrders();
+      if (uncompleted != null && uncompleted.hasUncompletedOrders) {
+        return {
+          'success': false,
+          'message':
+              'Please complete active offline Pending/KitchenIn orders before closing the register.',
+          'has_uncompleted_orders': true,
+          'uncompleted_orders': uncompleted,
+        };
+      }
+
+      final bizId = await _resolveBusinessId();
+      final locId = await AuthService.instance.getLocationId() ?? 0;
+      final user = await AuthService.instance.getStoredUser();
+      var local = await OrderSqlite.instance.getActiveLocalCashShift(
+        businessId: bizId,
+        locationId: locId,
+      );
+      local ??= currentShift.value?.toJson();
+      if (local == null) {
+        return {'success': false, 'message': 'No active offline cash shift found.'};
+      }
+
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final expectedCash = AppConstants.parseDouble(local['expected_cash']);
+      final discrepancy = double.parse((actualCash - expectedCash).toStringAsFixed(2));
+      final clientShiftUuid = (local['client_shift_uuid']?.toString().trim().isNotEmpty ?? false)
+          ? local['client_shift_uuid'].toString().trim()
+          : 'server_${local['id'] ?? AppModeController.generateUuidV4()}';
+      local['client_shift_uuid'] = clientShiftUuid;
+      local['status'] = 'Closed';
+      local['closed_at'] = nowIso;
+      local['closed_by_user_id'] = user?.id;
+      local['closed_by_username'] = user?.username ?? 'Staff';
+      local['actual_cash'] = actualCash;
+      local['discrepancy'] = discrepancy;
+      if (denominations != null && denominations.isNotEmpty) {
+        local['denominations'] = denominations;
+      }
+      if (closingNotes != null && closingNotes.isNotEmpty) {
+        local['closing_notes'] = closingNotes;
+      }
+      local['location_id'] = locId;
+      local['sync_status'] = 'pending';
+
+      await OrderSqlite.instance.saveLocalCashShift(local);
+      await OrderSqlite.instance.addLocalCashFloatTx({
+        'client_tx_uuid': AppModeController.generateUuidV4(),
+        'client_shift_uuid': clientShiftUuid,
+        'shift_id': local['id'],
+        'business_id': bizId,
+        'location_id': locId,
+        'terminal_id': local['terminal_id'] ?? TerminalService.instance.current?.id ?? 1,
+        'transaction_type': 'Closing Count',
+        'amount': actualCash,
+        'reason': 'Offline Register Close',
+        'notes': closingNotes,
+        'user_id': user?.id ?? 0,
+        'username': user?.username ?? 'Staff',
+        'sync_status': 'pending',
+        'created_at': nowIso,
+      });
+
+      try {
+        await ReceiptService.openCashDrawer();
+        if (printZReport) {
+          await ReceiptService.printShiftZReport(
+            summary: local,
+            includeDetailedRevenue: true,
+          );
+        }
+      } catch (_) {}
+
+      currentShift.value = null;
+      isOpen.value = false;
+      try {
+        await SettingsService.instance.setLocalShiftId(null);
+      } catch (_) {}
+      unawaited(OrderSqlite.instance.refreshAppModeQueueCounts());
+      return {
+        'success': true,
+        'message': 'Offline shift closed locally.',
+        'shift': local,
+        'offline': true,
+      };
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Updates local cash shift live figures immediately when a Completed order
+  /// is settled offline.
+  Future<void> recordOfflineOrderSale(Map<String, dynamic> order) async {
+    try {
+      final status = (order['order_status'] ?? '').toString();
+      if (status != 'Completed') return;
+      final bizId = order['business_id']?.toString() ?? await _resolveBusinessId();
+      final locId = AppConstants.parseInt(
+        order['location_id'],
+        await AuthService.instance.getLocationId() ?? 0,
+      );
+      final local = await OrderSqlite.instance.getActiveLocalCashShift(
+        businessId: bizId,
+        locationId: locId > 0 ? locId : null,
+      );
+      if (local == null) return;
+
+      final payments = (order['payments'] is List)
+          ? (order['payments'] as List).whereType<Map>()
+          : const <Map>[];
+      final fallbackMethod = (order['payment_method'] ?? 'Cash').toString().toLowerCase();
+      final totalAmount = AppConstants.parseDouble(order['total_amount']);
+
+      double cashAdd = 0, cardAdd = 0, upiAdd = 0, creditsAdd = 0, pointsAdd = 0, otherAdd = 0;
+      if (payments.isNotEmpty) {
+        for (final p in payments) {
+          final m = (p['payment_method'] ?? p['method'] ?? '').toString().toLowerCase();
+          final amt = AppConstants.parseDouble(p['amount']);
+          if (m.contains('cash')) {
+            cashAdd += amt;
+          } else if (m.contains('card') || m.contains('debit') || m.contains('credit card')) {
+            cardAdd += amt;
+          } else if (m.contains('upi') || m.contains('paynow') || m.contains('qr')) {
+            upiAdd += amt;
+          } else if (m.contains('credit')) {
+            creditsAdd += amt;
+          } else if (m.contains('point')) {
+            pointsAdd += amt;
+          } else {
+            otherAdd += amt;
+          }
+        }
+      } else {
+        if (fallbackMethod.contains('cash')) {
+          cashAdd = totalAmount;
+        } else if (fallbackMethod.contains('card')) {
+          cardAdd = totalAmount;
+        } else if (fallbackMethod.contains('upi')) {
+          upiAdd = totalAmount;
+        } else if (fallbackMethod.contains('credit')) {
+          creditsAdd = totalAmount;
+        } else if (fallbackMethod.contains('point')) {
+          pointsAdd = totalAmount;
+        } else {
+          otherAdd = totalAmount;
+        }
+      }
+
+      local['total_cash_sales'] = AppConstants.parseDouble(local['total_cash_sales']) + cashAdd;
+      local['total_card_sales'] = AppConstants.parseDouble(local['total_card_sales']) + cardAdd;
+      local['total_upi_sales'] = AppConstants.parseDouble(local['total_upi_sales']) + upiAdd;
+      local['total_credits_sales'] = AppConstants.parseDouble(local['total_credits_sales']) + creditsAdd;
+      local['total_points_sales'] = AppConstants.parseDouble(local['total_points_sales']) + pointsAdd;
+      local['total_other_sales'] = AppConstants.parseDouble(local['total_other_sales']) + otherAdd;
+      if (cashAdd > 0) {
+        local['live_cash_order_count'] = AppConstants.parseInt(local['live_cash_order_count']) + 1;
+      }
+
+      final opening = AppConstants.parseDouble(local['opening_float']);
+      final cashIn = AppConstants.parseDouble(local['total_cash_in']);
+      final cashOut = AppConstants.parseDouble(local['total_cash_out']);
+      final cashSales = AppConstants.parseDouble(local['total_cash_sales']);
+      final cashRefunds = AppConstants.parseDouble(local['total_cash_refunds']);
+      local['expected_cash'] = opening + cashIn + cashSales - cashOut - cashRefunds;
+      local['total_collection'] = AppConstants.parseDouble(local['total_collection']) + totalAmount;
+      local['total_shift_revenue'] = AppConstants.parseDouble(local['total_shift_revenue']) +
+          AppConstants.parseDouble(order['subtotal']);
+
+      await OrderSqlite.instance.saveLocalCashShift(local);
+      currentShift.value = CashShiftModel.fromJson(local);
+    } catch (e) {
+      debugPrint('[CashFloatService] recordOfflineOrderSale error: $e');
     }
   }
 }

@@ -85,7 +85,7 @@ void main() {
                 'tax_percentage': taxRate.toString(),
                 'product_grid_columns': '4',
                 'ods_card_grid_columns': '5',
-                'smart_ordering_base_url': 'http://localhost:5173',
+                'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
                 'register_with_password': 'false',
               },
             }),

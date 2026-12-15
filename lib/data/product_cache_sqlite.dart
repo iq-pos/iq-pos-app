@@ -10,6 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../services/location_service.dart';
 import 'product_cache.dart';
 
@@ -73,7 +74,10 @@ class SqliteProductCache implements ProductCache {
   /// Bumped to 7 when centralized modifiers & modifier sets tables were added.
   /// Bumped to 8 when `label_printer_enabled` column was added.
   /// Bumped to 9 when every table gained `location_id` for branch partitioning.
-  static const int _schemaVersion = 9;
+  /// Bumped to 10 when Product-Wise Tax columns were added to `products`.
+  /// Bumped to 11 when `has_variations`, `product_variation_attributes`, and
+  /// `product_variations` tables were added for multi-attribute product variations.
+  static const int _schemaVersion = 11;
 
   static int _effectiveLocationId(int? locationId) {
     if (locationId != null && locationId >= 0) return locationId;
@@ -136,6 +140,12 @@ class SqliteProductCache implements ProductCache {
               if (oldVersion < 9 && newVersion >= 9) {
                 await _migrateToV9(db);
               }
+              if (oldVersion < 10 && newVersion >= 10) {
+                await _migrateToV10(db);
+              }
+              if (oldVersion < 11 && newVersion >= 11) {
+                await _migrateToV11(db);
+              }
               return;
             }
             // Pre-v5 schemas have no business_id; drop and re-sync.
@@ -196,6 +206,13 @@ class SqliteProductCache implements ProductCache {
         serving_end_time   TEXT,
         serving_days       TEXT,
         serving_sequence   INTEGER,
+        product_tax_enabled INTEGER NOT NULL DEFAULT 0,
+        product_tax_type   TEXT,
+        product_tax_id     INTEGER,
+        product_tax_group_id INTEGER,
+        product_tax_name   TEXT,
+        product_tax_percentage REAL,
+        has_variations     INTEGER NOT NULL DEFAULT 0,
         search_text        TEXT    NOT NULL DEFAULT '',
         payload            TEXT    NOT NULL,
         PRIMARY KEY (business_id, location_id, id)
@@ -240,6 +257,55 @@ class SqliteProductCache implements ProductCache {
     ''');
 
     await _createModifierTables(db);
+    await _createVariationTables(db);
+  }
+
+  static Future<void> _createVariationTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS product_variation_attributes (
+        business_id   TEXT    NOT NULL,
+        location_id   INTEGER NOT NULL DEFAULT 0,
+        product_id    INTEGER NOT NULL,
+        attribute_id  INTEGER NOT NULL,
+        name          TEXT    NOT NULL,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        payload       TEXT    NOT NULL,
+        PRIMARY KEY (business_id, location_id, product_id, attribute_id)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pva_biz_loc_prod ON product_variation_attributes(business_id, location_id, product_id)',
+    );
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS product_variations (
+        id                INTEGER NOT NULL,
+        business_id       TEXT    NOT NULL,
+        location_id       INTEGER NOT NULL DEFAULT 0,
+        product_id        INTEGER NOT NULL,
+        variation_key     TEXT    NOT NULL,
+        combination_label TEXT    NOT NULL,
+        sku               TEXT    NOT NULL,
+        barcode           TEXT,
+        price             REAL    NOT NULL DEFAULT 0,
+        stock             INTEGER NOT NULL DEFAULT 0,
+        track_stock       INTEGER NOT NULL DEFAULT 0,
+        stock_status      TEXT    NOT NULL DEFAULT 'InStock',
+        status            TEXT    NOT NULL DEFAULT 'Active',
+        is_default        INTEGER NOT NULL DEFAULT 0,
+        payload           TEXT    NOT NULL,
+        PRIMARY KEY (business_id, location_id, id)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pv_biz_loc_prod ON product_variations(business_id, location_id, product_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pv_biz_loc_sku ON product_variations(business_id, location_id, sku)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pv_biz_loc_barcode ON product_variations(business_id, location_id, barcode)',
+    );
   }
 
   static Future<void> _createModifierTables(DatabaseExecutor db) async {
@@ -331,6 +397,35 @@ class SqliteProductCache implements ProductCache {
         'ALTER TABLE products ADD COLUMN label_printer_enabled INTEGER NOT NULL DEFAULT 0',
       );
     }
+  }
+
+  static Future<void> _migrateToV10(Database db) async {
+    const cols = <String, String>{
+      'product_tax_enabled': 'INTEGER NOT NULL DEFAULT 0',
+      'product_tax_type': 'TEXT',
+      'product_tax_id': 'INTEGER',
+      'product_tax_group_id': 'INTEGER',
+      'product_tax_name': 'TEXT',
+      'product_tax_percentage': 'REAL',
+    };
+    final info = await db.rawQuery('PRAGMA table_info(products)');
+    final existing = info.map((r) => r['name']?.toString()).whereType<String>().toSet();
+    for (final entry in cols.entries) {
+      if (!existing.contains(entry.key)) {
+        await db.execute('ALTER TABLE products ADD COLUMN ${entry.key} ${entry.value}');
+      }
+    }
+  }
+
+  static Future<void> _migrateToV11(Database db) async {
+    final info = await db.rawQuery('PRAGMA table_info(products)');
+    final existing = info.map((r) => r['name']?.toString()).whereType<String>().toSet();
+    if (!existing.contains('has_variations')) {
+      await db.execute(
+        'ALTER TABLE products ADD COLUMN has_variations INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+    await _createVariationTables(db);
   }
 
   /// Rebuilds v8 tables into v9 composite `(business_id, location_id, ...)`
@@ -463,6 +558,8 @@ class SqliteProductCache implements ProductCache {
   }
 
   static Future<void> _dropSchema(Database db) async {
+    await db.execute('DROP TABLE IF EXISTS product_variations');
+    await db.execute('DROP TABLE IF EXISTS product_variation_attributes');
     await db.execute('DROP TABLE IF EXISTS modifier_set_products');
     await db.execute('DROP TABLE IF EXISTS modifier_set_modifiers');
     await db.execute('DROP TABLE IF EXISTS modifier_sets');
@@ -488,6 +585,13 @@ class SqliteProductCache implements ProductCache {
     'serving_end_time',
     'serving_days',
     'serving_sequence',
+    'product_tax_enabled',
+    'product_tax_type',
+    'product_tax_id',
+    'product_tax_group_id',
+    'product_tax_name',
+    'product_tax_percentage',
+    'has_variations',
   ];
 
   @override
@@ -623,6 +727,20 @@ class SqliteProductCache implements ProductCache {
     String code, {
     int? locationId,
   }) async {
+    final match = await findScanMatchByCode(
+      businessId,
+      code,
+      locationId: locationId,
+    );
+    return match?.product;
+  }
+
+  @override
+  Future<ProductScanMatch?> findScanMatchByCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  }) async {
     final wanted = code.trim();
     if (wanted.isEmpty) return null;
     final locId = _effectiveLocationId(locationId);
@@ -630,12 +748,58 @@ class SqliteProductCache implements ProductCache {
     await open();
     final db = _db;
     if (db == null) {
-      return _fallback.findByScanCode(businessId, wanted, locationId: locId);
+      return _fallback.findScanMatchByCode(businessId, wanted, locationId: locId);
     }
 
     try {
+      // 1. Check variation SKU / Barcode first so variable items resolve directly
+      final varRows = await db.rawQuery(
+        'SELECT id, product_id, payload FROM product_variations '
+        ' WHERE business_id = ? AND location_id = ? '
+        '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
+        ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
+        ' LIMIT 1',
+        [businessId, locId, wanted, wanted, wanted],
+      );
+      if (varRows.isNotEmpty) {
+        final vRow = varRows.first;
+        final varId = (vRow['id'] as num?)?.toInt();
+        final prodId = (vRow['product_id'] as num?)?.toInt();
+        if (prodId != null && prodId > 0) {
+          final prodRows = await db.query(
+            'products',
+            columns: _productSelectCols,
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, prodId],
+            limit: 1,
+          );
+          if (prodRows.isNotEmpty) {
+            final product = _decodeProductRow(prodRows.first);
+            if (product != null) {
+              var matchedVar = product.findVariationById(varId) ??
+                  product.findVariationByScanCode(wanted);
+              if (matchedVar == null && vRow['payload'] is String) {
+                try {
+                  final m = jsonDecode(vRow['payload'] as String);
+                  if (m is Map) {
+                    matchedVar = ProductVariationModel.fromJson(
+                      Map<String, dynamic>.from(m),
+                    );
+                  }
+                } catch (_) {}
+              }
+              return ProductScanMatch(
+                product: product,
+                matchedVariation: matchedVar,
+              );
+            }
+          }
+        }
+      }
+
+      // 2. Fallback to parent product SKU / Barcode
       final rows = await db.rawQuery(
-        'SELECT payload, local_image_path, label_printer_enabled, serving_start_date, serving_end_date, serving_start_time, serving_end_time, serving_days, serving_sequence FROM products '
+        'SELECT ${_productSelectCols.join(', ')} FROM products '
         ' WHERE business_id = ? AND location_id = ? '
         '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
         ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
@@ -643,7 +807,8 @@ class SqliteProductCache implements ProductCache {
         [businessId, locId, wanted, wanted, wanted],
       );
       if (rows.isEmpty) return null;
-      return _decodeProductRow(rows.first);
+      final product = _decodeProductRow(rows.first);
+      return product != null ? ProductScanMatch(product: product) : null;
     } catch (error) {
       debugPrint('Product cache scan lookup failed: $error');
       return null;
@@ -683,7 +848,7 @@ class SqliteProductCache implements ProductCache {
           : [locId, likePattern, likePattern, likePattern, likePattern, wanted, wanted, wanted, limit];
 
       final rows = await db.rawQuery(
-        'SELECT payload, local_image_path, label_printer_enabled, serving_start_date, serving_end_date, serving_start_time, serving_end_time, serving_days, serving_sequence FROM products '
+        'SELECT ${_productSelectCols.join(', ')} FROM products '
         ' WHERE $whereClause '
         ' ORDER BY '
         '   (sku = ? COLLATE NOCASE) DESC, '
@@ -746,6 +911,16 @@ class SqliteProductCache implements ProductCache {
           whereArgs: [businessId, locId],
         );
         await txn.delete(
+          'product_variations',
+          where: 'business_id != ? OR location_id != ?',
+          whereArgs: [businessId, locId],
+        );
+        await txn.delete(
+          'product_variation_attributes',
+          where: 'business_id != ? OR location_id != ?',
+          whereArgs: [businessId, locId],
+        );
+        await txn.delete(
           'sync_meta',
           where: 'key LIKE ? AND key != ?',
           whereArgs: ['synced_at:%', _syncedAtKey(businessId, locId)],
@@ -799,6 +974,27 @@ class SqliteProductCache implements ProductCache {
       }
       if (row.containsKey('serving_sequence')) {
         map['serving_sequence'] = row['serving_sequence'];
+      }
+      if (row.containsKey('product_tax_enabled') && row['product_tax_enabled'] != null) {
+        map['product_tax_enabled'] = row['product_tax_enabled'];
+      }
+      if (row.containsKey('product_tax_type')) {
+        map['product_tax_type'] = row['product_tax_type'];
+      }
+      if (row.containsKey('product_tax_id')) {
+        map['product_tax_id'] = row['product_tax_id'];
+      }
+      if (row.containsKey('product_tax_group_id')) {
+        map['product_tax_group_id'] = row['product_tax_group_id'];
+      }
+      if (row.containsKey('product_tax_name')) {
+        map['product_tax_name'] = row['product_tax_name'];
+      }
+      if (row.containsKey('product_tax_percentage')) {
+        map['product_tax_percentage'] = row['product_tax_percentage'];
+      }
+      if (row.containsKey('has_variations') && row['has_variations'] != null) {
+        map['has_variations'] = row['has_variations'];
       }
       return ProductModel.fromJson(map);
     } catch (_) {
@@ -886,6 +1082,16 @@ class SqliteProductCache implements ProductCache {
     try {
       await db.transaction((txn) async {
         await txn.delete(
+          'product_variations',
+          where: 'business_id = ? AND location_id = ?',
+          whereArgs: [businessId, locId],
+        );
+        await txn.delete(
+          'product_variation_attributes',
+          where: 'business_id = ? AND location_id = ?',
+          whereArgs: [businessId, locId],
+        );
+        await txn.delete(
           'products',
           where: 'business_id = ? AND location_id = ?',
           whereArgs: [businessId, locId],
@@ -908,6 +1114,14 @@ class SqliteProductCache implements ProductCache {
           }
           await batch.commit(noResult: true);
         }
+
+        await _writeProductVariationsForProducts(
+          txn,
+          businessId,
+          locId,
+          products,
+          deleteExistingForProducts: false,
+        );
 
         final categoryBatch = txn.batch();
         for (var i = 0; i < categories.length; i++) {
@@ -1254,6 +1468,13 @@ class SqliteProductCache implements ProductCache {
           }
           await batch.commit(noResult: true);
         }
+        await _writeProductVariationsForProducts(
+          txn,
+          businessId,
+          locId,
+          products,
+          deleteExistingForProducts: true,
+        );
         if (syncedAt != null) {
           await _writeSyncedAt(txn, businessId, locId, syncedAt);
         }
@@ -1261,6 +1482,90 @@ class SqliteProductCache implements ProductCache {
     } catch (error) {
       debugPrint('Product cache upsert failed: $error');
     }
+  }
+
+  static Future<void> _writeProductVariationsForProducts(
+    DatabaseExecutor txn,
+    String businessId,
+    int locId,
+    List<ProductModel> products, {
+    required bool deleteExistingForProducts,
+  }) async {
+    if (products.isEmpty) return;
+
+    if (deleteExistingForProducts) {
+      final ids = products.map((p) => p.id).where((id) => id > 0).toList();
+      for (var i = 0; i < ids.length; i += _batchSize) {
+        final slice = ids.sublist(i, (i + _batchSize).clamp(0, ids.length));
+        final ph = List.filled(slice.length, '?').join(',');
+        await txn.delete(
+          'product_variations',
+          where: 'business_id = ? AND location_id = ? AND product_id IN ($ph)',
+          whereArgs: [businessId, locId, ...slice],
+        );
+        await txn.delete(
+          'product_variation_attributes',
+          where: 'business_id = ? AND location_id = ? AND product_id IN ($ph)',
+          whereArgs: [businessId, locId, ...slice],
+        );
+      }
+    }
+
+    final attrBatch = txn.batch();
+    var hasAttrs = false;
+    final varBatch = txn.batch();
+    var hasVars = false;
+
+    for (final product in products) {
+      if (product.id <= 0) continue;
+      for (var i = 0; i < product.variationAttributes.length; i++) {
+        final attr = product.variationAttributes[i];
+        if (attr.id <= 0) continue;
+        hasAttrs = true;
+        attrBatch.insert(
+          'product_variation_attributes',
+          {
+            'business_id': businessId,
+            'location_id': locId,
+            'product_id': product.id,
+            'attribute_id': attr.id,
+            'name': attr.name,
+            'display_order': attr.displayOrder > 0 ? attr.displayOrder : i,
+            'payload': jsonEncode(attr.toJson()),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      for (var i = 0; i < product.variations.length; i++) {
+        final v = product.variations[i];
+        final varId = v.id > 0 ? v.id : -(product.id * 1000 + i + 1);
+        hasVars = true;
+        varBatch.insert(
+          'product_variations',
+          {
+            'id': varId,
+            'business_id': businessId,
+            'location_id': locId,
+            'product_id': product.id,
+            'variation_key': v.variationKey,
+            'combination_label': v.combinationLabel,
+            'sku': v.sku,
+            'barcode': v.barcode,
+            'price': v.price,
+            'stock': v.stock ?? 0,
+            'track_stock': v.trackStock ? 1 : 0,
+            'stock_status': v.stockStatus,
+            'status': v.status,
+            'is_default': v.isDefault ? 1 : 0,
+            'payload': jsonEncode(v.toJson()),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    }
+
+    if (hasAttrs) await attrBatch.commit(noResult: true);
+    if (hasVars) await varBatch.commit(noResult: true);
   }
 
   @override
@@ -1280,6 +1585,16 @@ class SqliteProductCache implements ProductCache {
     try {
       final placeholders = List.filled(ids.length, '?').join(',');
       await db.transaction((txn) async {
+        await txn.delete(
+          'product_variations',
+          where: 'business_id = ? AND location_id = ? AND product_id IN ($placeholders)',
+          whereArgs: [businessId, locId, ...ids],
+        );
+        await txn.delete(
+          'product_variation_attributes',
+          where: 'business_id = ? AND location_id = ? AND product_id IN ($placeholders)',
+          whereArgs: [businessId, locId, ...ids],
+        );
         await txn.delete(
           'modifier_set_products',
           where: 'business_id = ? AND location_id = ? AND product_id IN ($placeholders)',
@@ -1304,6 +1619,7 @@ class SqliteProductCache implements ProductCache {
     String stockStatus, {
     int? locationId,
     bool? trackStock,
+    int? variationId,
   }) async {
     final locId = _effectiveLocationId(locationId);
     await _fallback.updateStockDirect(
@@ -1313,6 +1629,7 @@ class SqliteProductCache implements ProductCache {
       stockStatus,
       locationId: locId,
       trackStock: trackStock,
+      variationId: variationId,
     );
 
     await open();
@@ -1320,6 +1637,80 @@ class SqliteProductCache implements ProductCache {
     if (db == null) return;
 
     try {
+      if (variationId != null && variationId > 0) {
+        await db.transaction((txn) async {
+          final vRows = await txn.query(
+            'product_variations',
+            columns: const ['payload'],
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, variationId],
+            limit: 1,
+          );
+          String? nextVarPayload;
+          if (vRows.isNotEmpty && vRows.first['payload'] is String) {
+            try {
+              final vMap = Map<String, dynamic>.from(
+                jsonDecode(vRows.first['payload'] as String) as Map,
+              );
+              vMap['stock'] = stock ?? 0;
+              vMap['stock_status'] = stockStatus;
+              if (trackStock != null) vMap['track_stock'] = trackStock ? 1 : 0;
+              nextVarPayload = jsonEncode(vMap);
+            } catch (_) {}
+          }
+          await txn.update(
+            'product_variations',
+            {
+              'stock': stock ?? 0,
+              'stock_status': stockStatus,
+              if (trackStock != null) 'track_stock': trackStock ? 1 : 0,
+              if (nextVarPayload != null) 'payload': nextVarPayload,
+            },
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, variationId],
+          );
+
+          final pRows = await txn.query(
+            'products',
+            columns: const ['payload'],
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, productId],
+            limit: 1,
+          );
+          if (pRows.isNotEmpty && pRows.first['payload'] is String) {
+            try {
+              final pMap = Map<String, dynamic>.from(
+                jsonDecode(pRows.first['payload'] as String) as Map,
+              );
+              if (pMap['variations'] is List) {
+                final vars = List<dynamic>.from(pMap['variations'] as List);
+                for (var i = 0; i < vars.length; i++) {
+                  if (vars[i] is Map &&
+                      int.tryParse(vars[i]['id']?.toString() ?? '') == variationId) {
+                    final vm = Map<String, dynamic>.from(vars[i] as Map);
+                    vm['stock'] = stock ?? 0;
+                    vm['stock_status'] = stockStatus;
+                    if (trackStock != null) vm['track_stock'] = trackStock ? 1 : 0;
+                    vars[i] = vm;
+                  }
+                }
+                pMap['variations'] = vars;
+                await txn.update(
+                  'products',
+                  {
+                    'payload': jsonEncode(pMap),
+                    'updated_at': DateTime.now().toUtc().toIso8601String(),
+                  },
+                  where: 'business_id = ? AND location_id = ? AND id = ?',
+                  whereArgs: [businessId, locId, productId],
+                );
+              }
+            } catch (_) {}
+          }
+        });
+        return;
+      }
+
       final rows = await db.query(
         'products',
         columns: const ['payload'],
@@ -1447,6 +1838,8 @@ class SqliteProductCache implements ProductCache {
 
     try {
       await db.transaction((txn) async {
+        await txn.delete('product_variations');
+        await txn.delete('product_variation_attributes');
         await txn.delete('modifier_set_products');
         await txn.delete('modifier_set_modifiers');
         await txn.delete('modifier_sets');
@@ -1508,6 +1901,13 @@ class SqliteProductCache implements ProductCache {
       'serving_end_time': product.servingEndTime,
       'serving_days': product.servingDays,
       'serving_sequence': product.servingSequence,
+      'product_tax_enabled': product.productTaxEnabled ? 1 : 0,
+      'product_tax_type': product.productTaxType,
+      'product_tax_id': product.productTaxId,
+      'product_tax_group_id': product.productTaxGroupId,
+      'product_tax_name': product.productTaxName,
+      'product_tax_percentage': product.productTaxPercentage,
+      'has_variations': product.hasVariations ? 1 : 0,
       'search_text': productSearchText(product),
       'payload': jsonEncode(product.toJson()),
     };
@@ -1529,5 +1929,173 @@ class SqliteProductCache implements ProductCache {
       'position': index,
       'payload': jsonEncode(category.toJson()),
     };
+  }
+
+  /// Adjusts cached local stock delta (positive [deductQty] subtracts from stock)
+  /// for products and product variations sold/modified in Offline Mode.
+  @override
+  Future<void> adjustLocalStockDelta({
+    required String businessId,
+    required Map<int, int> qtyDeltaByProductId,
+    Map<int, int> qtyDeltaByVariationId = const {},
+    int? locationId,
+  }) async {
+    if (qtyDeltaByProductId.isEmpty && qtyDeltaByVariationId.isEmpty) return;
+    final locId = _effectiveLocationId(locationId);
+    await _fallback.adjustLocalStockDelta(
+      businessId: businessId,
+      locationId: locId,
+      qtyDeltaByProductId: qtyDeltaByProductId,
+      qtyDeltaByVariationId: qtyDeltaByVariationId,
+    );
+    await open();
+    final db = _db;
+    if (db == null) return;
+
+    try {
+      await db.transaction((txn) async {
+        for (final entry in qtyDeltaByProductId.entries) {
+          final prodId = entry.key;
+          final delta = entry.value;
+          if (prodId <= 0 || delta == 0) continue;
+
+          final rows = await txn.query(
+            'products',
+            columns: ['stock', 'track_stock', 'stock_status', 'payload'],
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, prodId],
+            limit: 1,
+          );
+          if (rows.isEmpty) continue;
+          final row = rows.first;
+          final trackStock = (row['track_stock'] as num?)?.toInt() == 1;
+          if (!trackStock) continue;
+
+          final curStock = (row['stock'] as num?)?.toInt() ?? 0;
+          final nextStock = (curStock - delta) < 0 ? 0 : (curStock - delta);
+          final prevStatus = row['stock_status']?.toString() ?? 'InStock';
+          final nextStatus = nextStock == 0
+              ? 'OutOfStock'
+              : (prevStatus == 'OutOfStock' ? 'InStock' : prevStatus);
+
+          String? nextPayload = row['payload'] as String?;
+          if (nextPayload != null && nextPayload.isNotEmpty) {
+            try {
+              final map = Map<String, dynamic>.from(jsonDecode(nextPayload) as Map);
+              map['stock'] = nextStock;
+              map['stock_status'] = nextStatus;
+              nextPayload = jsonEncode(map);
+            } catch (_) {}
+          }
+
+          await txn.update(
+            'products',
+            {
+              'stock': nextStock,
+              'stock_status': nextStatus,
+              if (nextPayload != null) 'payload': nextPayload,
+            },
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, prodId],
+          );
+        }
+
+        // Also deduct variation stock in `product_variations` & parent `products.payload`
+        final varUpdatesByProduct = <int, Map<int, Map<String, dynamic>>>{};
+        for (final vEntry in qtyDeltaByVariationId.entries) {
+          final varId = vEntry.key;
+          final delta = vEntry.value;
+          if (varId <= 0 || delta == 0) continue;
+
+          final vRows = await txn.query(
+            'product_variations',
+            columns: ['product_id', 'stock', 'track_stock', 'stock_status', 'payload'],
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, varId],
+            limit: 1,
+          );
+          if (vRows.isEmpty) continue;
+          final vRow = vRows.first;
+          final prodId = (vRow['product_id'] as num?)?.toInt() ?? 0;
+          final trackStock = (vRow['track_stock'] as num?)?.toInt() == 1;
+          if (!trackStock) continue;
+
+          final curStock = (vRow['stock'] as num?)?.toInt() ?? 0;
+          final nextStock = (curStock - delta) < 0 ? 0 : (curStock - delta);
+          final prevStatus = vRow['stock_status']?.toString() ?? 'InStock';
+          final nextStatus = nextStock == 0
+              ? 'OutOfStock'
+              : (prevStatus == 'OutOfStock' ? 'InStock' : prevStatus);
+
+          String? nextVarPayload = vRow['payload'] as String?;
+          if (nextVarPayload != null && nextVarPayload.isNotEmpty) {
+            try {
+              final vm = Map<String, dynamic>.from(jsonDecode(nextVarPayload) as Map);
+              vm['stock'] = nextStock;
+              vm['stock_status'] = nextStatus;
+              nextVarPayload = jsonEncode(vm);
+            } catch (_) {}
+          }
+
+          await txn.update(
+            'product_variations',
+            {
+              'stock': nextStock,
+              'stock_status': nextStatus,
+              if (nextVarPayload != null) 'payload': nextVarPayload,
+            },
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, varId],
+          );
+
+          if (prodId > 0) {
+            varUpdatesByProduct.putIfAbsent(prodId, () => {})[varId] = {
+              'stock': nextStock,
+              'stock_status': nextStatus,
+            };
+          }
+        }
+
+        for (final pEntry in varUpdatesByProduct.entries) {
+          final pRows = await txn.query(
+            'products',
+            columns: ['payload'],
+            where: 'business_id = ? AND location_id = ? AND id = ?',
+            whereArgs: [businessId, locId, pEntry.key],
+            limit: 1,
+          );
+          if (pRows.isEmpty || pRows.first['payload'] is! String) continue;
+          try {
+            final pMap = Map<String, dynamic>.from(
+              jsonDecode(pRows.first['payload'] as String) as Map,
+            );
+            if (pMap['variations'] is List) {
+              final vars = List<dynamic>.from(pMap['variations'] as List);
+              for (var i = 0; i < vars.length; i++) {
+                if (vars[i] is Map) {
+                  final vid = int.tryParse(vars[i]['id']?.toString() ?? '');
+                  final patch = vid != null ? pEntry.value[vid] : null;
+                  if (patch != null) {
+                    final vm = Map<String, dynamic>.from(vars[i] as Map);
+                    vm['stock'] = patch['stock'];
+                    vm['stock_status'] = patch['stock_status'];
+                    vars[i] = vm;
+                  }
+                }
+              }
+              pMap['variations'] = vars;
+              await txn.update(
+                'products',
+                {'payload': jsonEncode(pMap)},
+                where: 'business_id = ? AND location_id = ? AND id = ?',
+                whereArgs: [businessId, locId, pEntry.key],
+              );
+            }
+          } catch (_) {}
+        }
+      });
+    } catch (error) {
+      debugPrint('Product cache local stock adjustment failed: $error');
+    }
   }
 }

@@ -20,6 +20,7 @@ import 'package:flutter_frontend/models/product_model.dart';
 import 'package:flutter_frontend/models/terminal_model.dart';
 import 'package:flutter_frontend/models/user_model.dart';
 import 'package:flutter_frontend/screens/dine_in_screen.dart';
+import 'package:flutter_frontend/services/app_mode_controller.dart';
 import 'package:flutter_frontend/services/business_module_service.dart';
 import 'package:flutter_frontend/services/category_service.dart';
 import 'package:flutter_frontend/services/coupon_service.dart';
@@ -32,6 +33,7 @@ import 'package:flutter_frontend/services/socket_service.dart';
 import 'package:flutter_frontend/services/terminal_service.dart';
 import 'package:flutter_frontend/state/floor_plan_state.dart';
 import 'package:flutter_frontend/state/product_catalog.dart';
+import 'package:flutter_frontend/utils/api_error_helper.dart';
 
 const _testUser = UserModel(
   id: 1,
@@ -266,6 +268,8 @@ void main() {
       SettingsService.prefShowProductImagesKey: false,
     });
     await TerminalService.instance.loadStoredTerminal();
+    await AppModeController.instance.init();
+    await AppModeController.instance.setOnlineMode();
 
     ordersHandler = (request) async => http.Response(
       jsonEncode({'success': true, 'orders': []}),
@@ -329,6 +333,7 @@ void main() {
   });
 
   tearDown(() async {
+    await AppModeController.instance.setOnlineMode();
     OrderSqlite.directoryOverride = null;
     OrderSqlite.instance.skipDbOpenForTest = false;
     await SocketService.instance.disconnect();
@@ -448,7 +453,7 @@ void main() {
       expect(result, isNull);
     });
 
-    test('falls back to SQLite only when offline/failing and respects businessId & newest id DESC', () async {
+    test('reads SQLite only in explicit Offline Mode and never falls back in Online Mode', () async {
       await OrderSqlite.instance.saveOrderFromMap({
         'id': 10,
         'order_number': 'ORD-10',
@@ -487,6 +492,21 @@ void main() {
         throw const SocketException('No internet');
       };
 
+      // Online Mode + Internet Unavailable: never fall back to SQLite.
+      final onlineResult = await OrderService.instance.getActiveOrderForTableResult(
+        1,
+        businessId: '100',
+      );
+      expect(onlineResult['success'], isFalse);
+      expect(onlineResult['offline'], isTrue);
+      expect(onlineResult['message'], ApiErrorHelper.internetUnavailableMessage);
+      expect(
+        await OrderService.instance.getActiveOrderForTable(1, businessId: '100'),
+        isNull,
+      );
+
+      // Explicit Offline Mode: read local SQLite without HTTP and respect businessId & newest id DESC.
+      await AppModeController.instance.setOfflineMode();
       final biz100 = await OrderService.instance.getActiveOrderForTable(1, businessId: '100');
       expect(biz100, isNotNull);
       expect(biz100!['id'], 11);
@@ -913,7 +933,7 @@ void main() {
     );
 
     testWidgets(
-      'offline mode falls back to SQLite cached order including off-catalogue modifier/combo sub-lines',
+      'explicit offline mode reads SQLite cached order including off-catalogue modifier/combo sub-lines while online mode refuses fallback',
       (tester) async {
         await OrderSqlite.instance.saveOrderFromMap({
           'id': 101,
@@ -941,10 +961,25 @@ void main() {
         });
 
         ordersHandler = (request) async {
-          throw const SocketException('Offline');
+          throw const SocketException('No internet');
         };
 
+        // Online Mode + Internet Unavailable: shows connectivity error instead of SQLite fallback.
         await pumpDineIn(tester);
+        await tester.tap(find.text('Table 1'));
+        await _settleUi(tester);
+        expect(find.text('Custom Combo'), findsNothing);
+        expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsWidgets);
+
+        // Dismiss popup if open before switching to explicit Offline Mode.
+        final okBtn = find.text('OK');
+        if (okBtn.evaluate().isNotEmpty) {
+          await tester.tap(okBtn.first);
+          await _settleUi(tester);
+        }
+
+        // Explicit Offline Mode: opens locally stored SQLite order.
+        await AppModeController.instance.setOfflineMode();
         await tester.tap(find.text('Table 1'));
         await _settleUi(tester);
 

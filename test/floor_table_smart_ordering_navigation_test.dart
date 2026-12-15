@@ -63,7 +63,7 @@ void main() {
         return http.Response(
           jsonEncode({
             'success': true,
-            'qr_url': 'http://localhost:5173/menu?tableId=101&businessId=988',
+            'qr_url': 'https://iq-smart-ordering.vercel.app/menu?tableId=101&businessId=988',
             'qr_data_url': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           }),
           200,
@@ -86,7 +86,7 @@ void main() {
           'success': true,
           'settings': {
             'tax_percentage': '5.0',
-            'smart_ordering_base_url': 'http://localhost:5173',
+            'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
           },
           'floors': [sampleFloor.toJson()],
           'tables': [sampleTable.toJson()],

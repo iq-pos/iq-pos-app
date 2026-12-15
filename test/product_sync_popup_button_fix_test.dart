@@ -283,7 +283,7 @@ void main() {
       expect(find.text('Close'), findsOneWidget);
       expect(
         find.text(
-          'Something went wrong. Please check the internet connection and try again.',
+          'Something went wrong. Please try again.',
         ),
         findsWidgets,
       );

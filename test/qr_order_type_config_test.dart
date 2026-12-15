@@ -114,7 +114,7 @@ void main() {
       SettingsService.prefTaxKey: 5.0,
       SettingsService.prefShowProductImagesKey: false,
       SettingsService.prefShowPrintQrCartKey: true,
-      'smart_ordering_base_url': 'http://localhost:5173',
+      'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
     });
     await TerminalService.instance.loadStoredTerminal();
 
@@ -224,7 +224,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'success': true,
-              'qr_url': 'http://localhost:5173/?tableId=13&business_id=988',
+              'qr_url': 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988',
             }),
             200,
           );

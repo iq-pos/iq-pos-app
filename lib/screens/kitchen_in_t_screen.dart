@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/business_module_config.dart';
 import '../models/receipt_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/business_module_service.dart';
 import '../services/order_service.dart';
 import '../services/product_service.dart';
@@ -105,7 +106,7 @@ class KitchenInTScreenState extends State<KitchenInTScreen> {
     // never did.
     _orderSub = SocketService.instance.onOrderChanged.listen(_onLiveOrder);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
-      if (!mounted) return;
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
       _scheduleDebouncedRefresh();
     });
   }
@@ -119,7 +120,7 @@ class KitchenInTScreenState extends State<KitchenInTScreen> {
   }
 
   void _onLiveOrder(OrderEvent event) {
-    if (!mounted) return;
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
     // Dine-In belongs to the Kitchen In board, not this one.
     if (event.isDineIn) return;
 
@@ -417,7 +418,7 @@ class KitchenInTScreenState extends State<KitchenInTScreen> {
   /// - KitchenIn status: executes exact Dine-In table-cart Void functionality
   Future<void> _voidOrder(Map<String, dynamic> order) async {
     final orderId = AppConstants.parseInt(order['id']);
-    if (orderId <= 0 || _busyIds.contains(orderId)) return;
+    if (orderId == 0 || _busyIds.contains(orderId)) return;
 
     final orderNum = order['order_number'] as String? ?? 'ORD-0000';
 

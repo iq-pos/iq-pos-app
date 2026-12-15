@@ -164,14 +164,17 @@ class OrderEvent {
 class KitchenTicketEvent {
   final int ticketId;
   final int orderId;
+  final int? deliveryOrderId;
   final String orderNumber;
-  final String orderType;      // 'DineIn' | 'QuickSale'
+  final String orderType;      // 'DineIn' | 'QuickSale' | 'Delivery'
   final String? businessId;
   final int? locationId;
   final int? tableId;
   final String? tableName;
   final String? customerName;
   final String? customerPhone;
+  final String? deliveryAddress;
+  final String? partnerName;
   final String? terminalName;
   final String? orderSource;
   final String? posOrderStatus;
@@ -192,6 +195,7 @@ class KitchenTicketEvent {
   const KitchenTicketEvent({
     required this.ticketId,
     required this.orderId,
+    this.deliveryOrderId,
     required this.orderNumber,
     required this.orderType,
     this.businessId,
@@ -200,6 +204,8 @@ class KitchenTicketEvent {
     required this.tableName,
     required this.customerName,
     this.customerPhone,
+    this.deliveryAddress,
+    this.partnerName,
     this.terminalName,
     this.orderSource,
     this.posOrderStatus,
@@ -217,12 +223,17 @@ class KitchenTicketEvent {
   });
 
   bool get isDineIn => orderType.toLowerCase() == 'dinein';
+  bool get isDelivery =>
+      orderType.toLowerCase() == 'delivery' ||
+      (deliveryOrderId != null && deliveryOrderId! > 0);
 
   /// Converts this event into a mutable ticket map matching `/api/kitchen-tickets`.
   Map<String, dynamic> toTicketMap({String? statusOverride}) {
     return <String, dynamic>{
       'ticket_id': ticketId,
       'order_id': orderId,
+      if (deliveryOrderId != null && deliveryOrderId! > 0)
+        'delivery_order_id': deliveryOrderId,
       'order_number': orderNumber,
       'order_type': orderType,
       if (businessId != null) 'business_id': businessId,
@@ -231,6 +242,8 @@ class KitchenTicketEvent {
       'table_name': tableName,
       'customer_name': customerName,
       if (customerPhone != null) 'customer_phone': customerPhone,
+      if (deliveryAddress != null) 'delivery_address': deliveryAddress,
+      if (partnerName != null) 'partner_name': partnerName,
       if (terminalName != null) 'terminal_name': terminalName,
       if (orderSource != null) 'order_source': orderSource,
       if (posOrderStatus != null) 'pos_order_status': posOrderStatus,
@@ -259,10 +272,13 @@ class KitchenTicketEvent {
     final parsedLoc = rawLoc == null
         ? null
         : AppConstants.parseInt(rawLoc);
+    final rawDelId = json['delivery_order_id'] ?? json['deliveryOrderId'];
+    final parsedDelId = rawDelId == null ? null : AppConstants.parseInt(rawDelId);
 
     return KitchenTicketEvent(
       ticketId:             AppConstants.parseInt(json['ticket_id']),
       orderId:              AppConstants.parseInt(json['order_id']),
+      deliveryOrderId:      (parsedDelId != null && parsedDelId > 0) ? parsedDelId : null,
       orderNumber:          json['order_number']?.toString() ?? '',
       orderType:            json['order_type']?.toString() ?? 'QuickSale',
       businessId:           json['business_id']?.toString(),
@@ -273,6 +289,8 @@ class KitchenTicketEvent {
       tableName:            json['table_name']?.toString(),
       customerName:         json['customer_name']?.toString(),
       customerPhone:        json['customer_phone']?.toString(),
+      deliveryAddress:      json['delivery_address']?.toString(),
+      partnerName:          json['partner_name']?.toString(),
       terminalName:         json['terminal_name']?.toString(),
       orderSource:          json['order_source']?.toString(),
       posOrderStatus:       json['pos_order_status']?.toString(),
@@ -341,6 +359,8 @@ class SocketService {
 
   // Explicitly business-wide configuration/module events (all locations)
   final _businessEventCtrl = StreamController<Map<String, dynamic>>.broadcast();
+  final _ticketsBatchSyncedCtrl = StreamController<Map<String, dynamic>>.broadcast();
+  final _ordersBatchSyncedCtrl = StreamController<Map<String, dynamic>>.broadcast();
 
   /// Orders rung up elsewhere in the business. Events from this device's own
   /// terminal are filtered out — the screen that placed the order already knows.
@@ -375,6 +395,8 @@ class SocketService {
 
   /// Explicitly allowlisted business-wide events targeting all locations.
   Stream<Map<String, dynamic>> get onBusinessEvent => _businessEventCtrl.stream;
+  Stream<Map<String, dynamic>> get onTicketsBatchSynced => _ticketsBatchSyncedCtrl.stream;
+  Stream<Map<String, dynamic>> get onOrdersBatchSynced => _ordersBatchSyncedCtrl.stream;
 
   // ── Kitchen-ticket streams ────────────────────────────────
 
@@ -522,6 +544,8 @@ class SocketService {
     'kitchen_ticket_updated',
     'kitchen_ticket_ready',
     'kitchen_ticket_closed',
+    'kitchen_tickets.batch_synced',
+    'orders.batch_synced',
     'table.updated',
     'terminal.updated',
     'cash_float:opened',
@@ -697,6 +721,14 @@ class SocketService {
         final event = _parseTicket(payload);
         if (event == null) return false;
         _ticketClosedCtrl.add(event);
+        return true;
+
+      case 'kitchen_tickets.batch_synced':
+        _ticketsBatchSyncedCtrl.add(payload);
+        return true;
+
+      case 'orders.batch_synced':
+        _ordersBatchSyncedCtrl.add(payload);
         return true;
 
       case 'table.updated':

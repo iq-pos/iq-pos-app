@@ -12,6 +12,7 @@ import '../constants/app_constants.dart';
 import '../models/floor_table_model.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'business_module_service.dart';
 import 'location_service.dart';
@@ -85,18 +86,65 @@ class SettingsService {
   static const String _sqliteTaxGroupsKey = 'tax_groups_json';
   static const String _sqliteActiveTaxGroupIdKey = 'active_tax_group_id';
   static const String _sqliteActiveTaxGroupJsonKey = 'active_tax_group_json';
+  static const String prefProductBasedTaxAllowedKey = 'configured_product_based_tax_allowed';
+  static const String prefSyncedProductBasedTaxAllowedKey = 'synced_product_based_tax_allowed';
+  static const String prefProductBasedTaxEnabledKey = 'configured_product_based_tax_enabled';
+  static const String prefSyncedProductBasedTaxEnabledKey = 'synced_product_based_tax_enabled';
+  static const String prefTaxModeKey = 'synced_tax_mode';
+  static const String _sqliteProductTaxAllowedKey = 'product_based_tax_allowed';
+  static const String _sqliteProductTaxEnabledKey = 'product_based_tax_enabled';
+  static const String _sqliteTaxModeKey = 'tax_mode';
 
   final ValueNotifier<List<TaxItemModel>> taxesNotifier = ValueNotifier<List<TaxItemModel>>(const []);
   final ValueNotifier<List<TaxGroupModel>> taxGroupsNotifier = ValueNotifier<List<TaxGroupModel>>(const []);
   final ValueNotifier<TaxGroupModel?> activeTaxGroupNotifier = ValueNotifier<TaxGroupModel?>(null);
+  final ValueNotifier<bool> productBasedTaxAllowedNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> productBasedTaxEnabledNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<String> taxModeNotifier = ValueNotifier<String>('overall_tax_only');
 
   List<TaxItemModel> _cachedTaxes = const [];
   List<TaxGroupModel> _cachedTaxGroups = const [];
   TaxGroupModel? _cachedActiveTaxGroup;
+  bool _cachedProductBasedTaxAllowed = false;
+  bool _cachedProductBasedTaxEnabled = false;
+  String _cachedTaxMode = 'overall_tax_only';
   Future<void>? _tablePrefsTail;
   List<TaxItemModel> get cachedTaxes => _cachedTaxes;
   List<TaxGroupModel> get cachedTaxGroups => _cachedTaxGroups;
   TaxGroupModel? get cachedActiveTaxGroup => _cachedActiveTaxGroup;
+  bool get productBasedTaxAllowedSync => _cachedProductBasedTaxAllowed;
+  bool get productBasedTaxEnabledSync =>
+      _cachedProductBasedTaxAllowed && _cachedProductBasedTaxEnabled;
+  String get taxModeSync => _cachedTaxMode;
+
+  static String deriveTaxMode({
+    TaxGroupModel? activeTaxGroup,
+    bool productBasedTaxAllowed = false,
+    bool productBasedTaxEnabled = false,
+  }) {
+    final hasGroup = activeTaxGroup != null &&
+        activeTaxGroup.id > 0 &&
+        activeTaxGroup.taxes.isNotEmpty;
+    final pTaxOn = productBasedTaxAllowed && productBasedTaxEnabled;
+    if (hasGroup && pTaxOn) return 'tax_group_with_product_tax';
+    if (!hasGroup && pTaxOn) return 'overall_tax_with_product_tax';
+    if (hasGroup) return 'tax_group_only';
+    return 'overall_tax_only';
+  }
+
+  static String formatTaxModeLabel(String mode) {
+    switch (mode) {
+      case 'tax_group_with_product_tax':
+        return 'Tax Group + Product-Based Tax';
+      case 'overall_tax_with_product_tax':
+        return 'Overall Tax + Product-Based Tax';
+      case 'tax_group_only':
+        return 'Tax Group Only';
+      case 'overall_tax_only':
+      default:
+        return 'Overall Tax Only';
+    }
+  }
   static const String prefGridColumnsKey = 'configured_product_grid_columns';
   static const String prefShowProductImagesKey = 'configured_show_product_images';
   static const String prefOdsGridColumnsKey = 'configured_ods_card_grid_columns';
@@ -173,6 +221,14 @@ class SettingsService {
       'configured_sales_commission_enabled';
   static const String prefSyncedSalesCommissionEnabledKey =
       'synced_sales_commission_enabled';
+  static const String prefKdsSyncWindowMinutesKey =
+      'configured_kds_sync_window_minutes';
+  static const String prefSyncedKdsSyncWindowMinutesKey =
+      'synced_kds_sync_window_minutes';
+  static const String prefDirectCloseTicketKey =
+      'configured_direct_close_ticket';
+  static const String prefSyncedDirectCloseTicketKey =
+      'synced_direct_close_ticket';
 
   int _cachedPointsValue = defaultPointsValue;
   double _cachedPointsMinOrderAmount = defaultPointsMinOrderAmount;
@@ -180,12 +236,16 @@ class SettingsService {
   bool _cachedCustomerCreditsEnabled = true;
   bool _cachedCustomerPointsEnabled = true;
   bool _cachedSalesCommissionEnabled = false;
+  int _cachedKdsSyncWindowMinutes = 15;
+  bool _cachedDirectCloseTicket = true;
   int get cachedPointsValue => _cachedPointsValue;
   double get cachedPointsMinOrderAmount => _cachedPointsMinOrderAmount;
   double get cachedPointsRedeemAmount => _cachedPointsRedeemAmount;
   bool get cachedCustomerCreditsEnabled => _cachedCustomerCreditsEnabled;
   bool get cachedCustomerPointsEnabled => _cachedCustomerPointsEnabled;
   bool get cachedSalesCommissionEnabled => _cachedSalesCommissionEnabled;
+  int get cachedKdsSyncWindowMinutes => _cachedKdsSyncWindowMinutes;
+  bool get cachedDirectCloseTicket => _cachedDirectCloseTicket;
 
   // ── SQLite DB for local persistent settings ───────────────────────
   static Database? _sqliteDb;
@@ -409,9 +469,15 @@ class SettingsService {
     _cachedTaxes = const [];
     _cachedTaxGroups = const [];
     _cachedActiveTaxGroup = null;
+    _cachedProductBasedTaxAllowed = false;
+    _cachedProductBasedTaxEnabled = false;
+    _cachedTaxMode = 'overall_tax_only';
     taxesNotifier.value = const [];
     taxGroupsNotifier.value = const [];
     activeTaxGroupNotifier.value = null;
+    productBasedTaxAllowedNotifier.value = false;
+    productBasedTaxEnabledNotifier.value = false;
+    taxModeNotifier.value = 'overall_tax_only';
     resetSyncInFlight();
 
     try {
@@ -422,6 +488,11 @@ class SettingsService {
         prefTaxGroupsJsonKey,
         prefActiveTaxGroupIdKey,
         prefActiveTaxGroupJsonKey,
+        prefProductBasedTaxAllowedKey,
+        prefSyncedProductBasedTaxAllowedKey,
+        prefProductBasedTaxEnabledKey,
+        prefSyncedProductBasedTaxEnabledKey,
+        prefTaxModeKey,
         prefRoundOffEnabledKey,
         prefRoundOffTypeKey,
         prefRoundOffValueKey,
@@ -440,6 +511,10 @@ class SettingsService {
         prefSyncedCustomerPointsEnabledKey,
         prefSalesCommissionEnabledKey,
         prefSyncedSalesCommissionEnabledKey,
+        prefKdsSyncWindowMinutesKey,
+        prefSyncedKdsSyncWindowMinutesKey,
+        prefDirectCloseTicketKey,
+        prefSyncedDirectCloseTicketKey,
         prefSyncedTaxKey,
         prefSyncedFloorsKey,
         prefSyncedTablesKey,
@@ -508,7 +583,15 @@ class SettingsService {
       await prefs.setDouble(prefSyncedTaxKey, taxPct);
     } catch (_) {}
 
-    // 3. Sync with backend API
+    // 3. Sync with backend API (strictly skip HTTP when Offline Mode is active)
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': true,
+        'offline_mode': true,
+        'message': 'Saved locally (Offline Mode).',
+      };
+    }
+
     try {
       final bId = await _resolveBusinessId();
       final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
@@ -602,6 +685,14 @@ class SettingsService {
     } catch (_) {}
 
     // 3. Sync to backend API (/api/settings)
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': true,
+        'offline_mode': true,
+        'message': 'Saved locally (Offline Mode).',
+      };
+    }
+
     try {
       final bId = await _resolveBusinessId();
       final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
@@ -895,6 +986,7 @@ class SettingsService {
       await prefs.setInt(prefGridColumnsKey, columns);
 
       // Optionally sync to backend setting key
+      if (AppModeController.instance.isOfflineMode) return true;
       final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
       await client.post(
         uri,
@@ -948,18 +1040,20 @@ class SettingsService {
     } catch (_) {}
 
     // 3. Sync to backend setting key if available
-    try {
-      final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
-      await client.post(
-        uri,
-        headers: await _headers(isJson: true),
-        body: jsonEncode({
-          if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
-          'setting_key': 'ods_card_grid_columns',
-          'setting_value': columns.toString(),
-        }),
-      ).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
+            'setting_key': 'ods_card_grid_columns',
+            'setting_value': columns.toString(),
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
 
     return true;
   }
@@ -1001,18 +1095,20 @@ class SettingsService {
     } catch (_) {}
 
     // 3. Sync to backend setting key if available
-    try {
-      final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
-      await client.post(
-        uri,
-        headers: await _headers(isJson: true),
-        body: jsonEncode({
-          if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
-          'setting_key': 'kds_card_grid_columns',
-          'setting_value': columns.toString(),
-        }),
-      ).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
+            'setting_key': 'kds_card_grid_columns',
+            'setting_value': columns.toString(),
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
 
     return true;
   }
@@ -1050,20 +1146,142 @@ class SettingsService {
       await prefs.setString(prefKdsOrientationKey, orientation);
     } catch (_) {}
 
-    // 3. Sync to backend setting key if available
-    try {
-      final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
-      await client.post(
-        uri,
-        headers: await _headers(isJson: true),
-        body: jsonEncode({
-          if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
-          'setting_key': 'kds_orientation',
-          'setting_value': orientation,
-        }),
-      ).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    // 3. Sync to backend setting key if available (skip HTTP when offline mode)
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
+            'setting_key': 'kds_orientation',
+            'setting_value': orientation,
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
 
+    return true;
+  }
+
+  /// Gets KDS ticket passing window in minutes for offline recovery
+  /// (`15`, `30`, `60`, or `0` = All Orders; default `15`).
+  Future<int> getKdsSyncWindowMinutes() async {
+    final sqliteVal = await _getSqliteValue('kds_sync_window_minutes') ??
+        await _getSqliteValue('synced_kds_sync_window_minutes');
+    if (sqliteVal != null) {
+      final parsed = int.tryParse(sqliteVal.trim());
+      if (parsed != null && parsed >= 0) {
+        _cachedKdsSyncWindowMinutes = parsed;
+        return parsed;
+      }
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getInt(prefKdsSyncWindowMinutesKey) ??
+          prefs.getInt(prefSyncedKdsSyncWindowMinutesKey);
+      if (v != null && v >= 0) {
+        _cachedKdsSyncWindowMinutes = v;
+        return v;
+      }
+    } catch (_) {}
+    _cachedKdsSyncWindowMinutes = 15;
+    return 15;
+  }
+
+  Future<void> _persistKdsSyncWindowMinutesLocal(
+    int minutes, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final safeMin = minutes < 0 ? 15 : minutes;
+    _cachedKdsSyncWindowMinutes = safeMin;
+    await _setSqliteValue('kds_sync_window_minutes', safeMin.toString());
+    await _setSqliteValue('synced_kds_sync_window_minutes', safeMin.toString());
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setInt(prefKdsSyncWindowMinutesKey, safeMin);
+      await prefs?.setInt(prefSyncedKdsSyncWindowMinutesKey, safeMin);
+    } catch (_) {}
+  }
+
+  Future<bool> setKdsSyncWindowMinutes(int minutes) async {
+    final safeMin = minutes < 0 ? 15 : minutes;
+    await _persistKdsSyncWindowMinutesLocal(safeMin);
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final bId = await _resolveBusinessId();
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if (bId.isNotEmpty) 'business_id': bId,
+            'setting_key': 'kds_sync_window_minutes',
+            'setting_value': safeMin.toString(),
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  /// Gets whether completing a Dine-In order automatically closes its kitchen ticket (default true).
+  Future<bool> getDirectCloseTicket() async {
+    final val = await _getSyncedBoolFeature(
+      sqliteKey: 'direct_close_ticket',
+      syncedSqliteKey: 'synced_direct_close_ticket',
+      prefKey: prefDirectCloseTicketKey,
+      syncedPrefKey: prefSyncedDirectCloseTicketKey,
+      settingsMapKey: 'direct_close_ticket',
+      fallback: true,
+    );
+    _cachedDirectCloseTicket = val;
+    return val;
+  }
+
+  Future<void> _persistDirectCloseTicketLocal(
+    bool enabled, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    _cachedDirectCloseTicket = enabled;
+    final strVal = enabled ? 'true' : 'false';
+    await _setSqliteValue('direct_close_ticket', strVal);
+    await _setSqliteValue('synced_direct_close_ticket', strVal);
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setBool(prefDirectCloseTicketKey, enabled);
+      await prefs?.setBool(prefSyncedDirectCloseTicketKey, enabled);
+    } catch (_) {}
+  }
+
+  Future<bool> setDirectCloseTicket(bool enabled) async {
+    await _persistDirectCloseTicketLocal(enabled);
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final bId = await _resolveBusinessId();
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if (bId.isNotEmpty) 'business_id': bId,
+            'setting_key': 'direct_close_ticket',
+            'setting_value': enabled ? 'true' : 'false',
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
     return true;
   }
 
@@ -1138,6 +1356,7 @@ class SettingsService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(prefShowProductImagesKey, show);
+      if (AppModeController.instance.isOfflineMode) return true;
 
       final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
       await client.post(
@@ -1195,18 +1414,20 @@ class SettingsService {
     } catch (_) {}
 
     // 3. Post to backend if online
-    try {
-      final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
-      await client.post(
-        uri,
-        headers: await _headers(isJson: true),
-        body: jsonEncode({
-          if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
-          'setting_key': 'view_orders_mode',
-          'setting_value': mode,
-        }),
-      ).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if ((await _resolveBusinessId()).isNotEmpty) 'business_id': await _resolveBusinessId(),
+            'setting_key': 'view_orders_mode',
+            'setting_value': mode,
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
 
     syncRevision.value++;
     return true;
@@ -1235,6 +1456,13 @@ class SettingsService {
     String settingKey,
     String settingValue,
   ) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': true,
+        'offline_mode': true,
+        'message': 'Saved locally (Offline Mode).',
+      };
+    }
     try {
       final bId = await _resolveBusinessId();
       final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
@@ -1459,6 +1687,160 @@ class SettingsService {
     return val;
   }
 
+  Future<void> _persistProductBasedTaxLocal({
+    bool? allowed,
+    bool? enabled,
+    String? taxMode,
+    SharedPreferences? prefsOverride,
+  }) async {
+    final nextAllowed = allowed ?? _cachedProductBasedTaxAllowed;
+    final nextRawEnabled = enabled ?? _cachedProductBasedTaxEnabled;
+    final nextEffectiveEnabled = nextAllowed && nextRawEnabled;
+    final nextMode = (taxMode != null && taxMode.trim().isNotEmpty)
+        ? taxMode.trim()
+        : deriveTaxMode(
+            activeTaxGroup: _cachedActiveTaxGroup,
+            productBasedTaxAllowed: nextAllowed,
+            productBasedTaxEnabled: nextEffectiveEnabled,
+          );
+
+    _cachedProductBasedTaxAllowed = nextAllowed;
+    _cachedProductBasedTaxEnabled = nextEffectiveEnabled;
+    _cachedTaxMode = nextMode;
+    productBasedTaxAllowedNotifier.value = nextAllowed;
+    productBasedTaxEnabledNotifier.value = nextEffectiveEnabled;
+    taxModeNotifier.value = nextMode;
+
+    await _setSqliteValue(_sqliteProductTaxAllowedKey, nextAllowed ? 'true' : 'false');
+    await _setSqliteValue(_sqliteProductTaxEnabledKey, nextEffectiveEnabled ? 'true' : 'false');
+    await _setSqliteValue('synced_$_sqliteProductTaxEnabledKey', nextEffectiveEnabled ? 'true' : 'false');
+    await _setSqliteValue(_sqliteTaxModeKey, nextMode);
+
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setBool(prefProductBasedTaxAllowedKey, nextAllowed);
+      await prefs?.setBool(prefSyncedProductBasedTaxAllowedKey, nextAllowed);
+      await prefs?.setBool(prefProductBasedTaxEnabledKey, nextEffectiveEnabled);
+      await prefs?.setBool(prefSyncedProductBasedTaxEnabledKey, nextEffectiveEnabled);
+      await prefs?.setString(prefTaxModeKey, nextMode);
+    } catch (_) {}
+  }
+
+  Future<bool> getProductBasedTaxAllowed() async {
+    final sqliteVal = await _getSqliteValue(_sqliteProductTaxAllowedKey);
+    if (sqliteVal != null) {
+      final parsed = _parseBoolSetting(sqliteVal, fallback: false);
+      _cachedProductBasedTaxAllowed = parsed;
+      productBasedTaxAllowedNotifier.value = parsed;
+      return parsed;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.containsKey(prefSyncedProductBasedTaxAllowedKey)) {
+        final parsed = prefs.getBool(prefSyncedProductBasedTaxAllowedKey) ?? false;
+        _cachedProductBasedTaxAllowed = parsed;
+        productBasedTaxAllowedNotifier.value = parsed;
+        return parsed;
+      }
+    } catch (_) {}
+    final modFallback = BusinessModuleService.instance.isProductTaxEnabled();
+    _cachedProductBasedTaxAllowed = modFallback;
+    productBasedTaxAllowedNotifier.value = modFallback;
+    return modFallback;
+  }
+
+  Future<bool> getProductBasedTaxEnabled() async {
+    final allowed = await getProductBasedTaxAllowed();
+    if (!allowed) {
+      _cachedProductBasedTaxEnabled = false;
+      productBasedTaxEnabledNotifier.value = false;
+      return false;
+    }
+    final val = await _getSyncedBoolFeature(
+      sqliteKey: _sqliteProductTaxEnabledKey,
+      syncedSqliteKey: 'synced_$_sqliteProductTaxEnabledKey',
+      prefKey: prefProductBasedTaxEnabledKey,
+      syncedPrefKey: prefSyncedProductBasedTaxEnabledKey,
+      settingsMapKey: 'product_based_tax_enabled',
+      fallback: false,
+    );
+    _cachedProductBasedTaxEnabled = allowed && val;
+    productBasedTaxEnabledNotifier.value = _cachedProductBasedTaxEnabled;
+    _cachedTaxMode = deriveTaxMode(
+      activeTaxGroup: _cachedActiveTaxGroup,
+      productBasedTaxAllowed: allowed,
+      productBasedTaxEnabled: _cachedProductBasedTaxEnabled,
+    );
+    taxModeNotifier.value = _cachedTaxMode;
+    return _cachedProductBasedTaxEnabled;
+  }
+
+  Future<String> getTaxMode() async {
+    final sqliteMode = await _getSqliteValue(_sqliteTaxModeKey);
+    if (sqliteMode != null && sqliteMode.trim().isNotEmpty) {
+      _cachedTaxMode = sqliteMode.trim();
+      taxModeNotifier.value = _cachedTaxMode;
+      return _cachedTaxMode;
+    }
+    final enabled = await getProductBasedTaxEnabled();
+    final mode = deriveTaxMode(
+      activeTaxGroup: _cachedActiveTaxGroup,
+      productBasedTaxAllowed: _cachedProductBasedTaxAllowed,
+      productBasedTaxEnabled: enabled,
+    );
+    _cachedTaxMode = mode;
+    taxModeNotifier.value = mode;
+    return mode;
+  }
+
+  Future<Map<String, dynamic>> setProductBasedTaxEnabled(bool enabled) async {
+    if (AppModeController.instance.isOfflineMode) {
+      await _persistProductBasedTaxLocal(enabled: enabled);
+      syncRevision.value++;
+      return {
+        'success': true,
+        'offline_mode': true,
+        'message': 'Saved locally (Offline Mode).',
+      };
+    }
+
+    try {
+      final bId = await _resolveBusinessId();
+      final locId = LocationService.instance.currentLocationId;
+      final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+      final response = await client
+          .post(
+            uri,
+            headers: await _headers(isJson: true),
+            body: jsonEncode({
+              if (bId.isNotEmpty) 'business_id': bId,
+              if (locId != null && locId > 0) 'location_id': locId,
+              'setting_key': 'product_based_tax_enabled',
+              'setting_value': enabled ? 'true' : 'false',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final res = ApiErrorHelper.fromHttpResponse(response);
+      if (res['success'] == true) {
+        final effective = _parseBoolSetting(res['value'], fallback: enabled);
+        await _persistProductBasedTaxLocal(
+          allowed: true,
+          enabled: effective,
+        );
+        syncRevision.value++;
+      }
+      return res;
+    } catch (e) {
+      return ApiErrorHelper.fromException(e);
+    }
+  }
+
   /// Get show print QR icon in cart setting (defaults to true) from local data (SQLite/SharedPreferences)
   Future<bool> getShowPrintQrInCart() async {
     // 1. Try SQLite first
@@ -1605,7 +1987,7 @@ class SettingsService {
 
   /// Builds a complete Smart Ordering URL with dynamic business_id integration.
   static String buildSmartOrderingUrl({
-    String baseUrl = 'http://localhost:5173',
+    String baseUrl = 'https://iq-smart-ordering.vercel.app',
     String? mode,
     int? tableId,
     String? businessId,
@@ -1869,7 +2251,15 @@ class SettingsService {
     final normalizedChannel = channel?.trim().toLowerCase();
     final posOnly = enabledOnly && normalizedChannel == 'pos';
 
-    if (!forceRefresh && await hasSyncedPaymentMethods(posOnly: posOnly)) {
+    if ((!forceRefresh || AppModeController.instance.isOfflineMode) &&
+        await hasSyncedPaymentMethods(posOnly: posOnly)) {
+      return getLocalPaymentMethods(
+        enabledOnly: enabledOnly,
+        channel: channel,
+      );
+    }
+
+    if (AppModeController.instance.isOfflineMode) {
       return getLocalPaymentMethods(
         enabledOnly: enabledOnly,
         channel: channel,
@@ -1900,6 +2290,17 @@ class SettingsService {
     bool enabledOnly = false,
     String? channel,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      final localMethods = await getLocalPaymentMethods(
+        enabledOnly: enabledOnly,
+        channel: channel,
+      );
+      return {
+        'success': true,
+        'offline': true,
+        'payment_methods': localMethods,
+      };
+    }
     try {
       final bId = await _resolveBusinessId();
       final params = <String>[
@@ -1947,6 +2348,7 @@ class SettingsService {
 
   /// Toggle payment method enable/disable and update local SharedPreferences cache.
   Future<bool> togglePaymentMethod(int id, bool isEnabled) async {
+    if (AppModeController.instance.isOfflineMode) return false;
     try {
       final uri = Uri.parse('${AppConstants.baseUrl}/api/payment-methods/$id/toggle');
       final response = await client.put(
@@ -2016,6 +2418,13 @@ class SettingsService {
   }
 
   Future<Map<String, dynamic>> _performSyncSettings({int? shiftId}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Settings sync is disabled in Offline Mode.',
+      };
+    }
     double? tax;
     bool? roundOffEnabled;
     String? roundOffType;
@@ -2026,6 +2435,11 @@ class SettingsService {
     bool? customerCreditsEnabled;
     bool? customerPointsEnabled;
     bool? salesCommissionEnabled;
+    bool? productBasedTaxAllowed;
+    bool? productBasedTaxEnabled;
+    String? syncedTaxMode;
+    int? kdsSyncWindowMinutes;
+    bool? directCloseTicket;
     int? qrOrderType;
     Map<String, dynamic>? settingsObj;
     List<FloorModel>? floors;
@@ -2155,6 +2569,19 @@ class SettingsService {
               fallback: false,
             );
           }
+          if (body.containsKey('kds_sync_window_minutes') ||
+              (settingsObj != null && settingsObj.containsKey('kds_sync_window_minutes'))) {
+            final rawWin = body['kds_sync_window_minutes'] ?? settingsObj?['kds_sync_window_minutes'];
+            final parsedWin = int.tryParse(rawWin?.toString().trim() ?? '');
+            if (parsedWin != null && parsedWin >= 0) kdsSyncWindowMinutes = parsedWin;
+          }
+          if (body.containsKey('direct_close_ticket') ||
+              (settingsObj != null && settingsObj.containsKey('direct_close_ticket'))) {
+            directCloseTicket = _parseBoolSetting(
+              body['direct_close_ticket'] ?? settingsObj?['direct_close_ticket'],
+              fallback: true,
+            );
+          }
 
           if (body['floors'] is List) {
             floors = (body['floors'] as List<dynamic>)
@@ -2208,6 +2635,23 @@ class SettingsService {
               Map<String, dynamic>.from(body['active_tax_group'] as Map),
             );
             syncedActiveTaxGroupId ??= syncedActiveTaxGroup.id > 0 ? syncedActiveTaxGroup.id : null;
+          }
+
+          if (body.containsKey('product_based_tax_allowed')) {
+            productBasedTaxAllowed = _parseBoolSetting(
+              body['product_based_tax_allowed'],
+              fallback: false,
+            );
+          }
+          if (body.containsKey('product_based_tax_enabled') ||
+              (settingsObj != null && settingsObj.containsKey('product_based_tax_enabled'))) {
+            productBasedTaxEnabled = _parseBoolSetting(
+              body['product_based_tax_enabled'] ?? settingsObj?['product_based_tax_enabled'],
+              fallback: false,
+            );
+          }
+          if (body['tax_mode'] != null && body['tax_mode'].toString().trim().isNotEmpty) {
+            syncedTaxMode = body['tax_mode'].toString().trim();
           }
 
           final rawOrderType = body['order_type'] ??
@@ -2297,6 +2741,21 @@ class SettingsService {
                     body['is_commission_enabled'] ??
                     s['sales_commission_enabled'],
                 fallback: false,
+              );
+            }
+            if (kdsSyncWindowMinutes == null &&
+                (body.containsKey('kds_sync_window_minutes') ||
+                    s.containsKey('kds_sync_window_minutes'))) {
+              final rawWin = body['kds_sync_window_minutes'] ?? s['kds_sync_window_minutes'];
+              final parsedWin = int.tryParse(rawWin?.toString().trim() ?? '');
+              if (parsedWin != null && parsedWin >= 0) kdsSyncWindowMinutes = parsedWin;
+            }
+            if (directCloseTicket == null &&
+                (body.containsKey('direct_close_ticket') ||
+                    s.containsKey('direct_close_ticket'))) {
+              directCloseTicket = _parseBoolSetting(
+                body['direct_close_ticket'] ?? s['direct_close_ticket'],
+                fallback: true,
               );
             }
           } else {
@@ -2517,6 +2976,19 @@ class SettingsService {
       await saveLocalActiveTaxGroup(refreshed);
     }
 
+    if (productBasedTaxAllowed != null ||
+        productBasedTaxEnabled != null ||
+        syncedTaxMode != null) {
+      await _persistProductBasedTaxLocal(
+        allowed: productBasedTaxAllowed,
+        enabled: productBasedTaxEnabled,
+        taxMode: syncedTaxMode,
+        prefsOverride: prefs,
+      );
+    } else {
+      await getProductBasedTaxEnabled();
+    }
+
     if (floors != null) {
       await saveFloorsToSqlite(floors);
       await saveLocalFloors(floors);
@@ -2623,6 +3095,22 @@ class SettingsService {
     } else {
       _cachedSalesCommissionEnabled = await getSalesCommissionEnabled();
     }
+    if (kdsSyncWindowMinutes != null) {
+      await _persistKdsSyncWindowMinutesLocal(
+        kdsSyncWindowMinutes,
+        prefsOverride: prefs,
+      );
+    } else {
+      _cachedKdsSyncWindowMinutes = await getKdsSyncWindowMinutes();
+    }
+    if (directCloseTicket != null) {
+      await _persistDirectCloseTicketLocal(
+        directCloseTicket,
+        prefsOverride: prefs,
+      );
+    } else {
+      _cachedDirectCloseTicket = await getDirectCloseTicket();
+    }
 
     final persistedAny = tax != null ||
         syncedTaxes != null ||
@@ -2639,7 +3127,9 @@ class SettingsService {
         roundOffValue != null ||
         hasSyncedPoints ||
         hasSyncedCustomerToggles ||
-        salesCommissionEnabled != null;
+        salesCommissionEnabled != null ||
+        productBasedTaxAllowed != null ||
+        productBasedTaxEnabled != null;
     if (persistedAny) {
       await _setSqliteValue('synced_settings_at', nowIso);
       try {
@@ -2695,6 +3185,9 @@ class SettingsService {
       'customerCreditsEnabled': _cachedCustomerCreditsEnabled,
       'customerPointsEnabled': _cachedCustomerPointsEnabled,
       'salesCommissionEnabled': _cachedSalesCommissionEnabled,
+      'productBasedTaxAllowed': _cachedProductBasedTaxAllowed,
+      'productBasedTaxEnabled': productBasedTaxEnabledSync,
+      'taxMode': _cachedTaxMode,
     };
   }
 

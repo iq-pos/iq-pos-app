@@ -30,7 +30,7 @@ class TableQrPdfService {
   Future<Uint8List> buildPdf({
     required List<TableModel> tables,
     String restaurantName = 'IQ Restaurant POS',
-    String baseUrl = 'http://localhost:5173',
+    String baseUrl = 'https://iq-smart-ordering.vercel.app',
     String? businessId,
   }) async {
     final doc = pw.Document();
@@ -40,9 +40,10 @@ class TableQrPdfService {
           ? table.businessId!.trim()
           : (businessId != null && businessId.trim().isNotEmpty ? businessId.trim() : '');
       final bizParam = effectiveBiz.isNotEmpty ? '&business_id=$effectiveBiz' : '';
+      final cleanBase = baseUrl.replaceAll(RegExp(r'/+$'), '');
       final qrUrl = (table.qrUrl != null && table.qrUrl!.isNotEmpty)
           ? table.qrUrl!
-          : '$baseUrl/?tableId=${table.id}$bizParam';
+          : '$cleanBase/?tableId=${table.id}$bizParam';
       final title = table.tableName.isNotEmpty ? table.tableName : 'TABLE #${table.id}';
       final subtitle = (table.floorName != null && table.floorName!.isNotEmpty)
           ? 'Floor: ${table.floorName}'
@@ -283,7 +284,7 @@ class TableQrPdfService {
   Future<TableQrExportResult> exportToFile({
     required List<TableModel> tables,
     String restaurantName = 'IQ Restaurant POS',
-    String baseUrl = 'http://localhost:5173',
+    String baseUrl = 'https://iq-smart-ordering.vercel.app',
     String? businessId,
   }) async {
     if (tables.isEmpty) {

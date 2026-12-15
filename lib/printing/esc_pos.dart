@@ -431,6 +431,14 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         )}\n',
       ),
       sep,
+    ] else if (order.orderType == 'Delivery') ...[
+      _alignCenter,
+      _bytes('Food Delivery\n'),
+      if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty)
+        _bytes('Addr: ${order.deliveryAddress}\n'),
+      if (order.deliveryPartnerName != null && order.deliveryPartnerName!.isNotEmpty)
+        _bytes('Partner: ${order.deliveryPartnerName}\n'),
+      sep,
     ] else if (order.orderType == 'QuickSale' || order.orderType == 'Quick Sale') ...[
       _alignCenter,
       _bytes('Quick Sale\n'),
@@ -499,7 +507,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     }
 
     // ── Tax (printed above discount section) ──
-    if (taxVal > 0) {
+    if (taxVal > 0 || order.hasProductWiseTax) {
       if (order.hasDetailedTaxBreakdown) {
         for (final t in order.taxBreakdown) {
           parts.add(_bytes(
@@ -551,7 +559,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
           '${padLine('Taxable Subtotal', formatMoney(taxableSubtotal), width)}\n'));
     }
 
-    if (taxVal > 0) {
+    if (taxVal > 0 || order.hasProductWiseTax) {
       if (order.hasDetailedTaxBreakdown) {
         for (final t in order.taxBreakdown) {
           parts.add(_bytes(
@@ -575,6 +583,10 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         emitCouponEntryLine(c);
       }
     }
+  }
+
+  if (order.deliveryFee > 0) {
+    parts.add(_bytes('${padLine('Delivery Fee', '+ ${formatMoney(order.deliveryFee)}', width)}\n'));
   }
 
   // ── Total & Round-Off ──
@@ -656,7 +668,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes(
             '${padLine('Rem. Coupon', '- ${formatMoney(remSplit.beforeGst)}', width)}\n'));
       }
-      if ((order.taxAmount ?? 0) > 0) {
+      if ((order.taxAmount ?? 0) > 0 || order.hasProductWiseTax) {
         if (order.hasDetailedTaxBreakdown) {
           for (final t in order.effectiveRemainingTaxBreakdown) {
             parts.add(_bytes(

@@ -60,17 +60,23 @@ class ApiErrorToaster {
           ApiErrorHelper.isOfflineMessage(result['message']?.toString());
       show(
         context,
-        message: ApiErrorHelper.standardErrorMessage,
+        message: isOffline
+            ? ApiErrorHelper.internetUnavailableMessage
+            : ApiErrorHelper.standardErrorMessage,
         isOffline: isOffline,
       );
       return true;
     }
 
     if (ApiErrorHelper.shouldShowStandardError(message)) {
+      final isOffline = ApiErrorHelper.isOfflineMessage(message) ||
+          message?.trim() == ApiErrorHelper.internetUnavailableMessage;
       show(
         context,
-        message: ApiErrorHelper.standardErrorMessage,
-        isOffline: ApiErrorHelper.isOfflineMessage(message),
+        message: isOffline
+            ? ApiErrorHelper.internetUnavailableMessage
+            : ApiErrorHelper.standardErrorMessage,
+        isOffline: isOffline,
       );
       return true;
     }
@@ -79,15 +85,20 @@ class ApiErrorToaster {
   }
 
   /// Displays the left-side sliding toaster with [message] (defaults to
+  /// connectivity error when [isOffline] is true, otherwise
   /// [ApiErrorHelper.standardErrorMessage]).
   static void show(
     BuildContext? context, {
-    String message = ApiErrorHelper.standardErrorMessage,
+    String? message,
     bool isOffline = false,
   }) {
-    final cleanMsg = message.trim().isEmpty
-        ? ApiErrorHelper.standardErrorMessage
-        : message.trim();
+    final fallbackMsg = isOffline
+        ? ApiErrorHelper.internetUnavailableMessage
+        : ApiErrorHelper.standardErrorMessage;
+    final cleanMsg =
+        (message == null || message.trim().isEmpty)
+            ? fallbackMsg
+            : message.trim();
 
     final now = DateTime.now();
     final dedupWindow = overrideDedupWindow ?? _defaultDedupWindow;

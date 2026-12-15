@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../models/terminal_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/socket_service.dart';
 import '../services/terminal_service.dart';
 import '../utils/api_error_helper.dart';
@@ -100,6 +101,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
   }
 
   void _onTerminalUpdated(Map<String, dynamic> payload) {
+    if (AppModeController.instance.isOfflineMode) return;
     final id = payload['id'];
     if (id == null) return;
     final termId = id is int ? id : int.tryParse('$id') ?? -1;

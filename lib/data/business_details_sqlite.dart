@@ -46,7 +46,7 @@ class BusinessDetailsSqlite {
   bool _opened = false;
 
   static const String _fileName = 'pos_business_details.db';
-  static const int _schemaVersion = 5;
+  static const int _schemaVersion = 6;
   static const String _reminderTable = 'license_expiration_reminder';
 
   static int _effectiveLocationId(int? locationId) {
@@ -136,6 +136,7 @@ class BusinessDetailsSqlite {
         module_stock_management INTEGER NOT NULL DEFAULT 0,
         module_smart_ordering INTEGER NOT NULL DEFAULT 0,
         module_sales_commission INTEGER NOT NULL DEFAULT 0,
+        module_product_tax INTEGER NOT NULL DEFAULT 0,
         expiration_date TEXT,
         license_days_remaining INTEGER,
         is_license_expired INTEGER NOT NULL DEFAULT 0,
@@ -178,6 +179,9 @@ class BusinessDetailsSqlite {
       }
       if (!columns.contains('module_sales_commission')) {
         await db.execute('ALTER TABLE business_details ADD COLUMN module_sales_commission INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!columns.contains('module_product_tax')) {
+        await db.execute('ALTER TABLE business_details ADD COLUMN module_product_tax INTEGER NOT NULL DEFAULT 0');
       }
       if (!columns.contains('expiration_date')) {
         await db.execute('ALTER TABLE business_details ADD COLUMN expiration_date TEXT');
@@ -222,6 +226,7 @@ class BusinessDetailsSqlite {
           module_stock_management INTEGER NOT NULL DEFAULT 0,
           module_smart_ordering INTEGER NOT NULL DEFAULT 0,
           module_sales_commission INTEGER NOT NULL DEFAULT 0,
+          module_product_tax INTEGER NOT NULL DEFAULT 0,
           expiration_date TEXT,
           license_days_remaining INTEGER,
           is_license_expired INTEGER NOT NULL DEFAULT 0,

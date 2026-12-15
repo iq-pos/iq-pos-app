@@ -22,10 +22,15 @@ Future<void> showApiErrorDialog(
   if (isOffline ||
       trimmed.isEmpty ||
       ApiErrorHelper.shouldShowStandardError(trimmed)) {
+    final offlineErr = isOffline ||
+        ApiErrorHelper.isOfflineMessage(trimmed) ||
+        trimmed == ApiErrorHelper.internetUnavailableMessage;
     ApiErrorToaster.show(
       context,
-      message: ApiErrorHelper.standardErrorMessage,
-      isOffline: isOffline,
+      message: offlineErr
+          ? ApiErrorHelper.internetUnavailableMessage
+          : ApiErrorHelper.standardErrorMessage,
+      isOffline: offlineErr,
     );
     return Future.value();
   }

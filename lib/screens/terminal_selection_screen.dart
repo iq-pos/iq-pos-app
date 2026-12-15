@@ -8,6 +8,7 @@ import '../models/business_module_config.dart';
 import '../models/location_model.dart';
 import '../models/terminal_model.dart';
 import '../models/user_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
 import '../services/cash_float_service.dart';
@@ -71,6 +72,41 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     });
 
     final user = await AuthService.instance.getStoredUser();
+    if (AppModeController.instance.isOfflineMode) {
+      final storedLoc = await LocationService.instance.loadStoredLocation();
+      final cachedTerm = await TerminalService.instance.loadStoredTerminal();
+      final locs = <LocationModel>[
+        ...?user?.allowedLocations.where((l) => l.isActive),
+        if (storedLoc != null &&
+            (user?.allowedLocations.every((l) => l.id != storedLoc.id) ??
+                true))
+          storedLoc,
+      ];
+      final initialLoc =
+          LocationService.instance.pickInitialLocation(locs) ?? storedLoc;
+      final terms = <TerminalModel>[
+        if (cachedTerm != null &&
+            (initialLoc == null ||
+                cachedTerm.locationId == null ||
+                cachedTerm.locationId == initialLoc.id))
+          cachedTerm,
+      ];
+      if (!mounted || gen != _loadGeneration) return;
+      setState(() {
+        _user = user;
+        _locationsSupported = locs.isNotEmpty;
+        _locations = locs;
+        _selectedLocation = initialLoc;
+        _isLoading = false;
+        _isLoadingTerminals = false;
+        _terminals = terms;
+        _error = terms.isEmpty
+            ? 'No cached terminal available for Offline Mode. Connect to the internet once in Online Mode.'
+            : null;
+      });
+      return;
+    }
+
     final locResult = await LocationService.instance.fetchActiveLocations(
       businessId: user?.businessId,
     );
@@ -121,6 +157,28 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
   }
 
   Future<void> _fetchTerminalsForSelectedLocation({required int gen}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      final cachedTerm = await TerminalService.instance.loadStoredTerminal();
+      final locId = _selectedLocation?.id;
+      final terms = <TerminalModel>[
+        if (cachedTerm != null &&
+            (locId == null ||
+                locId <= 0 ||
+                cachedTerm.locationId == null ||
+                cachedTerm.locationId == locId))
+          cachedTerm,
+      ];
+      if (!mounted || gen != _loadGeneration) return;
+      setState(() {
+        _isLoadingTerminals = false;
+        _terminals = terms;
+        _error = terms.isEmpty
+            ? 'No cached terminal available for this location in Offline Mode.'
+            : null;
+      });
+      return;
+    }
+
     final result = await TerminalService.instance.fetchTerminals(
       locationId: _selectedLocation?.id,
     );
@@ -189,7 +247,9 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       return;
     }
 
-    if (terminal.isSub && !cashStatus.isOpen) {
+    if (terminal.isSub &&
+        !cashStatus.isOpen &&
+        !AppModeController.instance.isOfflineMode) {
       await TerminalService.instance.clearTerminal();
       if (!mounted) return;
       setState(() {
@@ -212,14 +272,16 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
         effectiveLocation.id > 0 &&
         resolvedBizId.isNotEmpty) {
       BusinessModuleConfig? locModuleConfig;
-      try {
-        locModuleConfig = await BusinessModuleService.instance
-            .refreshFromBackend(
-              resolvedBizId,
-              locationId: effectiveLocation.id,
-            )
-            .timeout(const Duration(seconds: 6));
-      } catch (_) {}
+      if (!AppModeController.instance.isOfflineMode) {
+        try {
+          locModuleConfig = await BusinessModuleService.instance
+              .refreshFromBackend(
+                resolvedBizId,
+                locationId: effectiveLocation.id,
+              )
+              .timeout(const Duration(seconds: 6));
+        } catch (_) {}
+      }
 
       final localLocDetails = locModuleConfig ??
           await BusinessDetailsSqlite.instance.getBusinessDetails(
@@ -237,8 +299,10 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
           _isSelecting = false;
           _pendingId = null;
         });
-        final serverChallenge = await AuthService.instance
-            .validateLocationLicense(effectiveLocation.id);
+        final serverChallenge = AppModeController.instance.isOfflineMode
+            ? null
+            : await AuthService.instance
+                .validateLocationLicense(effectiveLocation.id);
         if (!mounted) return;
         final baseBizName =
             localLocDetails?.companyName.trim().isNotEmpty == true
@@ -309,7 +373,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     }
 
     // Ensure active location's module flags & settings stay synced cleanly
-    if (resolvedBizId.isNotEmpty) {
+    if (resolvedBizId.isNotEmpty && !AppModeController.instance.isOfflineMode) {
       unawaited(
         BusinessModuleService.instance.refreshFromBackend(
           resolvedBizId,

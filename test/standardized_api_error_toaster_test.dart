@@ -36,7 +36,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const expectedStandardMsg =
-      'Something went wrong. Please check the internet connection and try again.';
+      'Something went wrong. Please try again.';
+  const expectedOfflineMsg =
+      'Something Went Wrong. Check your Internet Connectivity and try again.';
 
   final testUser = UserModel(
     id: 1,
@@ -81,8 +83,9 @@ void main() {
   });
 
   group('ApiErrorHelper standardization', () {
-    test('normalizes exceptions, 5xx, HTML, and technical messages to exact standard string', () {
+    test('normalizes connectivity exceptions to connectivity string and 5xx/HTML/technical messages to standard string', () {
       expect(ApiErrorHelper.standardErrorMessage, expectedStandardMsg);
+      expect(ApiErrorHelper.internetUnavailableMessage, expectedOfflineMsg);
 
       final sock = ApiErrorHelper.fromException(
         const SocketException('Failed host lookup'),
@@ -90,13 +93,13 @@ void main() {
       expect(sock['success'], isFalse);
       expect(sock['offline'], isTrue);
       expect(sock['isStandardError'], isTrue);
-      expect(sock['message'], expectedStandardMsg);
+      expect(sock['message'], expectedOfflineMsg);
 
       final timeout = ApiErrorHelper.fromException(
         TimeoutException('Request timed out'),
       );
       expect(timeout['offline'], isTrue);
-      expect(timeout['message'], expectedStandardMsg);
+      expect(timeout['message'], expectedOfflineMsg);
 
       final sql500 = ApiErrorHelper.fromHttpResponse(
         http.Response(
@@ -234,10 +237,10 @@ void main() {
       );
       expect(netRes['success'], isFalse);
       expect(netRes['offline'], isTrue);
-      expect(netRes['message'], expectedStandardMsg);
+      expect(netRes['message'], expectedOfflineMsg);
     });
 
-    test('AnalyticsService, DashboardService, ReportService, CashFloatService, TerminalService, ProductLookupService, UploadService, ReportEmailService, TodayReportBackgroundService, PrinterService return standard message on failures', () async {
+    test('AnalyticsService, DashboardService, ReportService, CashFloatService, TerminalService, ProductLookupService, UploadService, ReportEmailService, TodayReportBackgroundService, PrinterService return connectivity message on network failures', () async {
       final netClient = MockClient(
         (_) async => throw http.ClientException('XMLHttpRequest error'),
       );
@@ -251,13 +254,13 @@ void main() {
       TodayReportBackgroundService.instance.client = netClient;
       PrinterService.instance.client = netClient;
 
-      expect((await AnalyticsService.instance.getAnalytics())['message'], expectedStandardMsg);
-      expect((await ReportService.instance.fetchTodaysReport())['message'], expectedStandardMsg);
-      expect((await CashFloatService.instance.fetchShifts())['message'], expectedStandardMsg);
-      expect((await CashFloatService.instance.fetchDailyConsolidated())['message'], expectedStandardMsg);
-      expect((await TerminalService.instance.fetchTerminals())['message'], expectedStandardMsg);
-      expect((await ProductLookupService.instance.findByBarcode('SKU-404')).error, expectedStandardMsg);
-      expect((await PrinterService.instance.syncLanPrintersWithServer()).error, expectedStandardMsg);
+      expect((await AnalyticsService.instance.getAnalytics())['message'], expectedOfflineMsg);
+      expect((await ReportService.instance.fetchTodaysReport())['message'], expectedOfflineMsg);
+      expect((await CashFloatService.instance.fetchShifts())['message'], expectedOfflineMsg);
+      expect((await CashFloatService.instance.fetchDailyConsolidated())['message'], expectedOfflineMsg);
+      expect((await TerminalService.instance.fetchTerminals())['message'], expectedOfflineMsg);
+      expect((await ProductLookupService.instance.findByBarcode('SKU-404')).error, expectedOfflineMsg);
+      expect((await PrinterService.instance.syncLanPrintersWithServer()).error, expectedOfflineMsg);
 
       // Valid minimal 8-byte PNG header for UploadService
       final uploadErr = await UploadService.instance.uploadBytes(
@@ -265,7 +268,7 @@ void main() {
         'test.png',
       );
       expect(uploadErr.isSuccess, isFalse);
-      expect(uploadErr.error, expectedStandardMsg);
+      expect(uploadErr.error, expectedOfflineMsg);
 
       await expectLater(
         () => DashboardService.instance.getSummary(),
@@ -273,7 +276,7 @@ void main() {
           isA<DashboardException>().having(
             (e) => e.message,
             'message',
-            expectedStandardMsg,
+            expectedOfflineMsg,
           ),
         ),
       );
@@ -289,14 +292,14 @@ void main() {
         httpClient: netClient,
       );
       expect(emailErr.success, isFalse);
-      expect(emailErr.message, expectedStandardMsg);
+      expect(emailErr.message, expectedOfflineMsg);
 
       final bgStarted = await TodayReportBackgroundService.instance.startGeneration(
         startDate: DateTime(2026, 11, 1),
         endDate: DateTime(2026, 11, 15),
       );
       expect(bgStarted, isFalse);
-      expect(TodayReportBackgroundService.instance.errorMessage, expectedStandardMsg);
+      expect(TodayReportBackgroundService.instance.errorMessage, expectedOfflineMsg);
     });
   });
 
@@ -308,9 +311,13 @@ void main() {
             body: Builder(
               builder: (context) => ElevatedButton(
                 onPressed: () {
-                  // Trigger multiple rapid concurrent API errors
+                  // Trigger multiple rapid concurrent connectivity errors
                   ApiErrorToaster.show(context, isOffline: true);
-                  ApiErrorToaster.show(context);
+                  ApiErrorToaster.show(
+                    context,
+                    message: ApiErrorHelper.internetUnavailableMessage,
+                    isOffline: true,
+                  );
                   ApiErrorToaster.showIfStandardFailure(
                     context,
                     result: ApiErrorHelper.fromException(
@@ -334,7 +341,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('api_error_toaster')),
-          matching: find.text(expectedStandardMsg),
+          matching: find.text(expectedOfflineMsg),
         ),
         findsOneWidget,
       );

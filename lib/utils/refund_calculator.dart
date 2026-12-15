@@ -623,7 +623,74 @@ class RefundCalculator {
     final reqItems = refundItems ?? const [];
     final rawOrderItems = orderItemsOverride ??
         (order['items'] is List ? order['items'] as List : const []);
-    if (!nowAllRefunded && reqItems.isNotEmpty && rawOrderItems.isNotEmpty) {
+    final hasProductWiseSnapshot = origBreakdown.any(
+          (x) => x.taxSource == 'product_wise',
+        ) ||
+        rawOrderItems.any((rawOi) {
+          if (rawOi is! Map) return false;
+          final dynamic snap = rawOi['tax_breakdown'];
+          if (snap is Map) {
+            if (snap['source'] == 'product_wise' ||
+                snap['product_tax_enabled'] == true) {
+              return true;
+            }
+            if (snap['taxes'] is List) {
+              return (snap['taxes'] as List).any(
+                (t) => t is Map && t['tax_source'] == 'product_wise',
+              );
+            }
+          } else if (snap is String && snap.trim().startsWith('{')) {
+            final dec = jsonDecodeIfPossible(snap);
+            if (dec is Map) {
+              if (dec['source'] == 'product_wise' ||
+                  dec['product_tax_enabled'] == true) {
+                return true;
+              }
+              if (dec['taxes'] is List) {
+                return (dec['taxes'] as List).any(
+                  (t) => t is Map && t['tax_source'] == 'product_wise',
+                );
+              }
+            }
+          }
+          return false;
+        });
+
+    final hasHeterogeneousItems = () {
+      if (origBreakdown.isEmpty || rawOrderItems.isEmpty) return false;
+      final origKeys = origBreakdown.map((x) => x.componentKey).toSet();
+      for (final rawOi in rawOrderItems) {
+        if (rawOi is! Map) continue;
+        final snap = rawOi['tax_breakdown'];
+        if (snap == null) continue;
+        List<OrderTaxBreakdownItem> sTaxes = const [];
+        if (snap is Map && snap['taxes'] is List) {
+          sTaxes = OrderTaxBreakdownItem.parseList(snap['taxes']);
+        } else if (snap is List || snap is String) {
+          if (snap is String && snap.trim().startsWith('{')) {
+            final dec = jsonDecodeIfPossible(snap);
+            if (dec is Map) {
+              sTaxes = tax_model.ItemTaxBreakdown.fromJson(
+                Map<String, dynamic>.from(dec),
+              ).taxes;
+            }
+          } else {
+            sTaxes = OrderTaxBreakdownItem.parseList(snap);
+          }
+        }
+        if (sTaxes.isEmpty) continue;
+        final itemKeys = sTaxes.map((t) => t.componentKey).toSet();
+        if (itemKeys.length != origKeys.length ||
+            !itemKeys.containsAll(origKeys)) {
+          return true;
+        }
+      }
+      return false;
+    }();
+
+    if ((hasProductWiseSnapshot || hasHeterogeneousItems) &&
+        reqItems.isNotEmpty &&
+        rawOrderItems.isNotEmpty) {
       final orderItemById = <int, Map<String, dynamic>>{};
       for (final rawOi in rawOrderItems) {
         if (rawOi is Map && rawOi['id'] != null) {
@@ -636,6 +703,7 @@ class RefundCalculator {
 
       final accumCurrentByKey = <String, double>{};
       var allReqHaveSnapshot = true;
+      var processedAnyItem = false;
 
       for (final ri in reqItems) {
         final oiId = int.tryParse('${ri['order_item_id'] ?? ri['id'] ?? ''}');
@@ -675,6 +743,7 @@ class RefundCalculator {
         final remainingQtyBefore = (origQty - alreadyRefQty).clamp(0, origQty);
         final clampedQty = refQty.clamp(0, remainingQtyBefore);
         if (clampedQty <= 0) continue;
+        processedAnyItem = true;
 
         final prevItemRef =
             OrderTaxBreakdownItem.parseList(oi['refunded_tax_breakdown']);
@@ -698,7 +767,7 @@ class RefundCalculator {
         }
       }
 
-      if (allReqHaveSnapshot && accumCurrentByKey.isNotEmpty) {
+      if (allReqHaveSnapshot && processedAnyItem) {
         final currentReductionBreakdown = List<OrderTaxBreakdownItem>.generate(
           origBreakdown.length,
           (idx) {
@@ -870,7 +939,9 @@ class RefundCalculator {
       roundOffValue: roCfg.value,
     );
 
-    final prevStoredTotal = _parseDouble(order['total_refunded_amount']);
+    final prevStoredTotal = _parseDouble(
+      order['total_refunded_amount'] ?? order['refunded_amount'],
+    );
     final hasPrevRefund = prevRefSub > 0.001 || prevStoredTotal > 0.001;
 
     final prevStoredDisc = round2(

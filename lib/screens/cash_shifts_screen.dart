@@ -5,6 +5,7 @@ import '../constants/app_constants.dart';
 import '../models/cash_shift_model.dart';
 import '../models/tax_model.dart';
 import '../models/terminal_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/cash_float_service.dart';
 import '../services/receipt_service.dart';
 import '../services/socket_service.dart';
@@ -116,6 +117,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
 
     // Real-time listener: refresh current tab when shifts are opened, closed, or updated
     _cashFloatSub = SocketService.instance.onCashFloatEvent.listen((event) {
+      if (AppModeController.instance.isOfflineMode) return;
       final ev = event['event']?.toString();
       if (ev == 'closed' || ev == 'opened' || ev == 'transaction') {
         if (mounted) {

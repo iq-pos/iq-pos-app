@@ -633,6 +633,35 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           ],
                         ),
                         _sep(),
+                      ] else if (order.orderType == 'Delivery') ...[
+                        Text(
+                          'Food Delivery',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.robotoMono(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty)
+                          Text(
+                            'Addr: ${order.deliveryAddress}',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.robotoMono(
+                              fontSize: 10,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        if (order.deliveryPartnerName != null && order.deliveryPartnerName!.isNotEmpty)
+                          Text(
+                            'Partner: ${order.deliveryPartnerName}',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.robotoMono(
+                              fontSize: 10,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        _sep(),
                       ] else if (order.orderType == 'QuickSale' || order.orderType == 'Quick Sale') ...[
                         Text(
                           'Quick Sale',
@@ -713,7 +742,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                       if (!order.hasCoupon) ...[
                         _totalRow('Subtotal', formatCurrency(order.subtotal)),
 
-                        if (taxVal > 0)
+                        if (taxVal > 0 || order.hasProductWiseTax)
                           if (order.hasDetailedTaxBreakdown)
                             for (final t in order.taxBreakdown)
                               _totalRow(t.displayLabel, '+ ${formatCurrency(t.taxAmount)}')
@@ -728,6 +757,9 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                         if (discVal > 0)
                           _totalRow('Discount', '− ${formatCurrency(discVal)}'),
                       ] else ..._buildCouponTotalsRows(order, taxVal, discVal),
+
+                      if (order.deliveryFee > 0)
+                        _totalRow('Delivery Fee', '+ ${formatCurrency(order.deliveryFee)}'),
 
                       if (order.hasRoundOff) ...[
                         _totalRow(
@@ -824,7 +856,8 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                   '− ${formatCurrency(remSplit.beforeGst)}',
                                   color: AppConstants.posGreenDark,
                                 ),
-                              if ((order.taxAmount ?? 0) > 0)
+                              if ((order.taxAmount ?? 0) > 0 ||
+                                  order.hasProductWiseTax)
                                 if (order.hasDetailedTaxBreakdown)
                                   for (final t in order.effectiveRemainingTaxBreakdown)
                                     _totalRow(
@@ -1055,7 +1088,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
       for (final c in beforeCoupons) buildCouponEntryRow(c),
       if ((discVal > 0 || beforeCoupons.isNotEmpty) && order.subtotal != null)
         _totalRow('Taxable Subtotal', formatCurrency(taxableSubtotal)),
-      if (taxVal > 0)
+      if (taxVal > 0 || order.hasProductWiseTax)
         if (order.hasDetailedTaxBreakdown)
           for (final t in order.taxBreakdown)
             _totalRow(t.displayLabel, '+ ${formatCurrency(t.taxAmount)}')

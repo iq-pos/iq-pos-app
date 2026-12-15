@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'report_service.dart';
 import 'today_report_storage.dart';
@@ -261,6 +262,10 @@ class TodayReportBackgroundService extends ChangeNotifier {
       return false;
     }
 
+    if (AppModeController.instance.isOfflineMode) {
+      return false;
+    }
+
     final entry = BgReportEntry(
       key: key,
       reportType: reportType,
@@ -347,8 +352,12 @@ class TodayReportBackgroundService extends ChangeNotifier {
         notifyListeners();
       }
       return true;
-    } catch (_) {
-      _markEntryFailed(entry, ApiErrorHelper.standardErrorMessage);
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      _markEntryFailed(
+        entry,
+        err['message']?.toString() ?? ApiErrorHelper.standardErrorMessage,
+      );
       return false;
     }
   }
@@ -462,6 +471,10 @@ class TodayReportBackgroundService extends ChangeNotifier {
   }
 
   Future<void> _runPollTick() async {
+    if (AppModeController.instance.isOfflineMode) {
+      _stopPollingIfIdle();
+      return;
+    }
     _isPollTickInFlight = true;
     try {
       final active = _entries.values

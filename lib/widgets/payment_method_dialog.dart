@@ -172,6 +172,7 @@ class _PaymentMethodSelectionDialogState
     extends State<PaymentMethodSelectionDialog> {
   bool _isLoading = true;
   String? _errorMessage;
+  bool _isOfflineError = false;
   bool _isSyncRequired = false;
   List<int> _pendingProductIds = const [];
   List<int> _pendingModifierIds = const [];
@@ -227,6 +228,7 @@ class _PaymentMethodSelectionDialogState
           _isUpdating = false;
           _isSyncRequired = false;
           _errorMessage = null;
+          _isOfflineError = false;
         });
         Navigator.of(context).pop();
         await showProductUpdateSuccessDialog(
@@ -237,6 +239,7 @@ class _PaymentMethodSelectionDialogState
         ApiErrorToaster.show(context);
         setState(() {
           _isUpdating = false;
+          _isOfflineError = false;
           _errorMessage = ApiErrorHelper.standardErrorMessage;
         });
       }
@@ -246,6 +249,7 @@ class _PaymentMethodSelectionDialogState
       ApiErrorToaster.showIfStandardFailure(context, result: err);
       setState(() {
         _isUpdating = false;
+        _isOfflineError = err['offline'] == true;
         _errorMessage = err['message']?.toString();
       });
     }
@@ -354,6 +358,7 @@ class _PaymentMethodSelectionDialogState
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _isOfflineError = false;
       _isSyncRequired = false;
     });
 
@@ -369,6 +374,7 @@ class _PaymentMethodSelectionDialogState
           _selectedName = null;
           _isLoading = false;
           _isSyncRequired = true;
+          _isOfflineError = false;
           _pendingProductIds = e.pendingProductIds;
           _pendingModifierIds = e.pendingModifierIds;
           _pendingModifierSetIds = e.pendingModifierSetIds;
@@ -381,12 +387,15 @@ class _PaymentMethodSelectionDialogState
         final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
         final isSync = msg.toLowerCase().contains('out of sync') ||
             msg.toLowerCase().contains('updated in the admin panel');
+        final err = isSync ? null : ApiErrorHelper.fromException(e);
         final sanitized = isSync
             ? msg
-            : ApiErrorHelper.sanitizeFailureMessage(msg);
+            : (err!['message']?.toString() ??
+                ApiErrorHelper.standardErrorMessage);
         if (!isSync) {
           ApiErrorToaster.showIfStandardFailure(
             context,
+            result: err,
             message: sanitized,
           );
         }
@@ -395,6 +404,7 @@ class _PaymentMethodSelectionDialogState
           _selectedName = null;
           _isLoading = false;
           _isSyncRequired = isSync;
+          _isOfflineError = !isSync && (err?['offline'] == true);
           _errorMessage = sanitized;
         });
         return;
@@ -439,13 +449,17 @@ class _PaymentMethodSelectionDialogState
       if (!mounted) return;
       _applyMethods(list);
     } else {
+      final isOffline = res['offline'] == true ||
+          ApiErrorHelper.classifyResult(res) == ApiErrorKind.offline;
       ApiErrorToaster.showIfStandardFailure(context, result: res);
       setState(() {
         _methods = const [];
         _selectedName = null;
         _isLoading = false;
+        _isOfflineError = isOffline;
         _errorMessage = ApiErrorHelper.sanitizeFailureMessage(
           res['message']?.toString(),
+          isConnectivityError: isOffline,
         );
       });
     }
@@ -1059,7 +1073,7 @@ class _PaymentMethodSelectionDialogState
     }
 
     if (_errorMessage != null) {
-      final isOffline = ApiErrorHelper.shouldShowStandardError(_errorMessage);
+      final isOffline = _isOfflineError;
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(

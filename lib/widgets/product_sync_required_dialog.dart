@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
 import '../services/product_service.dart';
 import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
@@ -48,14 +49,21 @@ Future<ProductSyncGateResult> checkProductSyncBeforeProceeding(
       (sIds != null && sIds.isNotEmpty);
 
   if (!forcePrompt) {
+    if (AppModeController.instance.isOfflineMode) {
+      return ProductSyncGateResult.upToDate;
+    }
     final status = await ProductService.instance.checkSyncStatus();
 
     // 1. Connectivity & API Error Handling (non-disruptive, never collapse UI)
     if (!status.reachable) {
       if (context.mounted) {
+        final isOfflineErr = status.failureReason == 'offline';
         ApiErrorToaster.show(
           context,
-          isOffline: status.failureReason == 'offline',
+          message: isOfflineErr
+              ? ApiErrorHelper.internetUnavailableMessage
+              : ApiErrorHelper.standardErrorMessage,
+          isOffline: isOfflineErr,
         );
       }
       return ProductSyncGateResult.cancelled;

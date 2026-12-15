@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../models/category_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 class CategoryService {
@@ -25,6 +26,14 @@ class CategoryService {
     String search = '',
     bool all = false,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Category sync is unavailable in Offline Mode.',
+        'categories': <CategoryModel>[],
+      };
+    }
     try {
       final bizId = await _resolveBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -68,6 +77,13 @@ class CategoryService {
     String? description,
     String status = 'Active',
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Adding categories is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await _resolveBusinessId();
       final locId = await AuthService.instance.getLocationId();
@@ -100,6 +116,13 @@ class CategoryService {
     String? description,
     String status = 'Active',
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Updating categories is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await _resolveBusinessId();
       final uri = Uri.parse('${AppConstants.baseUrl}/api/categories/$id');
@@ -125,6 +148,13 @@ class CategoryService {
 
   // ── Delete Category ──
   Future<Map<String, dynamic>> deleteCategory(int id) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Deleting categories is unavailable in Offline Mode.',
+      };
+    }
     try {
       final bizId = await _resolveBusinessId();
       final bizParam = bizId.isNotEmpty ? '?business_id=${Uri.encodeComponent(bizId)}' : '';

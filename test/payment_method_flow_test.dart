@@ -10,6 +10,7 @@ import 'package:flutter_frontend/models/receipt_model.dart';
 import 'package:flutter_frontend/printing/esc_pos.dart';
 import 'package:flutter_frontend/services/order_service.dart';
 import 'package:flutter_frontend/services/settings_service.dart';
+import 'package:flutter_frontend/utils/api_error_helper.dart';
 import 'package:flutter_frontend/widgets/payment_method_dialog.dart';
 
 http.Response _utf8Json(Map<String, dynamic> body, {int statusCode = 200}) =>
@@ -84,8 +85,9 @@ void main() {
       );
 
       expect(res['success'], isFalse);
+      expect(res['offline'], isFalse);
       expect(res['payment_methods'], isEmpty);
-      expect(res['message'], contains('500'));
+      expect(res['message'], ApiErrorHelper.somethingWentWrongMessage);
     });
   });
 

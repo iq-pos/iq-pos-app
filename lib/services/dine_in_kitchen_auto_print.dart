@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'order_service.dart';
+import 'app_mode_controller.dart';
 import 'print_gate.dart';
 import 'printer_service.dart';
 import 'receipt_service.dart';
@@ -51,6 +52,7 @@ class DineInKitchenAutoPrint {
   /// Uses server-side `claimKitchenBatch` inside [ReceiptService.printKitchenDelta],
   /// so already-printed batches return nothing pending with zero duplicate tickets.
   Future<void> syncPendingOrders() async {
+    if (AppModeController.instance.isOfflineMode) return;
     if (_isSyncingReconnect) return;
     final currentTerminal = TerminalService.instance.current;
     if (currentTerminal == null || !currentTerminal.isPrimary) return;
@@ -83,6 +85,7 @@ class DineInKitchenAutoPrint {
   }
 
   Future<void> _handle(OrderEvent event) async {
+    if (AppModeController.instance.isOfflineMode) return;
     final currentTerminal = TerminalService.instance.current;
     if (currentTerminal == null || !currentTerminal.isPrimary) return;
     if (!PrintGate.allowed) return;

@@ -22,6 +22,7 @@ import '../printing/printer_job_queue.dart';
 import '../printing/usb_printer.dart';
 import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'business_module_service.dart';
 import 'label_logo_service.dart';
@@ -117,7 +118,8 @@ class PrinterService {
     if (!forceRefresh && _cachedPrinterGroups.isNotEmpty) {
       return _cachedPrinterGroups;
     }
-    try {
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
       String? businessId;
       try {
         final user = await AuthService.instance.getStoredUser();
@@ -158,8 +160,9 @@ class PrinterService {
         await _refreshLocalPrintersFromGroups(groups);
         return groups;
       }
-    } catch (e) {
-      debugPrint('PrinterService.fetchPrinterGroups warning: $e');
+      } catch (e) {
+        debugPrint('PrinterService.fetchPrinterGroups warning: $e');
+      }
     }
 
     if (_cachedPrinterGroups.isEmpty) {

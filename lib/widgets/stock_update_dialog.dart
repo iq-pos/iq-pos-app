@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../constants/app_constants.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
 import '../services/product_service.dart';
+import '../services/variation_service.dart';
 import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/currency.dart';
@@ -42,6 +44,7 @@ class StockUpdateDialog extends StatefulWidget {
 }
 
 class _StockUpdateDialogState extends State<StockUpdateDialog> {
+  ProductVariationModel? _selectedVariation;
   late bool _trackStock;
   late int _quantity;
   late TextEditingController _qtyController;
@@ -53,8 +56,15 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
   @override
   void initState() {
     super.initState();
-    _trackStock = widget.product.trackStock;
-    _quantity = widget.product.stock ?? 0;
+    if (widget.product.hasVariationOptions) {
+      _selectedVariation =
+          widget.product.defaultVariation ?? widget.product.variations.first;
+      _trackStock = _selectedVariation!.trackStock;
+      _quantity = _selectedVariation!.stock ?? 0;
+    } else {
+      _trackStock = widget.product.trackStock;
+      _quantity = widget.product.stock ?? 0;
+    }
     _qtyController = TextEditingController(text: '$_quantity');
   }
 
@@ -100,6 +110,39 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
     });
 
     try {
+      final selVar = _selectedVariation;
+      if (selVar != null) {
+        await VariationService.instance.adjustVariationStock(
+          variationId: selVar.id,
+          stock: _quantity,
+        );
+        if (!mounted) return;
+        final newStockStatus = _quantity > 0 ? 'InStock' : 'OutOfStock';
+        await ProductCatalog.instance.applyStockUpdates([
+          {
+            'product_id': widget.product.id,
+            'variation_id': selVar.id,
+            'stock': _quantity,
+            'track_stock': true,
+            'stock_status': newStockStatus,
+          }
+        ]);
+        widget.onUpdated?.call();
+        if (mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Stock updated for ${selVar.displayLabel}!',
+              ),
+              backgroundColor: const Color(0xFF149B70),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
+
       final res = await ProductService.instance.adjustStock(
         id: widget.product.id,
         newStock: _trackStock ? _quantity : null,
@@ -271,7 +314,44 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
 
                 const SizedBox(height: 16),
 
+                if (product.hasVariationOptions) ...[
+                  DropdownButtonFormField<int>(
+                    value: _selectedVariation?.id,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Variation',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: product.variations
+                        .map(
+                          (v) => DropdownMenuItem<int>(
+                            value: v.id,
+                            child: Text(
+                              '${v.displayLabel} (${v.trackStock ? '${v.stock ?? 0} qty' : 'Unlimited'})',
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _isSaving
+                        ? null
+                        : (vId) {
+                            if (vId == null) return;
+                            final chosen = product.findVariationById(vId);
+                            if (chosen == null) return;
+                            setState(() {
+                              _selectedVariation = chosen;
+                              _trackStock = true;
+                              _quantity = chosen.stock ?? 0;
+                              _qtyController.text = '$_quantity';
+                              _errorMessage = null;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
                 // Enable/Disable Stock Tracking Toggle
+                if (!product.hasVariationOptions)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(

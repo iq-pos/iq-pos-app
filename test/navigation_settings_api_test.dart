@@ -106,7 +106,7 @@ void main() {
             'settings': {
               'tax_percentage': '8.5',
               'show_print_qr_cart': 'true',
-              'smart_ordering_base_url': 'http://localhost:5173',
+              'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
               'register_with_password': 'false',
             },
           }),

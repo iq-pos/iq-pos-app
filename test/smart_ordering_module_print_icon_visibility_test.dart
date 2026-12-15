@@ -108,8 +108,8 @@ void main() {
             body: SmartOrderQrDialog(
               title: 'Table 1 · QR',
               subtitle: 'Ground Floor',
-              fetchQr: () async => {'qr_url': 'http://localhost:5173'},
-              defaultUrl: 'http://localhost:5173',
+              fetchQr: () async => {'qr_url': 'https://iq-smart-ordering.vercel.app'},
+              defaultUrl: 'https://iq-smart-ordering.vercel.app',
               placardTitle: 'Table 1',
               placardSubtitle: 'Ground Floor',
               fileNamePrefix: 'table_1',
@@ -137,8 +137,8 @@ void main() {
             body: SmartOrderQrDialog(
               title: 'Table 1 · QR',
               subtitle: 'Ground Floor',
-              fetchQr: () async => {'qr_url': 'http://localhost:5173'},
-              defaultUrl: 'http://localhost:5173',
+              fetchQr: () async => {'qr_url': 'https://iq-smart-ordering.vercel.app'},
+              defaultUrl: 'https://iq-smart-ordering.vercel.app',
               placardTitle: 'Table 1',
               placardSubtitle: 'Ground Floor',
               fileNamePrefix: 'table_1',

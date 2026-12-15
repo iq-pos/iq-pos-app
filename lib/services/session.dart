@@ -10,6 +10,7 @@ import '../data/product_repository.dart';
 import '../models/user_model.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'barcode_scanner_service.dart';
 import 'business_module_service.dart';
@@ -137,7 +138,11 @@ Future<void> startActiveTerminalServices() async {
 
   // Pre-load the floor plan, product catalogue, and local label settings from SQLite / local storage,
   // while syncing latest floor/table statuses once at launch/terminal entry.
-  unawaited(FloorPlanState.instance.syncTableStatusesOnLaunch());
+  if (!AppModeController.instance.isOfflineMode) {
+    unawaited(FloorPlanState.instance.syncTableStatusesOnLaunch());
+  } else {
+    unawaited(FloorPlanState.instance.ensureLoaded());
+  }
   unawaited(ProductCatalog.instance.ensureLoaded());
   unawaited(SettingsService.instance.getLabelPrintingSettings());
   unawaited(SettingsService.instance.getBarcodeLabelPrintingSettings());

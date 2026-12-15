@@ -222,7 +222,9 @@ class OrderPdfService {
   }) {
     final typeLabel = orderType == 'DineIn'
         ? 'Dine-In | ${floorName ?? 'Floor'} | ${tableName ?? 'Table'}'
-        : 'Quick Sale / Takeaway';
+        : (orderType == 'Delivery'
+            ? 'Food Delivery${receiptOrder?.deliveryPartnerName != null ? ' | Rider: ${receiptOrder!.deliveryPartnerName}' : ''}'
+            : 'Quick Sale / Takeaway');
 
     final hasCoupon = receiptOrder != null && receiptOrder.hasCoupon;
     final receiptCouponNames = receiptOrder?.expandedCoupons
@@ -271,6 +273,14 @@ class OrderPdfService {
                         style: const pw.TextStyle(fontSize: 10, color: textBlack),
                       ),
                     ],
+                  ),
+                ],
+                if (receiptOrder?.deliveryAddress != null &&
+                    receiptOrder!.deliveryAddress!.isNotEmpty) ...[
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Delivery Address: ${receiptOrder.deliveryAddress}',
+                    style: pw.TextStyle(fontSize: 9.5, color: textDark),
                   ),
                 ],
                 if (hasCoupon && couponSummaryParts.isNotEmpty) ...[
@@ -481,7 +491,7 @@ class OrderPdfService {
     ];
 
     void appendTaxLines() {
-      if (taxAmount <= 0) return;
+      if (taxAmount <= 0 && !(receiptOrder?.hasProductWiseTax ?? false)) return;
       if (hasDetailedTaxes) {
         for (final t in receiptOrder.taxBreakdown) {
           lines.add(pw.SizedBox(height: 4));
@@ -553,6 +563,11 @@ class OrderPdfService {
     }
 
     final hasRo = receiptOrder != null && receiptOrder.hasRoundOff;
+    final deliveryFee = receiptOrder?.deliveryFee ?? 0.0;
+    if (deliveryFee > 0) {
+      lines.add(pw.SizedBox(height: 4));
+      lines.add(_buildSummaryLine('Delivery Fee', '+ Rs. ${deliveryFee.toStringAsFixed(2)}'));
+    }
     final origTotal = receiptOrder?.effectiveOriginalAmount ?? grandTotal;
     final roAmt = receiptOrder?.roundOffAmount ?? 0.0;
     final roType = receiptOrder?.effectiveRoundOffType ?? (roAmt > 0 ? 'Round Up' : 'Round Down');
@@ -674,7 +689,7 @@ class OrderPdfService {
                     valueColor: darkGreen,
                   ),
                 ],
-                if (taxAmount > 0) ...[
+                if (taxAmount > 0 || (receiptOrder?.hasProductWiseTax ?? false)) ...[
                   if (hasDetailedTaxes)
                     for (final t in receiptOrder.effectiveRemainingTaxBreakdown) ...[
                       pw.SizedBox(height: 2),

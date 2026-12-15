@@ -269,7 +269,7 @@ void main() {
 
     // Non-disruptive left-side error toaster should be displayed
     expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-    expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+    expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
     expect(result, equals(ProductSyncGateResult.cancelled));
     ApiErrorToaster.resetForTest();
   });
@@ -335,7 +335,7 @@ void main() {
 
     // Must show standardized left-side error toaster
     expect(find.byKey(const Key('api_error_toaster')), findsOneWidget);
-    expect(find.text(ApiErrorHelper.standardErrorMessage), findsOneWidget);
+    expect(find.text(ApiErrorHelper.internetUnavailableMessage), findsOneWidget);
     // Must NOT show CashRegisterSetupDialog or "Please Open the Register" popup
     expect(find.byType(CashRegisterSetupDialog), findsNothing);
     expect(find.text('Cash Register Closed'), findsNothing);
