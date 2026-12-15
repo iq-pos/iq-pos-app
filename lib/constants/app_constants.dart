@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Centralized constants for the POS Flutter app.
@@ -5,15 +6,25 @@ class AppConstants {
   AppConstants._();
 
   // ── API ──────────────────────────────────────────
-  // static const String baseUrl = 'http://localhost:5000';
-  static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  // On Android emulators (e.g. MuMu Player), localhost refers to the emulator
+  // itself, so route to the host machine via 10.0.2.2. Override at build time
+  // with --dart-define=API_BASE_URL=https://your-server.example.com.
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        ? 'http://10.0.2.2:5000'
+        : 'http://localhost:5000';
+  }
+  // static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
   /// Static fallback base URL used for Dynamic QR printing when no non-local URL is configured.
   // static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
 static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   
   static const String appUpdateLatestEndpoint = '/api/app-update/latest';
   static const String gitHubLatestReleaseApiUrl =
-      'https://api.github.com/repos/santhoshsivan-23/iq-restaurant-pos/releases/latest';
+      'https://api.github.com/repos/iq-pos/iq-pos-app/releases/latest';
   static const String registerEndpoint = '/api/auth/register';
   static const String loginEndpoint = '/api/auth/login';
   static const String validateSessionEndpoint = '/api/auth/validate-session';

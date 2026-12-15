@@ -35,11 +35,15 @@ Thumbs.db
 
 # Android related
 android/.gradle/
+android/build/
 android/captures/
 android/local.properties
 android/app/debug
 android/app/profile
 android/app/release
+*.jks
+*.keystore
+**/key.properties
 
 # iOS related
 ios/Pods/
