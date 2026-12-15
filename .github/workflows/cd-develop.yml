@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - develop
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   build-and-release:
-    name: Build & Release Android APK
+    name: Build & Release Dev APK
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +31,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Compute SemVer release version and build number
+      - name: Compute SemVer dev version and build number
         id: version
         shell: bash
         run: |
@@ -44,12 +45,12 @@ jobs:
           PATCH="${PATCH:-0}"
           NEW_PATCH=$((PATCH + GITHUB_RUN_NUMBER))
           NEW_BUILD=$((BUILD_PART + GITHUB_RUN_NUMBER))
-          APP_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}"
+          APP_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}-dev.${GITHUB_RUN_NUMBER}"
           echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
           echo "build_number=${NEW_BUILD}" >> "$GITHUB_OUTPUT"
           echo "tag=v${APP_VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Configure Android release keystore (if configured)
+      - name: Configure Android keystore (if configured)
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -64,18 +65,15 @@ jobs:
               "keyPassword=${ANDROID_KEY_PASSWORD}" \
               "keyAlias=${ANDROID_KEY_ALIAS}" \
               "storeFile=release-keystore.jks" > android/key.properties
-            echo "Configured release keystore signing."
-          else
-            echo "ANDROID_KEYSTORE_BASE64 not set; falling back to debug signing."
           fi
 
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Build release APK
+      - name: Build Dev APK
         shell: bash
         env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_BASE_URL: ${{ vars.DEV_API_BASE_URL || vars.API_BASE_URL }}
         run: |
           DART_DEFINES=()
           if [ -n "$API_BASE_URL" ]; then
@@ -90,18 +88,18 @@ jobs:
         id: apk
         shell: bash
         run: |
-          APK_NAME="iq-pos-${{ steps.version.outputs.tag }}.apk"
+          APK_NAME="iq-pos-dev-${{ steps.version.outputs.tag }}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release
+      - name: Publish Dev Pre-release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "IQ Pos ${{ steps.version.outputs.tag }}"
+          name: "IQ Pos Dev ${{ steps.version.outputs.tag }}"
           target_commitish: ${{ github.sha }}
           draft: false
-          prerelease: false
+          prerelease: true
           generate_release_notes: true
           files: |
             ${{ steps.apk.outputs.apk_name }}
