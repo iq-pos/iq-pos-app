@@ -90,6 +90,7 @@ static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   static const String syncSettingsEndpoint = '/api/settings/sync';
   static const String printersEndpoint = '/api/printers';
   static const String syncPrintersEndpoint = '/api/printers/sync';
+    static const String validateOfflineSyncStocksEndpoint = '/api/stocks/validate-offline-sync';
 
   // ── SharedPreferences Keys ───────────────────────
   static const String prefToken = 'auth_token';

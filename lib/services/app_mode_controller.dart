@@ -28,6 +28,7 @@ class AppModeController {
   final ValueNotifier<int> pendingQueueCount = ValueNotifier<int>(0);
   final ValueNotifier<int> omittedConflictCount = ValueNotifier<int>(0);
   final ValueNotifier<int> failedQueueCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> outOfStockQueueCount = ValueNotifier<int>(0);
 
   PosConnectionMode get mode => modeNotifier.value;
   bool get isOfflineMode => modeNotifier.value == PosConnectionMode.offline;
@@ -92,10 +93,12 @@ class AppModeController {
     int? pending,
     int? omitted,
     int? failed,
+    int? outOfStock,
   }) {
     if (pending != null) pendingQueueCount.value = pending;
     if (omitted != null) omittedConflictCount.value = omitted;
     if (failed != null) failedQueueCount.value = failed;
+    if (outOfStock != null) outOfStockQueueCount.value = outOfStock;
   }
 
   Future<void> resetForLogout() async {
@@ -103,5 +106,6 @@ class AppModeController {
     pendingQueueCount.value = 0;
     omittedConflictCount.value = 0;
     failedQueueCount.value = 0;
+    outOfStockQueueCount.value = 0;
   }
 }

@@ -609,6 +609,10 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes('  > $modText\n'));
       }
     }
+    if ((receipt.productWiseTaxPrint ?? false) && item.shouldShowProductTax) {
+      parts.add(_bytes(
+          '  Product Tax - ${formatMoney(item.productTaxAmount)}\n'));
+    }
   }
 
   parts.add(sep);
@@ -627,16 +631,13 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     }
 
     // ── Tax (printed above discount section) ──
-    if (taxVal > 0 || order.hasProductWiseTax) {
-      if (order.hasDetailedTaxBreakdown) {
-        for (final t in order.taxBreakdown) {
-          parts.add(_bytes(
-              '${padLine(t.displayLabel, '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-        }
-      } else {
-        parts.add(_bytes(
-            '${padLine(taxLabel, '+ ${formatMoney(taxVal)}', width)}\n'));
-      }
+    for (final row in order.summaryTaxDisplayRows(
+      consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      fallbackTaxLabel: taxLabel,
+      fallbackItems: items,
+    )) {
+      parts.add(_bytes(
+          '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
     }
 
     // ── Discount (only when > 0) ──
@@ -679,16 +680,13 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
           '${padLine('Taxable Subtotal', formatMoney(taxableSubtotal), width)}\n'));
     }
 
-    if (taxVal > 0 || order.hasProductWiseTax) {
-      if (order.hasDetailedTaxBreakdown) {
-        for (final t in order.taxBreakdown) {
-          parts.add(_bytes(
-              '${padLine(t.displayLabel, '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-        }
-      } else {
-        parts.add(_bytes(
-            '${padLine(taxLabel, '+ ${formatMoney(taxVal)}', width)}\n'));
-      }
+    for (final row in order.summaryTaxDisplayRows(
+      consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      fallbackTaxLabel: taxLabel,
+      fallbackItems: items,
+    )) {
+      parts.add(_bytes(
+          '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
     }
 
     if (afterCoupons.isNotEmpty) {
@@ -788,16 +786,11 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes(
             '${padLine('Rem. Coupon', '- ${formatMoney(remSplit.beforeGst)}', width)}\n'));
       }
-      if ((order.taxAmount ?? 0) > 0 || order.hasProductWiseTax) {
-        if (order.hasDetailedTaxBreakdown) {
-          for (final t in order.effectiveRemainingTaxBreakdown) {
-            parts.add(_bytes(
-                '${padLine('Rem. ${t.displayLabel}', '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-          }
-        } else {
-          parts.add(_bytes(
-              '${padLine('Rem. Tax', '+ ${formatMoney(rem.taxAmount)}', width)}\n'));
-        }
+      for (final row in order.remainingSummaryTaxDisplayRows(
+        consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      )) {
+        parts.add(_bytes(
+            '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
       }
       if (remSplit.afterGst > 0) {
         parts.add(_bytes(
@@ -1563,6 +1556,17 @@ List<ThermalReceiptLine> buildShiftZReportLines({
     final revDiscount =
         hasRev ? parseNum(rev['discount']) : parseNum(summary['discount']);
     final revGst = hasRev ? parseNum(rev['gst']) : parseNum(summary['gst']);
+    final revTbForProd = (rev['tax_breakdown'] is List &&
+            (rev['tax_breakdown'] as List).isNotEmpty)
+        ? rev['tax_breakdown']
+        : summary['tax_breakdown'];
+    final revProductBasedTax = rev.containsKey('product_based_tax')
+        ? parseNum(rev['product_based_tax'])
+        : (summary.containsKey('product_based_tax')
+            ? parseNum(summary['product_based_tax'])
+            : OrderTaxBreakdownItem.parseList(revTbForProd)
+                .where((t) => t.taxSource == 'product_wise')
+                .fold<double>(0.0, (s, t) => s + t.taxAmount));
 
     final rawCb = rev['coupon_breakdown'] ?? summary['coupon_breakdown'];
     final cb = rawCb is Map
@@ -1785,6 +1789,9 @@ List<ThermalReceiptLine> buildShiftZReportLines({
       }
     }
     lines.addAll([
+      ThermalReceiptLine(
+        padLine('Product Based Tax:', formatRs(revProductBasedTax), width),
+      ),
       ThermalReceiptLine(sep, isSeparator: true),
       ThermalReceiptLine(
           padLine('NET SALES:', formatRs(revNetSales), width),
@@ -2623,6 +2630,17 @@ Uint8List buildDailyConsolidatedReport({
       ? parseNum(zRev['points'])
       : totalPointsSales;
   final revGst = hasZRev ? parseNum(zRev['gst']) : 0.0;
+  final dailyTbForProd = (zRev['tax_breakdown'] is List &&
+          (zRev['tax_breakdown'] as List).isNotEmpty)
+      ? zRev['tax_breakdown']
+      : summary['tax_breakdown'];
+  final revProductBasedTax = hasZRev && zRev.containsKey('product_based_tax')
+      ? parseNum(zRev['product_based_tax'])
+      : (summary.containsKey('product_based_tax')
+          ? parseNum(summary['product_based_tax'])
+          : OrderTaxBreakdownItem.parseList(dailyTbForProd)
+              .where((t) => t.taxSource == 'product_wise')
+              .fold<double>(0.0, (s, t) => s + t.taxAmount));
 
   final dailyNetSales = hasZComponents
       ? (revGross - revDiscount - revCoupons)
@@ -2744,9 +2762,22 @@ Uint8List buildDailyConsolidatedReport({
       final subRows = <Uint8List>[
         for (final t in parsedDailyTaxBd)
           _bytes('${padLine('  ${t.displayLabel}', formatRs(t.taxAmount), width)}\n'),
+        _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
       ];
       if (subRows.isNotEmpty) {
         parts.insertAll(insertIdx, subRows);
+      }
+    } else {
+      final gstLineBytes = _bytes('${padLine('GST:', formatRs(revGst), width)}\n');
+      final gstIdx = parts.indexWhere(
+        (b) => b.length == gstLineBytes.length &&
+            Iterable<int>.generate(b.length).every((i) => b[i] == gstLineBytes[i]),
+      );
+      if (gstIdx >= 0) {
+        parts.insert(
+          gstIdx + 1,
+          _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
+        );
       }
     }
   }

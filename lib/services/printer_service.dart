@@ -2088,6 +2088,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       showCustomerDetailsOnReceipt: base.showCustomerDetailsOnReceipt,
       receiptUserName: base.receiptUserName,
       receiptUserRole: base.receiptUserRole,
+      showProductTaxInSummary: base.showProductTaxInSummary,
+      productWiseTaxPrint: base.productWiseTaxPrint,
     );
   }
 
@@ -2158,7 +2160,9 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   Future<ReceiptData> _resolveOrderReceiptDisplay(ReceiptData base) async {
     final needsCfg = base.showUserNameOnReceipt == null ||
         base.showUserRoleOnReceipt == null ||
-        base.showCustomerDetailsOnReceipt == null;
+        base.showCustomerDetailsOnReceipt == null ||
+        base.showProductTaxInSummary == null ||
+        base.productWiseTaxPrint == null;
     final cfg = needsCfg
         ? await SettingsService.instance.getOrderReceiptDisplaySettings()
         : null;
@@ -2168,6 +2172,10 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         (base.showUserRoleOnReceipt ?? cfg!.effectiveShowUserRole);
     final showCustomer =
         base.showCustomerDetailsOnReceipt ?? cfg!.showCustomerName;
+    final showProdTaxSummary =
+        base.showProductTaxInSummary ?? cfg!.showProductTaxInSummary;
+    final prodWiseTaxPrint =
+        base.productWiseTaxPrint ?? cfg!.productWiseTaxPrint;
 
     String? userName = base.receiptUserName;
     String? userRole = base.receiptUserRole;
@@ -2193,6 +2201,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       showCustomerDetailsOnReceipt: showCustomer,
       receiptUserName: userName,
       receiptUserRole: userRole,
+      showProductTaxInSummary: showProdTaxSummary,
+      productWiseTaxPrint: prodWiseTaxPrint,
     );
   }
 
@@ -2399,6 +2409,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       showCustomerDetailsOnReceipt: base.showCustomerDetailsOnReceipt,
       receiptUserName: base.receiptUserName,
       receiptUserRole: base.receiptUserRole,
+      showProductTaxInSummary: base.showProductTaxInSummary,
+      productWiseTaxPrint: base.productWiseTaxPrint,
     );
   }
 

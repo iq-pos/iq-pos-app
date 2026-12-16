@@ -55,6 +55,8 @@ class ReceiptItem {
   final List<ReceiptSubItem> comboItems;
   final List<ReceiptSubItem> selectedModifiers;
   final List<String> rawSubLines;
+  final double productTaxAmount;
+  final bool hasProductBasedTax;
 
   const ReceiptItem({
     required this.cartItemId,
@@ -69,7 +71,11 @@ class ReceiptItem {
     this.comboItems = const [],
     this.selectedModifiers = const [],
     this.rawSubLines = const [],
+    this.productTaxAmount = 0.0,
+    this.hasProductBasedTax = false,
   });
+
+  bool get shouldShowProductTax => hasProductBasedTax && productTaxAmount > 0;
 
   ReceiptItem copyWith({
     int? cartItemId,
@@ -84,6 +90,8 @@ class ReceiptItem {
     List<ReceiptSubItem>? comboItems,
     List<ReceiptSubItem>? selectedModifiers,
     List<String>? rawSubLines,
+    double? productTaxAmount,
+    bool? hasProductBasedTax,
   }) {
     return ReceiptItem(
       cartItemId: cartItemId ?? this.cartItemId,
@@ -98,6 +106,8 @@ class ReceiptItem {
       comboItems: comboItems ?? this.comboItems,
       selectedModifiers: selectedModifiers ?? this.selectedModifiers,
       rawSubLines: rawSubLines ?? this.rawSubLines,
+      productTaxAmount: productTaxAmount ?? this.productTaxAmount,
+      hasProductBasedTax: hasProductBasedTax ?? this.hasProductBasedTax,
     );
   }
 
@@ -314,6 +324,17 @@ class ReceiptItem {
             ? ProductCatalog.instance.productById(productId)?.labelPrinterEnabled
             : null);
 
+    final parsedItemTax = ItemTaxBreakdown.tryParse(raw['tax_breakdown']);
+    final bool hasProdTax = parsedItemTax != null
+        ? (parsedItemTax.source == 'product_wise' &&
+            parsedItemTax.productTaxEnabled &&
+            parsedItemTax.totalTaxAmount > 0)
+        : (raw['has_product_based_tax'] == true &&
+            AppConstants.parseDouble(raw['product_tax_amount']) > 0);
+    final double prodTaxAmt = parsedItemTax != null && hasProdTax
+        ? parsedItemTax.totalTaxAmount
+        : (hasProdTax ? AppConstants.parseDouble(raw['product_tax_amount']) : 0.0);
+
     return ReceiptItem(
       cartItemId: AppConstants.parseInt(raw['id'], index),
       productId: productId,
@@ -326,6 +347,8 @@ class ReceiptItem {
       comboItems: parsed.combos,
       selectedModifiers: parsed.modifiers,
       rawSubLines: parsed.subLines,
+      productTaxAmount: prodTaxAmt,
+      hasProductBasedTax: hasProdTax,
     );
   }
 }
@@ -673,6 +696,85 @@ class ReceiptOrder {
 
   bool get hasProductWiseTax =>
       taxBreakdown.any((t) => t.taxSource == 'product_wise');
+
+  double computeProductBasedTaxTotal([List<ReceiptItem>? fallbackItems]) {
+    final fromTb = taxBreakdown
+        .where((t) => t.taxSource == 'product_wise')
+        .fold<double>(0.0, (sum, t) => sum + t.taxAmount);
+    if (fromTb > 0) return RefundCalculator.round2(fromTb);
+    if (fallbackItems != null && fallbackItems.isNotEmpty) {
+      return RefundCalculator.round2(
+        fallbackItems
+            .where((it) => it.shouldShowProductTax)
+            .fold<double>(0.0, (sum, it) => sum + it.productTaxAmount),
+      );
+    }
+    return 0.0;
+  }
+
+  List<({String label, double amount})> summaryTaxDisplayRows({
+    bool consolidateProductTax = false,
+    String fallbackTaxLabel = 'Tax',
+    List<ReceiptItem>? fallbackItems,
+  }) {
+    final prodTax = computeProductBasedTaxTotal(fallbackItems);
+    if (consolidateProductTax && prodTax > 0) {
+      final rows = <({String label, double amount})>[];
+      final nonProduct =
+          taxBreakdown.where((t) => t.taxSource != 'product_wise').toList();
+      if (nonProduct.isNotEmpty) {
+        for (final t in nonProduct) {
+          rows.add((label: t.displayLabel, amount: t.taxAmount));
+        }
+      } else {
+        final nonProdFallback = RefundCalculator.round2(
+          ((taxAmount ?? 0) - prodTax).clamp(0.0, double.infinity),
+        );
+        if (nonProdFallback > 0.009) {
+          rows.add((label: fallbackTaxLabel, amount: nonProdFallback));
+        }
+      }
+      rows.add((label: 'Product Based Tax', amount: prodTax));
+      return rows;
+    }
+
+    final totalTax = taxAmount ?? 0;
+    if (totalTax <= 0 && !hasProductWiseTax) return const [];
+    if (hasDetailedTaxBreakdown) {
+      return taxBreakdown
+          .map((t) => (label: t.displayLabel, amount: t.taxAmount))
+          .toList();
+    }
+    return [(label: fallbackTaxLabel, amount: totalTax)];
+  }
+
+  List<({String label, double amount})> remainingSummaryTaxDisplayRows({
+    bool consolidateProductTax = false,
+    String fallbackTaxLabel = 'Rem. Tax',
+  }) {
+    final remList = effectiveRemainingTaxBreakdown;
+    final remProdTax = RefundCalculator.round2(
+      remList
+          .where((t) => t.taxSource == 'product_wise')
+          .fold<double>(0.0, (sum, t) => sum + t.taxAmount),
+    );
+    if (consolidateProductTax && remProdTax > 0) {
+      final rows = <({String label, double amount})>[];
+      final nonProd = remList.where((t) => t.taxSource != 'product_wise');
+      for (final t in nonProd) {
+        rows.add((label: 'Rem. ${t.displayLabel}', amount: t.taxAmount));
+      }
+      rows.add((label: 'Rem. Product Based Tax', amount: remProdTax));
+      return rows;
+    }
+    if ((taxAmount ?? 0) <= 0 && !hasProductWiseTax) return const [];
+    if (hasDetailedTaxBreakdown) {
+      return remList
+          .map((t) => (label: 'Rem. ${t.displayLabel}', amount: t.taxAmount))
+          .toList();
+    }
+    return [(label: fallbackTaxLabel, amount: remainingSummary.taxAmount)];
+  }
 
   bool get hasDetailedTaxBreakdown =>
       taxBreakdown.length > 1 ||
@@ -1070,6 +1172,8 @@ class ReceiptData {
   final bool? showCustomerDetailsOnReceipt;
   final String? receiptUserName;
   final String? receiptUserRole;
+  final bool? showProductTaxInSummary;
+  final bool? productWiseTaxPrint;
 
   const ReceiptData({
     this.businessName,
@@ -1091,7 +1195,12 @@ class ReceiptData {
     this.showCustomerDetailsOnReceipt,
     this.receiptUserName,
     this.receiptUserRole,
+    this.showProductTaxInSummary,
+    this.productWiseTaxPrint,
   });
+
+  bool get effectiveShowProductTaxInSummary =>
+      (showProductTaxInSummary ?? false) || (productWiseTaxPrint ?? false);
 
   ReceiptData copyWith({
     String? businessName,
@@ -1113,6 +1222,8 @@ class ReceiptData {
     bool? showCustomerDetailsOnReceipt,
     String? receiptUserName,
     String? receiptUserRole,
+    bool? showProductTaxInSummary,
+    bool? productWiseTaxPrint,
   }) {
     return ReceiptData(
       businessName: businessName ?? this.businessName,
@@ -1137,6 +1248,9 @@ class ReceiptData {
           showCustomerDetailsOnReceipt ?? this.showCustomerDetailsOnReceipt,
       receiptUserName: receiptUserName ?? this.receiptUserName,
       receiptUserRole: receiptUserRole ?? this.receiptUserRole,
+      showProductTaxInSummary:
+          showProductTaxInSummary ?? this.showProductTaxInSummary,
+      productWiseTaxPrint: productWiseTaxPrint ?? this.productWiseTaxPrint,
     );
   }
 
@@ -1187,6 +1301,16 @@ class ReceiptData {
           : round2(unitTotal * clampedRef);
       final activeTotal =
           activeQty == 0 ? 0.0 : round2(item.lineTotal - refundedTotal);
+      final refundedProdTax = item.shouldShowProductTax
+          ? (activeQty == 0
+              ? round2(item.productTaxAmount)
+              : round2((item.productTaxAmount / item.quantity) * clampedRef))
+          : 0.0;
+      final activeProdTax = item.shouldShowProductTax
+          ? (activeQty == 0
+              ? 0.0
+              : round2(item.productTaxAmount - refundedProdTax))
+          : 0.0;
 
       if (activeQty > 0) {
         activeItems.add(
@@ -1195,6 +1319,7 @@ class ReceiptData {
             lineTotal: activeTotal,
             refundedQuantity: 0,
             isRefunded: false,
+            productTaxAmount: activeProdTax,
           ),
         );
       }
@@ -1205,6 +1330,7 @@ class ReceiptData {
           lineTotal: refundedTotal,
           refundedQuantity: clampedRef,
           isRefunded: true,
+          productTaxAmount: refundedProdTax,
         ),
       );
     }

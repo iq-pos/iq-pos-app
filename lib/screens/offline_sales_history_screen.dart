@@ -4,9 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../data/order_sqlite.dart';
 import '../models/floor_table_model.dart';
+import '../models/stock_record_model.dart';
 import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/offline_sync_service.dart';
+import '../services/order_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/currency.dart';
 import '../widgets/offline_mode_dialog.dart';
@@ -40,6 +42,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
     AppModeController.instance.pendingQueueCount.addListener(_onQueueChanged);
     AppModeController.instance.omittedConflictCount.addListener(_onQueueChanged);
     AppModeController.instance.failedQueueCount.addListener(_onQueueChanged);
+    AppModeController.instance.outOfStockQueueCount.addListener(_onQueueChanged);
   }
 
   @override
@@ -48,6 +51,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
     AppModeController.instance.pendingQueueCount.removeListener(_onQueueChanged);
     AppModeController.instance.omittedConflictCount.removeListener(_onQueueChanged);
     AppModeController.instance.failedQueueCount.removeListener(_onQueueChanged);
+    AppModeController.instance.outOfStockQueueCount.removeListener(_onQueueChanged);
     super.dispose();
   }
 
@@ -79,10 +83,38 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
   }
 
   Future<void> _syncNow() async {
-    await showSwitchPosModeDialog(
-      context,
-      onOpenOfflineHistory: () {},
+    if (AppModeController.instance.isOfflineMode) {
+      await showSwitchPosModeDialog(
+        context,
+        onOpenOfflineHistory: () {},
+      );
+      await _loadOrders();
+      return;
+    }
+
+    final report = await OfflineSyncService.instance.synchronizeAndSwitchOnline(
+      retryFailedOrders: true,
+      retryOutOfStockOrders: true,
+      switchModeOnSuccess: false,
     );
+    if (!mounted) return;
+    if (report.outOfStockCount > 0 ||
+        report.omittedCount > 0 ||
+        report.failedCount > 0) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.5),
+        builder: (ctx) => OfflineSyncNoticesDialog(report: report),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(report.message),
+          backgroundColor:
+              report.ok ? AppConstants.posGreen : const Color(0xFFD97706),
+        ),
+      );
+    }
     await _loadOrders();
   }
 
@@ -99,6 +131,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
     if (!mounted) return;
     final report = await OfflineSyncService.instance.synchronizeAndSwitchOnline(
       retryFailedOrders: true,
+      retryOutOfStockOrders: false,
       switchModeOnSuccess: false,
     );
     if (!mounted) return;
@@ -225,131 +258,16 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
   }
 
   void _showOrderDetails(Map<String, dynamic> order) {
-    final items = (order['items'] as List?)?.whereType<Map>().toList() ?? const [];
-    final syncStatus = order['sync_status']?.toString() ?? 'pending';
     showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 620),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        order['offline_order_number']?.toString() ??
-                            order['order_number']?.toString() ??
-                            'Offline Order',
-                        style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    _SyncStatusChip(status: syncStatus),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${order['order_type']} • ${order['order_status']} • Payment: ${order['payment_method'] ?? 'Cash'}'
-                  '${order['table_name'] != null ? ' • Table: ${order['table_name']}' : ''}',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: AppConstants.posTextMedium,
-                  ),
-                ),
-                if ((order['sync_error']?.toString() ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFECACA)),
-                    ),
-                    child: Text(
-                      order['sync_error'].toString(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        color: AppConstants.posRed,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-                const Divider(height: 22),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 12),
-                    itemBuilder: (_, idx) {
-                      final it = items[idx];
-                      final qty = AppConstants.parseInt(it['quantity'], 1);
-                      final price = AppConstants.parseDouble(it['price']);
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '$qty x ${it['product_name'] ?? 'Product'}',
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            formatCurrency(price * qty),
-                            style: GoogleFonts.inter(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const Divider(height: 22),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total Amount',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      formatCurrency(
-                        AppConstants.parseDouble(
-                          order['grand_total'] ?? order['total_amount'],
-                        ),
-                      ),
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppConstants.posGreenDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (ctx) => _OfflineOrderDetailsDialog(
+        initialOrder: order,
+        onSaved: () async {
+          await _loadOrders();
+        },
+        onRetrySingleOrder: (updatedOrder) async {
+          await _retryFailedSingle(updatedOrder);
+        },
       ),
     );
   }
@@ -433,9 +351,11 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
               for (final st in const [
                 ('All', 'All'),
                 ('pending', 'Pending'),
+                ('out_of_stock', 'Out of Stock – Please Update Order'),
                 ('failed', 'Failed'),
                 ('omitted_table_occupied', 'Omitted – Table Occupied'),
                 ('omitted_subterminal_modified', 'Omitted – Modified Online'),
+                ('omitted_order_closed', 'Omitted – Closed Online'),
                 ('synced', 'Synced'),
               ])
                 ChoiceChip(
@@ -463,6 +383,40 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
             ],
           ),
           const SizedBox(height: 14),
+          if (AppModeController.instance.outOfStockQueueCount.value > 0 ||
+              _orders.any((o) =>
+                  (o['sync_status']?.toString() ?? '') == 'out_of_stock')) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 19,
+                    color: AppConstants.posRed,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Some orders could not synchronize due to Out of Stock products. Please open the affected order(s), remove unavailable products to recalculate totals, and click Sync Pending to retry.',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -578,8 +532,22 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                     ),
                                     const SizedBox(width: 14),
                                     _SyncStatusChip(status: syncStatus),
-                                    if (syncStatus == 'omitted_table_occupied' ||
-                                        syncStatus == 'omitted_subterminal_modified') ...[
+                                    if (syncStatus == 'out_of_stock') ...[
+                                      const SizedBox(width: 8),
+                                      TextButton(
+                                        onPressed: () =>
+                                            _showOrderDetails(order),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppConstants.posRed,
+                                        ),
+                                        child: const Text('Update Order'),
+                                      ),
+                                    ] else if (syncStatus ==
+                                            'omitted_table_occupied' ||
+                                        syncStatus ==
+                                            'omitted_subterminal_modified' ||
+                                        syncStatus ==
+                                            'omitted_order_closed') ...[
                                       const SizedBox(width: 8),
                                       if (syncStatus == 'omitted_table_occupied')
                                         TextButton(
@@ -667,6 +635,10 @@ class _SyncStatusChip extends StatelessWidget {
       bg = const Color(0xFFEFF6FF);
       fg = const Color(0xFF1D4ED8);
       label = 'Syncing';
+    } else if (s == 'out_of_stock') {
+      bg = const Color(0xFFFEF2F2);
+      fg = AppConstants.posRed;
+      label = 'Out of Stock – Please Update Order';
     } else if (s == 'failed') {
       bg = const Color(0xFFFEF2F2);
       fg = AppConstants.posRed;
@@ -679,6 +651,10 @@ class _SyncStatusChip extends StatelessWidget {
       bg = const Color(0xFFFFFBEB);
       fg = const Color(0xFF92400E);
       label = 'Omitted – Modified Online';
+    } else if (s == 'omitted_order_closed') {
+      bg = const Color(0xFFFFFBEB);
+      fg = const Color(0xFF92400E);
+      label = 'Omitted – Closed Online';
     } else if (s == 'synced') {
       bg = AppConstants.posGreenLight;
       fg = AppConstants.posGreenDark;
@@ -698,6 +674,545 @@ class _SyncStatusChip extends StatelessWidget {
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
           color: fg,
+        ),
+      ),
+    );
+  }
+}
+
+class _OfflineOrderDetailsDialog extends StatefulWidget {
+  final Map<String, dynamic> initialOrder;
+  final Future<void> Function() onSaved;
+  final Future<void> Function(Map<String, dynamic> updatedOrder) onRetrySingleOrder;
+
+  const _OfflineOrderDetailsDialog({
+    required this.initialOrder,
+    required this.onSaved,
+    required this.onRetrySingleOrder,
+  });
+
+  @override
+  State<_OfflineOrderDetailsDialog> createState() =>
+      _OfflineOrderDetailsDialogState();
+}
+
+class _OfflineOrderDetailsDialogState
+    extends State<_OfflineOrderDetailsDialog> {
+  late Map<String, dynamic> _order;
+  late List<Map<String, dynamic>> _items;
+  late List<StockValidationInsufficientItem> _insufficientItems;
+  bool _hasEdits = false;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _order = Map<String, dynamic>.from(widget.initialOrder);
+    _items = (_order['items'] as List?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        [];
+    final rawIns = _order['insufficient_items'];
+    _insufficientItems = rawIns is List
+        ? rawIns
+            .whereType<Map>()
+            .map((e) => StockValidationInsufficientItem.fromJson(
+                  Map<String, dynamic>.from(e),
+                ))
+            .toList()
+        : const [];
+  }
+
+  StockValidationInsufficientItem? _matchInsufficient(
+    Map<String, dynamic> item,
+  ) {
+    final pid = AppConstants.parseInt(item['product_id']);
+    final vid = AppConstants.parseInt(item['variation_id']);
+    for (final ins in _insufficientItems) {
+      if (ins.productId == pid && (ins.variationId ?? 0) == vid) {
+        return ins;
+      }
+    }
+    return null;
+  }
+
+  bool _isOnlineBaseItem(Map<String, dynamic> item) {
+    final srvId = AppConstants.parseInt(_order['server_order_id']);
+    if (srvId <= 0) return false;
+    final baseItems = _order['base_items'];
+    if (baseItems is! List) return false;
+    final pid = AppConstants.parseInt(item['product_id']);
+    final vid = AppConstants.parseInt(item['variation_id']);
+    return baseItems.whereType<Map>().any(
+          (b) =>
+              AppConstants.parseInt(b['product_id']) == pid &&
+              AppConstants.parseInt(b['variation_id']) == vid,
+        );
+  }
+
+  Future<void> _removeItemAt(int idx) async {
+    if (_isBusy || idx < 0 || idx >= _items.length) return;
+    final remaining = List<Map<String, dynamic>>.from(_items)..removeAt(idx);
+    await _recalculateWithItems(remaining);
+  }
+
+  Future<void> _removeAllUnavailable() async {
+    if (_isBusy) return;
+    final remaining = _items.where((it) {
+      if (_isOnlineBaseItem(it)) return true;
+      return _matchInsufficient(it) == null;
+    }).toList();
+    if (remaining.length == _items.length) return;
+    await _recalculateWithItems(remaining);
+  }
+
+  Future<void> _recalculateWithItems(
+    List<Map<String, dynamic>> remaining,
+  ) async {
+    setState(() => _isBusy = true);
+    try {
+      final recalculated = await OrderService.recalculateOfflineOrder(
+        order: _order,
+        nextItems: remaining,
+      );
+      if (!mounted) return;
+      final remainingKeys = remaining
+          .map((it) =>
+              '${AppConstants.parseInt(it['product_id'])}:${AppConstants.parseInt(it['variation_id'])}')
+          .toSet();
+      setState(() {
+        _order = recalculated;
+        _items = (recalculated['items'] as List?)
+                ?.whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList() ??
+            [];
+        _insufficientItems = _insufficientItems
+            .where((ins) => remainingKeys
+                .contains('${ins.productId}:${ins.variationId ?? 0}'))
+            .toList();
+        _hasEdits = true;
+        _isBusy = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _saveChanges({required bool retrySync}) async {
+    final uuid = _order['client_order_uuid']?.toString() ?? '';
+    if (uuid.isEmpty) return;
+    setState(() => _isBusy = true);
+    final bizId = await AuthService.instance.getBusinessId();
+    if (_items.isEmpty) {
+      await OrderSqlite.instance.clearOfflineOrderByUuid(
+        uuid,
+        businessId: bizId,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await widget.onSaved();
+      return;
+    }
+
+    await OrderSqlite.instance.updateOfflineOrderAfterItemRemoval(
+      clientOrderUuid: uuid,
+      updatedOrder: _order,
+      businessId: bizId,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    if (retrySync) {
+      await widget.onRetrySingleOrder(_order);
+    } else {
+      await widget.onSaved();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Order updated with recalculated totals. Click Sync Pending to retry synchronization.',
+            ),
+            backgroundColor: AppConstants.posGreen,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final syncStatus = _order['sync_status']?.toString() ?? 'pending';
+    final isOutOfStock = syncStatus == 'out_of_stock';
+    final isOmitted = syncStatus == 'omitted_order_closed' ||
+        syncStatus == 'omitted_subterminal_modified' ||
+        syncStatus == 'omitted_table_occupied';
+    final omittedMap = _order['omitted_changes'] is Map
+        ? Map<String, dynamic>.from(_order['omitted_changes'] as Map)
+        : null;
+    final addedList = (omittedMap?['added_items'] is List)
+        ? (omittedMap!['added_items'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final subtotal = AppConstants.parseDouble(_order['subtotal']);
+    final discAmt = AppConstants.parseDouble(_order['discount_amount']);
+    final couponAmt = AppConstants.parseDouble(_order['coupon_discount_amount']);
+    final taxAmt = AppConstants.parseDouble(_order['tax_amount']);
+    final total = AppConstants.parseDouble(
+      _order['payable_amount'] ?? _order['grand_total'] ?? _order['total_amount'],
+    );
+    final hasRemovableUnavailable =
+        _items.any((it) => _matchInsufficient(it) != null && !_isOnlineBaseItem(it));
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 580, maxHeight: 740),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _order['offline_order_number']?.toString() ??
+                          _order['order_number']?.toString() ??
+                          'Offline Order',
+                      style: GoogleFonts.inter(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  _SyncStatusChip(status: _hasEdits ? 'pending' : syncStatus),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: _isBusy ? null : () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${_order['order_type']} • ${_order['order_status']} • Payment: ${_order['payment_method'] ?? 'Cash'}'
+                '${_order['table_name'] != null ? ' • Table: ${_order['table_name']}' : ''}',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppConstants.posTextMedium,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isOutOfStock) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 18,
+                                color: AppConstants.posRed,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _insufficientItems.isNotEmpty
+                                      ? 'Out of Stock – Please Update Order. Remove unavailable product(s) below to recalculate totals before retrying synchronization.'
+                                      : 'Order updated! Click Save & Retry Sync to synchronize this order.',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: AppConstants.posRed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (hasRemovableUnavailable)
+                                TextButton(
+                                  onPressed: _isBusy ? null : _removeAllUnavailable,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppConstants.posRed,
+                                  ),
+                                  child: const Text('Remove All Unavailable'),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ] else if ((_order['sync_error']?.toString() ?? '')
+                          .isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Text(
+                            _order['sync_error'].toString(),
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: AppConstants.posRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (isOmitted &&
+                          (addedList.isNotEmpty || omittedMap != null)) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Omitted Changes (Primary POS)',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              if (addedList.isNotEmpty)
+                                for (final a in addedList)
+                                  Text(
+                                    '+ ${a['quantity'] ?? 1} x ${a['product_name'] ?? 'Item'} (${formatCurrency(AppConstants.parseDouble(a['price']))})',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppConstants.posTextDark,
+                                    ),
+                                  ),
+                              if ((omittedMap?['target_order_status']
+                                          ?.toString() ??
+                                      '')
+                                  .isNotEmpty)
+                                Text(
+                                  'Offline Status: ${omittedMap!['target_order_status']} • Offline Total: ${formatCurrency(AppConstants.parseDouble(omittedMap['offline_grand_total']))}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: AppConstants.posTextMedium,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const Divider(height: 20),
+                      if (_items.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              'No remaining products. Saving will remove this empty offline order.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: AppConstants.posTextMedium,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        for (int idx = 0; idx < _items.length; idx++) ...[
+                          if (idx > 0) const Divider(height: 12),
+                          Builder(
+                            builder: (_) {
+                              final it = _items[idx];
+                              final qty = AppConstants.parseInt(it['quantity'], 1);
+                              final price = AppConstants.parseDouble(it['price']);
+                              final ins = _matchInsufficient(it);
+                              final isBase = _isOnlineBaseItem(it);
+                              final canRemove = isOutOfStock && !isBase;
+
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$qty x ${it['product_name'] ?? 'Product'}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: ins != null
+                                                ? AppConstants.posRed
+                                                : AppConstants.posTextDark,
+                                          ),
+                                        ),
+                                        if (ins != null)
+                                          Text(
+                                            'Out of Stock (Req: ${ins.requestedStock}, Avail: ${ins.availableStock})',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppConstants.posRed,
+                                            ),
+                                          )
+                                        else if (isBase)
+                                          Text(
+                                            'Already kitchened-in (Online Mode)',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: AppConstants.posGreenDark,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    formatCurrency(price * qty),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (canRemove) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      tooltip: 'Remove product',
+                                      onPressed: _isBusy
+                                          ? null
+                                          : () => _removeItemAt(idx),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline_rounded,
+                                        color: AppConstants.posRed,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Subtotal',
+                      style: GoogleFonts.inter(
+                          fontSize: 12.5, color: AppConstants.posTextMedium)),
+                  Text(formatCurrency(subtotal),
+                      style: GoogleFonts.inter(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ],
+              ),
+              if (discAmt > 0)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Discount',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5, color: AppConstants.posTextMedium)),
+                    Text('- ${formatCurrency(discAmt)}',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.posGreenDark)),
+                  ],
+                ),
+              if (couponAmt > 0)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Coupon Discount',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5, color: AppConstants.posTextMedium)),
+                    Text('- ${formatCurrency(couponAmt)}',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.posGreenDark)),
+                  ],
+                ),
+              if (taxAmt > 0)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Tax',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5, color: AppConstants.posTextMedium)),
+                    Text('+ ${formatCurrency(taxAmt)}',
+                        style: GoogleFonts.inter(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Total Amount',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    formatCurrency(total),
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.posGreenDark,
+                    ),
+                  ),
+                ],
+              ),
+              if (isOutOfStock || _hasEdits) ...[
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed:
+                          (_isBusy || (!_hasEdits && _insufficientItems.isNotEmpty))
+                              ? null
+                              : () => _saveChanges(retrySync: false),
+                      child: const Text('Save Order'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed:
+                          (_isBusy || (!_hasEdits && _insufficientItems.isNotEmpty))
+                              ? null
+                              : () => _saveChanges(retrySync: true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.posGreen,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.sync_rounded, size: 17),
+                      label: const Text('Save & Retry Sync'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

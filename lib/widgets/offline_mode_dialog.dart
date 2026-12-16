@@ -14,6 +14,7 @@ Future<void> showSwitchPosModeDialog(
   final isOffline = AppModeController.instance.isOfflineMode;
   final pendingCount = AppModeController.instance.pendingQueueCount.value;
   final failedCount = AppModeController.instance.failedQueueCount.value;
+  final outOfStockCount = AppModeController.instance.outOfStockQueueCount.value;
   final omittedCount = AppModeController.instance.omittedConflictCount.value;
 
   final chosenMode = await showDialog<PosConnectionMode>(
@@ -24,6 +25,7 @@ Future<void> showSwitchPosModeDialog(
       currentlyOffline: isOffline,
       pendingCount: pendingCount,
       failedCount: failedCount,
+      outOfStockCount: outOfStockCount,
       omittedCount: omittedCount,
     ),
   );
@@ -73,7 +75,9 @@ Future<void> showSwitchPosModeDialog(
       return;
     }
 
-    if (report.omittedCount > 0 || report.failedCount > 0) {
+    if (report.omittedCount > 0 ||
+        report.failedCount > 0 ||
+        report.outOfStockCount > 0) {
       await showDialog<void>(
         context: context,
         barrierColor: Colors.black.withValues(alpha: 0.5),
@@ -117,8 +121,9 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasOmitted = report.omittedCount > 0;
+    final hasOutOfStock = report.outOfStockCount > 0;
     final hasFailed = report.failedCount > 0;
-    final isErrorOnly = !hasOmitted && hasFailed;
+    final isErrorOnly = !hasOmitted && (hasFailed || hasOutOfStock);
 
     final headerBg =
         isErrorOnly ? AppConstants.posRedLight : const Color(0xFFFFFBEB);
@@ -154,9 +159,11 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                   : Icons.warning_amber_rounded,
               accentColor: accentColor,
               title: 'Online Sync Complete with Notices',
-              subtitle: hasOmitted
-                  ? 'POS switched Online. Conflicting orders were kept locally.'
-                  : 'POS switched Online. Some orders need attention.',
+              subtitle: hasOutOfStock
+                  ? 'Please update affected Out of Stock order(s) before retrying synchronization.'
+                  : (hasOmitted
+                      ? 'POS switched Online. Conflicting orders were kept locally.'
+                      : 'POS switched Online. Some orders need attention.'),
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -198,6 +205,21 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                             ),
                           ),
                         ],
+                        if (hasOutOfStock) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SyncCountCard(
+                              icon: Icons.inventory_2_outlined,
+                              label: 'Unsynced (Out of Stock)',
+                              count: report.outOfStockCount,
+                              subtitle: 'update order to retry',
+                              background: AppConstants.posRedLight,
+                              border: const Color(0xFFFECACA),
+                              accentColor: AppConstants.posRed,
+                              valueColor: AppConstants.posRed,
+                            ),
+                          ),
+                        ],
                         if (hasFailed) ...[
                           const SizedBox(width: 10),
                           Expanded(
@@ -217,6 +239,61 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (report.outOfStockOrders.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Out of Stock – Please Update Order (${report.outOfStockOrders.length})',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppConstants.posRed,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Open affected orders in Offline Sales History to remove unavailable products and recalculate totals before retrying.',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: const Color(0xFF7F1D1D),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (final oos in report.outOfStockOrders.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  '• ${oos.orderNumber}: ${oos.insufficientItems.map((i) => '${i.displayName} (Req ${i.requestedStock}, Avail ${i.availableStock})').join(', ')}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppConstants.posTextDark,
+                                  ),
+                                ),
+                              ),
+                            if (report.outOfStockOrders.length > 5)
+                              Text(
+                                '+ ${report.outOfStockOrders.length - 5} more affected order(s)',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConstants.posRed,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (report.message.trim().isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -567,9 +644,17 @@ class _OmittedOrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeLabel = item.occupiedByOrder.isNotEmpty
-        ? 'Live: ${item.occupiedByOrder}'
-        : 'Occupied';
+    final badgeLabel = item.isOrderClosed
+        ? 'Closed Online'
+        : (item.conflictType == 'subterminal_modified'
+            ? 'Modified Online'
+            : (item.occupiedByOrder.isNotEmpty
+                ? 'Live: ${item.occupiedByOrder}'
+                : 'Occupied'));
+    final addedRaw = item.omittedChanges?['added_items'];
+    final addedList = addedRaw is List
+        ? addedRaw.whereType<Map>().toList()
+        : const <Map>[];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -658,6 +743,54 @@ class _OmittedOrderTile extends StatelessWidget {
                   height: 1.35,
                   color: const Color(0xFF78350F),
                 ),
+              ),
+            ),
+          ],
+          if (addedList.isNotEmpty || item.omittedChanges != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 24),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Omitted Changes:',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF92400E),
+                    ),
+                  ),
+                  if (addedList.isNotEmpty)
+                    Text(
+                      addedList
+                          .map((a) =>
+                              '+ ${a['quantity'] ?? 1}x ${a['product_name'] ?? 'Item'}')
+                          .join(', '),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                  if ((item.omittedChanges?['target_order_status']
+                              ?.toString() ??
+                          '')
+                      .isNotEmpty)
+                    Text(
+                      'Offline Status: ${item.omittedChanges!['target_order_status']}',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppConstants.posTextMedium,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -803,18 +936,20 @@ class _SwitchPosModeDialog extends StatelessWidget {
   final bool currentlyOffline;
   final int pendingCount;
   final int failedCount;
+  final int outOfStockCount;
   final int omittedCount;
 
   const _SwitchPosModeDialog({
     required this.currentlyOffline,
     required this.pendingCount,
     required this.failedCount,
+    this.outOfStockCount = 0,
     required this.omittedCount,
   });
 
   @override
   Widget build(BuildContext context) {
-    final queuedTotal = pendingCount + failedCount;
+    final queuedTotal = pendingCount + failedCount + outOfStockCount;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       backgroundColor: Colors.white,
@@ -1197,6 +1332,13 @@ class _OfflineSyncProgressDialogState
                       border: AppConstants.posGreenBorder,
                       textColor: AppConstants.posGreenDark,
                     ),
+                    if (_progress.outOfStockOrders > 0)
+                      _ProgressStatPill(
+                        label: 'Out of Stock: ${_progress.outOfStockOrders}',
+                        background: AppConstants.posRedLight,
+                        border: const Color(0xFFFECACA),
+                        textColor: AppConstants.posRed,
+                      ),
                     if (_progress.omittedOrders > 0)
                       _ProgressStatPill(
                         label: 'Omitted: ${_progress.omittedOrders}',

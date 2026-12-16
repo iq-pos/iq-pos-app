@@ -2360,6 +2360,13 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         });
       }
 
+      final itemTaxBreakdowns = _pricing.itemTaxBreakdowns;
+      final itemTb = idx < itemTaxBreakdowns.length ? itemTaxBreakdowns[idx] : null;
+      final bool hasProdTax = itemTb != null &&
+          itemTb.source == 'product_wise' &&
+          itemTb.productTaxEnabled &&
+          itemTb.totalTaxAmount > 0;
+
       out.add(
         ReceiptItem(
           cartItemId: idx,
@@ -2371,6 +2378,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           lineTotal: i.total,
           comboItems: combos,
           selectedModifiers: mods,
+          productTaxAmount: hasProdTax ? itemTb.totalTaxAmount : 0.0,
+          hasProductBasedTax: hasProdTax,
         ),
       );
     }

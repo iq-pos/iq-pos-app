@@ -27,16 +27,22 @@ class OrderReceiptDisplaySettings {
   final bool showUserRole;
   final bool showCustomerName;
   final bool showProductWithModifier;
+  final bool showProductTaxInSummary;
+  final bool productWiseTaxPrint;
 
   const OrderReceiptDisplaySettings({
     this.showUserName = false,
     this.showUserRole = false,
     this.showCustomerName = false,
     this.showProductWithModifier = false,
+    this.showProductTaxInSummary = false,
+    this.productWiseTaxPrint = false,
   });
 
   /// User Role can only appear alongside User Name.
   bool get effectiveShowUserRole => showUserName && showUserRole;
+  bool get effectiveShowProductTaxInSummary =>
+      showProductTaxInSummary || productWiseTaxPrint;
 }
 
 /// Local terminal configuration for thermal product labels (`30×50 mm` /
@@ -171,6 +177,10 @@ class SettingsService {
       'configured_receipt_show_customer_name';
   static const String prefReceiptShowProductWithModifierKey =
       'configured_receipt_show_product_with_modifier';
+  static const String prefReceiptShowProductTaxInSummaryKey =
+      'configured_receipt_show_product_tax_in_summary';
+  static const String prefReceiptProductWiseTaxPrintKey =
+      'configured_receipt_product_wise_tax_print';
 
   // ── Label Printing & Barcode Label Printing Configuration Keys (Local Only) ─
   static const String prefLabelShowModifiersKey =
@@ -3917,11 +3927,21 @@ class SettingsService {
       'receipt_show_product_with_modifier',
       prefReceiptShowProductWithModifierKey,
     );
+    final showProductTaxInSummary = await _readLocalBool(
+      'receipt_show_product_tax_in_summary',
+      prefReceiptShowProductTaxInSummaryKey,
+    );
+    final productWiseTaxPrint = await _readLocalBool(
+      'receipt_product_wise_tax_print',
+      prefReceiptProductWiseTaxPrintKey,
+    );
     return OrderReceiptDisplaySettings(
       showUserName: showUserName,
       showUserRole: showUserName && rawShowRole,
       showCustomerName: showCustomerName,
       showProductWithModifier: showProductWithModifier,
+      showProductTaxInSummary: showProductTaxInSummary,
+      productWiseTaxPrint: productWiseTaxPrint,
     );
   }
 
@@ -3931,6 +3951,8 @@ class SettingsService {
     required bool showUserRole,
     required bool showCustomerName,
     bool? showProductWithModifier,
+    bool? showProductTaxInSummary,
+    bool? productWiseTaxPrint,
   }) async {
     final effectiveRole = showUserName && showUserRole;
     SharedPreferences? prefs;
@@ -3962,6 +3984,22 @@ class SettingsService {
         'receipt_show_product_with_modifier',
         prefReceiptShowProductWithModifierKey,
         showProductWithModifier,
+      );
+    }
+    if (showProductTaxInSummary != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_show_product_tax_in_summary',
+        prefReceiptShowProductTaxInSummaryKey,
+        showProductTaxInSummary,
+      );
+    }
+    if (productWiseTaxPrint != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_product_wise_tax_print',
+        prefReceiptProductWiseTaxPrintKey,
+        productWiseTaxPrint,
       );
     }
     syncRevision.value++;

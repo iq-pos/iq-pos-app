@@ -8,6 +8,7 @@ import '../models/product_variation_model.dart';
 import '../models/stock_record_model.dart';
 import '../utils/api_error_helper.dart';
 import 'auth_service.dart';
+import 'order_service.dart';
 import 'terminal_service.dart';
 
 /// Client API wrapper for centralized `/api/stocks` endpoints.
@@ -256,4 +257,231 @@ class StockService {
     }
     return payload;
   }
+
+  /// Extracts ONLY the net-new items requiring stock validation before offline -> online sync:
+  /// - Cancelled orders require no stock validation.
+  /// - Existing online Dine-In orders (`server_order_id > 0`) validate ONLY newly added
+  ///   offline items (`offline_added_items` or `items - base_items`), excluding items
+  ///   already kitchened-in in Online Mode.
+  /// - New Offline Dine-In and Quick Sale orders validate all their items.
+  static List<Map<String, dynamic>> extractItemsRequiringOfflineSyncValidation(
+    Map<String, dynamic> orderMap,
+  ) {
+    final status = orderMap['order_status']?.toString().trim() ?? '';
+    if (status == 'Cancelled' || status == 'Canceled') {
+      return const [];
+    }
+
+    final rawItems = (orderMap['items'] as List?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final serverOrderId = AppConstants.parseInt(
+      orderMap['server_order_id'] ?? orderMap['base_server_order_id'],
+    );
+    if (serverOrderId > 0) {
+      if (orderMap['offline_added_items'] is List) {
+        return (orderMap['offline_added_items'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+      if (orderMap['base_items'] is List) {
+        return OrderService.computeOfflineAddedItemsPublic(
+          orderMap['base_items'],
+          rawItems,
+        );
+      }
+      return const [];
+    }
+    return rawItems;
+  }
+
+  /// Calls `POST /api/stocks/validate-offline-sync` to validate pending offline orders
+  /// individually against the latest live `stocks` table before synchronization.
+  Future<OfflineSyncBatchStockValidationResult> validateOfflineSyncOrders(
+    List<Map<String, dynamic>> orders, {
+    int? locationId,
+    http.Client? httpClient,
+  }) async {
+    if (orders.isEmpty) {
+      return const OfflineSyncBatchStockValidationResult(
+        success: true,
+        resultsByUuid: {},
+      );
+    }
+
+    final user = await AuthService.instance.getStoredUser();
+    final businessId = user?.businessId ?? '';
+    final resolvedLocId =
+        locationId ?? await AuthService.instance.getLocationId();
+    if (businessId.isEmpty || resolvedLocId == null || resolvedLocId <= 0) {
+      return const OfflineSyncBatchStockValidationResult(
+        success: true,
+        apiSkipped: true,
+        resultsByUuid: {},
+      );
+    }
+
+    final compactOrders = <Map<String, dynamic>>[];
+    for (final ord in orders) {
+      final uuid = ord['client_order_uuid']?.toString().trim() ?? '';
+      if (uuid.isEmpty) continue;
+      final itemsToCheck = extractItemsRequiringOfflineSyncValidation(ord);
+      compactOrders.add({
+        'client_order_uuid': uuid,
+        'order_number':
+            ord['offline_order_number'] ?? ord['order_number'] ?? '',
+        'order_status': ord['order_status'] ?? 'Completed',
+        if (ord['server_order_id'] != null)
+          'server_order_id': ord['server_order_id'],
+        if (ord['location_id'] != null) 'location_id': ord['location_id'],
+        'validation_items': itemsToCheck
+            .map((it) => {
+                  'product_id': it['product_id'],
+                  if (it['variation_id'] != null)
+                    'variation_id': it['variation_id'],
+                  'quantity': AppConstants.parseInt(it['quantity'], 1),
+                  if (it['product_name'] != null)
+                    'product_name': it['product_name'],
+                  if (it['variation_label'] != null)
+                    'variation_label': it['variation_label'],
+                })
+            .toList(),
+      });
+    }
+
+    if (compactOrders.isEmpty) {
+      return const OfflineSyncBatchStockValidationResult(
+        success: true,
+        resultsByUuid: {},
+      );
+    }
+
+    final activeClient = httpClient ?? client;
+    try {
+      final headers = await AuthService.instance.getAuthHeaders(isJson: true);
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}${AppConstants.validateOfflineSyncStocksEndpoint}',
+      );
+      final response = await activeClient
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'business_id': businessId,
+              'location_id': resolvedLocId,
+              'orders': compactOrders,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        return const OfflineSyncBatchStockValidationResult(
+          success: true,
+          apiSkipped: true,
+          resultsByUuid: {},
+        );
+      }
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true) {
+        if (body['results'] is! List) {
+          return const OfflineSyncBatchStockValidationResult(
+            success: true,
+            apiSkipped: true,
+            resultsByUuid: {},
+          );
+        }
+        final byUuid = <String, OfflineSyncOrderStockStatus>{};
+        for (final raw in (body['results'] as List)) {
+          if (raw is! Map) continue;
+          final parsed = OfflineSyncOrderStockStatus.fromJson(
+            Map<String, dynamic>.from(raw),
+          );
+          if (parsed.clientOrderUuid.isNotEmpty) {
+            byUuid[parsed.clientOrderUuid] = parsed;
+          }
+        }
+        return OfflineSyncBatchStockValidationResult(
+          success: true,
+          resultsByUuid: byUuid,
+        );
+      }
+
+      return OfflineSyncBatchStockValidationResult(
+        success: false,
+        networkError: response.statusCode >= 500,
+        message: body['message']?.toString() ??
+            'Stock validation failed before synchronization.',
+        resultsByUuid: const {},
+      );
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return OfflineSyncBatchStockValidationResult(
+        success: false,
+        networkError: true,
+        message: err['message']?.toString() ??
+            'Unable to validate stock availability. Please check your connection.',
+        resultsByUuid: const {},
+      );
+    }
+  }
+}
+
+class OfflineSyncOrderStockStatus {
+  final String clientOrderUuid;
+  final bool valid;
+  final String status;
+  final List<StockValidationInsufficientItem> insufficientItems;
+  final String? message;
+
+  const OfflineSyncOrderStockStatus({
+    required this.clientOrderUuid,
+    required this.valid,
+    required this.status,
+    this.insufficientItems = const [],
+    this.message,
+  });
+
+  factory OfflineSyncOrderStockStatus.fromJson(Map<String, dynamic> json) {
+    final rawIns = json['insufficient_items'];
+    final items = <StockValidationInsufficientItem>[];
+    if (rawIns is List) {
+      for (final r in rawIns) {
+        if (r is Map) {
+          items.add(
+            StockValidationInsufficientItem.fromJson(
+              Map<String, dynamic>.from(r),
+            ),
+          );
+        }
+      }
+    }
+    return OfflineSyncOrderStockStatus(
+      clientOrderUuid: json['client_order_uuid']?.toString() ?? '',
+      valid: json['valid'] == true,
+      status: json['status']?.toString() ?? (json['valid'] == true ? 'valid' : 'out_of_stock'),
+      insufficientItems: items,
+      message: json['message']?.toString(),
+    );
+  }
+}
+
+class OfflineSyncBatchStockValidationResult {
+  final bool success;
+  final bool apiSkipped;
+  final bool networkError;
+  final String? message;
+  final Map<String, OfflineSyncOrderStockStatus> resultsByUuid;
+
+  const OfflineSyncBatchStockValidationResult({
+    required this.success,
+    this.apiSkipped = false,
+    this.networkError = false,
+    this.message,
+    required this.resultsByUuid,
+  });
 }

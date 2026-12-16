@@ -14,6 +14,8 @@ import 'auth_service.dart';
 import 'cash_float_service.dart';
 import 'settings_service.dart';
 import 'socket_service.dart';
+import 'stock_service.dart';
+import '../models/stock_record_model.dart';
 
 class OfflineSyncProgress {
   final String stage;
@@ -21,6 +23,7 @@ class OfflineSyncProgress {
   final int processedOrders;
   final int syncedOrders;
   final int omittedOrders;
+  final int outOfStockOrders;
   final int failedOrders;
   final String message;
 
@@ -30,6 +33,7 @@ class OfflineSyncProgress {
     required this.processedOrders,
     required this.syncedOrders,
     required this.omittedOrders,
+    this.outOfStockOrders = 0,
     required this.failedOrders,
     required this.message,
   });
@@ -45,6 +49,9 @@ class OfflineOmittedOrderInfo {
   final String tableName;
   final String occupiedByOrder;
   final String error;
+  final bool isOrderClosed;
+  final String? conflictType;
+  final Map<String, dynamic>? omittedChanges;
 
   const OfflineOmittedOrderInfo({
     required this.clientOrderUuid,
@@ -53,6 +60,29 @@ class OfflineOmittedOrderInfo {
     required this.tableName,
     required this.occupiedByOrder,
     required this.error,
+    this.isOrderClosed = false,
+    this.conflictType,
+    this.omittedChanges,
+  });
+}
+
+class OfflineOutOfStockOrderInfo {
+  final String clientOrderUuid;
+  final String orderNumber;
+  final int tableId;
+  final String tableName;
+  final String orderType;
+  final double grandTotal;
+  final List<StockValidationInsufficientItem> insufficientItems;
+
+  const OfflineOutOfStockOrderInfo({
+    required this.clientOrderUuid,
+    required this.orderNumber,
+    this.tableId = 0,
+    this.tableName = '',
+    this.orderType = 'QuickSale',
+    this.grandTotal = 0.0,
+    this.insufficientItems = const [],
   });
 }
 
@@ -62,10 +92,12 @@ class OfflineSyncReport {
   final bool switchedToOnline;
   final int syncedCount;
   final int omittedCount;
+  final int outOfStockCount;
   final int failedCount;
   final int removedLocalCount;
   final int remainingPendingCount;
   final List<OfflineOmittedOrderInfo> omittedOrders;
+  final List<OfflineOutOfStockOrderInfo> outOfStockOrders;
   final String message;
 
   const OfflineSyncReport({
@@ -74,12 +106,17 @@ class OfflineSyncReport {
     required this.switchedToOnline,
     this.syncedCount = 0,
     this.omittedCount = 0,
+    this.outOfStockCount = 0,
     this.failedCount = 0,
     this.removedLocalCount = 0,
     this.remainingPendingCount = 0,
     this.omittedOrders = const [],
+    this.outOfStockOrders = const [],
     this.message = '',
   });
+
+  int get unsyncedCount =>
+      outOfStockCount + omittedCount + failedCount + remainingPendingCount;
 }
 
 /// Orchestrates manual Offline -> Online synchronization in controlled batches:
@@ -183,6 +220,7 @@ class OfflineSyncService {
   /// to Online Mode (or triggers manual retry sync from Offline Sales History).
   Future<OfflineSyncReport> synchronizeAndSwitchOnline({
     bool retryFailedOrders = true,
+    bool retryOutOfStockOrders = true,
     bool switchModeOnSuccess = true,
     int chunkSize = 50,
     void Function(OfflineSyncProgress)? onProgress,
@@ -250,9 +288,13 @@ class OfflineSyncService {
         businessId: bizId,
       );
       final initialFailed = countsBefore['failed'] ?? 0;
+      final initialOutOfStock = countsBefore['out_of_stock'] ?? 0;
 
       if (retryFailedOrders && initialFailed > 0) {
         await _resetFailedOrdersToPending(bizId);
+      }
+      if (retryOutOfStockOrders && initialOutOfStock > 0) {
+        await _resetOutOfStockOrdersToPending(bizId);
       }
 
       if (!SocketService.instance.isConnected) {
@@ -291,21 +333,110 @@ class OfflineSyncService {
         );
       }
 
-      final totalEligible =
-          (countsBefore['pending'] ?? 0) + (retryFailedOrders ? initialFailed : 0);
+      final totalEligible = (countsBefore['pending'] ?? 0) +
+          (retryFailedOrders ? initialFailed : 0) +
+          (retryOutOfStockOrders ? initialOutOfStock : 0);
       final safeChunk = chunkSize.clamp(1, 100);
 
       final confirmedSyncedUuids = <String>[];
       final kdsEligibleUuids = <String>{};
       final omittedInfos = <OfflineOmittedOrderInfo>[];
+      final outOfStockInfos = <OfflineOutOfStockOrderInfo>[];
       int processed = 0;
       int syncedCount = 0;
       int omittedCount = 0;
+      int outOfStockCount = 0;
       int failedCount = 0;
       bool transportLost = false;
       String? abortError;
 
-      while (true) {
+      // 3A. Pre-sync per-order stock validation against the live `stocks` table
+      // before uploading pending batches (excludes already online-kitchened-in items).
+      final pendingSnapshot = await OrderSqlite.instance.getPendingOrdersForSync(
+        businessId: bizId,
+        limit: 5000,
+        statuses: const ['pending'],
+      );
+      if (pendingSnapshot.isNotEmpty) {
+        emitProgress(
+          OfflineSyncProgress(
+            stage: 'stock_check',
+            totalOrders: totalEligible > 0 ? totalEligible : pendingSnapshot.length,
+            processedOrders: 0,
+            syncedOrders: 0,
+            omittedOrders: 0,
+            outOfStockOrders: 0,
+            failedOrders: 0,
+            message:
+                'Validating stock availability for ${pendingSnapshot.length} pending order(s)...',
+          ),
+        );
+        const valBatchLimit = 500;
+        for (int i = 0; i < pendingSnapshot.length; i += valBatchLimit) {
+          final slice = pendingSnapshot.sublist(
+            i,
+            (i + valBatchLimit).clamp(0, pendingSnapshot.length),
+          );
+          final valRes = await StockService.instance.validateOfflineSyncOrders(
+            slice,
+            httpClient: client,
+          );
+          if (valRes.networkError) {
+            transportLost = true;
+            abortError = valRes.message;
+            break;
+          }
+          if (!valRes.apiSkipped && valRes.resultsByUuid.isNotEmpty) {
+            for (final rawOrd in slice) {
+              final uuid = rawOrd['client_order_uuid']?.toString() ?? '';
+              if (uuid.isEmpty) continue;
+              final st = valRes.resultsByUuid[uuid];
+              if (st != null && !st.valid) {
+                final insListJson = st.insufficientItems
+                    .map((it) => {
+                          'product_id': it.productId,
+                          if (it.variationId != null)
+                            'variation_id': it.variationId,
+                          'product_name': it.productName,
+                          if (it.variationLabel != null)
+                            'variation_label': it.variationLabel,
+                          if (it.sku != null) 'sku': it.sku,
+                          'requested_stock': it.requestedStock,
+                          'available_stock': it.availableStock,
+                          'reason': it.reason,
+                        })
+                    .toList();
+                await OrderSqlite.instance.updateOrderSyncOutcome(
+                  clientOrderUuid: uuid,
+                  syncStatus: 'out_of_stock',
+                  syncError: 'Out of Stock – Please Update Order',
+                  businessId: bizId,
+                  payloadPatch: {'insufficient_items': insListJson},
+                );
+                outOfStockInfos.add(
+                  OfflineOutOfStockOrderInfo(
+                    clientOrderUuid: uuid,
+                    orderNumber: rawOrd['offline_order_number']?.toString() ??
+                        rawOrd['order_number']?.toString() ??
+                        'ORD-OFF',
+                    tableId: AppConstants.parseInt(rawOrd['table_id']),
+                    tableName: rawOrd['table_name']?.toString() ?? '',
+                    orderType: rawOrd['order_type']?.toString() ?? 'QuickSale',
+                    grandTotal: AppConstants.parseDouble(
+                      rawOrd['payable_amount'] ?? rawOrd['grand_total'],
+                    ),
+                    insufficientItems: st.insufficientItems,
+                  ),
+                );
+                outOfStockCount++;
+                processed++;
+              }
+            }
+          }
+        }
+      }
+
+      while (!transportLost) {
         final chunk = await OrderSqlite.instance.getPendingOrdersForSync(
           businessId: bizId,
           limit: safeChunk,
@@ -320,6 +451,7 @@ class OfflineSyncService {
             processedOrders: processed,
             syncedOrders: syncedCount,
             omittedOrders: omittedCount,
+            outOfStockOrders: outOfStockCount,
             failedOrders: failedCount,
             message:
                 'Uploading orders (${processed + 1}–${processed + chunk.length})...',
@@ -337,6 +469,7 @@ class OfflineSyncService {
                   if (bizId.isNotEmpty) 'business_id': bizId,
                   'shift_id_map': shiftIdMap,
                   'reference_now_ms': DateTime.now().millisecondsSinceEpoch,
+                  'validate_stock': true,
                   'orders': chunk,
                 }),
               )
@@ -399,13 +532,58 @@ class OfflineSyncService {
                 kdsEligibleUuids.add(uuid);
               }
               syncedCount++;
+            } else if (st == 'out_of_stock') {
+              final rawIns = outcome?['insufficient_items'] as List? ?? const [];
+              final parsedIns = rawIns
+                  .whereType<Map>()
+                  .map((e) => StockValidationInsufficientItem.fromJson(
+                        Map<String, dynamic>.from(e),
+                      ))
+                  .toList();
+              await OrderSqlite.instance.updateOrderSyncOutcome(
+                clientOrderUuid: uuid,
+                syncStatus: 'out_of_stock',
+                syncError: 'Out of Stock – Please Update Order',
+                businessId: bizId,
+                payloadPatch: {
+                  'insufficient_items': rawIns,
+                },
+              );
+              outOfStockInfos.add(
+                OfflineOutOfStockOrderInfo(
+                  clientOrderUuid: uuid,
+                  orderNumber: rawOrd['offline_order_number']?.toString() ??
+                      rawOrd['order_number']?.toString() ??
+                      'ORD-OFF',
+                  tableId: AppConstants.parseInt(rawOrd['table_id']),
+                  tableName: rawOrd['table_name']?.toString() ?? '',
+                  orderType: rawOrd['order_type']?.toString() ?? 'QuickSale',
+                  grandTotal: AppConstants.parseDouble(
+                    rawOrd['payable_amount'] ?? rawOrd['grand_total'],
+                  ),
+                  insufficientItems: parsedIns,
+                ),
+              );
+              outOfStockCount++;
             } else if (st == 'omitted_table_occupied' ||
-                st == 'omitted_subterminal_modified') {
+                st == 'omitted_subterminal_modified' ||
+                st == 'omitted_order_closed') {
+              final isClosed = st == 'omitted_order_closed' ||
+                  outcome?['order_closed'] == true;
               final isSubMod = st == 'omitted_subterminal_modified';
+              final conflictType = outcome?['conflict_type']?.toString() ??
+                  (isClosed
+                      ? 'order_closed'
+                      : (isSubMod ? 'subterminal_modified' : 'table_occupied'));
+              final rawOmittedChanges = outcome?['omitted_changes'] is Map
+                  ? Map<String, dynamic>.from(outcome!['omitted_changes'] as Map)
+                  : _fallbackOmittedChangesMap(rawOrd);
               final err = outcome?['error']?.toString() ??
-                  (isSubMod
-                      ? 'Order was already modified online by another terminal.'
-                      : 'Table is currently occupied by another active order.');
+                  (isClosed
+                      ? 'Order is already closed online. Offline changes were omitted.'
+                      : (isSubMod
+                          ? 'Order was already modified online by another terminal.'
+                          : 'Table is currently occupied by another active order.'));
               await OrderSqlite.instance.updateOrderSyncOutcome(
                 clientOrderUuid: uuid,
                 syncStatus: st,
@@ -414,6 +592,10 @@ class OfflineSyncService {
                     : null,
                 syncError: err,
                 businessId: bizId,
+                payloadPatch: {
+                  'conflict_type': conflictType,
+                  'omitted_changes': rawOmittedChanges,
+                },
               );
               omittedInfos.add(
                 OfflineOmittedOrderInfo(
@@ -430,6 +612,9 @@ class OfflineSyncService {
                   occupiedByOrder:
                       outcome?['occupied_by_order']?.toString() ?? '',
                   error: err,
+                  isOrderClosed: isClosed,
+                  conflictType: conflictType,
+                  omittedChanges: rawOmittedChanges,
                 ),
               );
               omittedCount++;
@@ -539,6 +724,7 @@ class OfflineSyncService {
             processedOrders: processed,
             syncedOrders: syncedCount,
             omittedOrders: omittedCount,
+            outOfStockOrders: outOfStockCount,
             failedOrders: failedCount,
             message: 'Refreshing products, tables, cash register & settings...',
           ),
@@ -557,14 +743,28 @@ class OfflineSyncService {
         await AppModeController.instance.setOfflineMode();
       }
 
-      final ok = !transportLost && remainingPending == 0 && failedCount == 0;
+      final unsyncedTotal =
+          outOfStockCount + omittedCount + failedCount + remainingPending;
+      final ok = !transportLost &&
+          remainingPending == 0 &&
+          failedCount == 0 &&
+          outOfStockCount == 0;
       String summaryMsg;
       if (transportLost) {
         summaryMsg =
             'Connection dropped mid-sync ($syncedCount synced). Remaining orders were kept safely in Offline Mode.';
-      } else if (omittedCount > 0 || failedCount > 0) {
+      } else if (outOfStockCount > 0 || omittedCount > 0 || failedCount > 0) {
+        final notes = <String>[
+          if (outOfStockCount > 0)
+            '$outOfStockCount order(s) skipped (Out of Stock – Please Update Order)',
+          if (omittedCount > 0) '$omittedCount omitted conflict(s)',
+          if (failedCount > 0) '$failedCount failed',
+        ];
+        final prompt = outOfStockCount > 0
+            ? ' Please update the affected Out of Stock order(s) in Offline Sales History before retrying synchronization.'
+            : '';
         summaryMsg =
-            'Synced $syncedCount order(s). ${omittedCount > 0 ? '$omittedCount table conflict(s) omitted. ' : ''}${failedCount > 0 ? '$failedCount failed.' : ''}';
+            'Synced $syncedCount order(s), $unsyncedTotal unsynced (${notes.join(', ')}).$prompt';
       } else if (syncedCount == 0 && totalEligible == 0) {
         summaryMsg = 'All local records are already in sync. Online Mode active.';
       } else {
@@ -578,14 +778,60 @@ class OfflineSyncService {
         switchedToOnline: shouldSwitchOnline,
         syncedCount: syncedCount,
         omittedCount: omittedCount,
+        outOfStockCount: outOfStockCount,
         failedCount: failedCount,
         removedLocalCount: removedLocalCount,
         remainingPendingCount: remainingPending,
         omittedOrders: omittedInfos,
+        outOfStockOrders: outOfStockInfos,
         message: abortError != null && transportLost ? abortError : summaryMsg,
       );
     } finally {
       _isSyncing = false;
+    }
+  }
+
+  static Map<String, dynamic> _fallbackOmittedChangesMap(
+    Map<String, dynamic> rawOrd,
+  ) {
+    final added = StockService.extractItemsRequiringOfflineSyncValidation(rawOrd);
+    return {
+      'added_items': added
+          .map((it) => {
+                'product_id': it['product_id'],
+                'product_name': it['product_name']?.toString() ?? 'Item',
+                'quantity': AppConstants.parseInt(it['quantity'], 1),
+                'price': AppConstants.parseDouble(it['price']),
+              })
+          .toList(),
+      'target_order_status': rawOrd['order_status']?.toString() ?? '',
+      'offline_discount_type': rawOrd['discount_type']?.toString() ?? 'none',
+      'offline_discount_value':
+          AppConstants.parseDouble(rawOrd['discount_value']),
+      'offline_discount_amount':
+          AppConstants.parseDouble(rawOrd['discount_amount']),
+      'offline_grand_total': AppConstants.parseDouble(
+        rawOrd['payable_amount'] ?? rawOrd['grand_total'],
+      ),
+    };
+  }
+
+  Future<void> _resetOutOfStockOrdersToPending(String businessId) async {
+    final oosRows = await OrderSqlite.instance.getPendingOrdersForSync(
+      businessId: businessId,
+      limit: 5000,
+      statuses: const ['out_of_stock'],
+    );
+    for (final row in oosRows) {
+      final uuid = row['client_order_uuid']?.toString() ?? '';
+      if (uuid.isNotEmpty) {
+        await OrderSqlite.instance.updateOrderSyncOutcome(
+          clientOrderUuid: uuid,
+          syncStatus: 'pending',
+          syncError: null,
+          businessId: businessId,
+        );
+      }
     }
   }
 

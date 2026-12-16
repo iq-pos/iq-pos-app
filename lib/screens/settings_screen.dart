@@ -301,10 +301,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savedReceiptShowUserRole = false;
   bool _savedReceiptShowCustomerName = false;
   bool _savedReceiptShowProductWithModifier = false;
+  bool _savedReceiptShowProductTaxInSummary = false;
+  bool _savedReceiptProductWiseTaxPrint = false;
   bool _draftReceiptShowUserName = false;
   bool _draftReceiptShowUserRole = false;
   bool _draftReceiptShowCustomerName = false;
   bool _draftReceiptShowProductWithModifier = false;
+  bool _draftReceiptShowProductTaxInSummary = false;
+  bool _draftReceiptProductWiseTaxPrint = false;
   _CardFeedback? _printReceiptFeedback;
 
   bool get _isPrintReceiptDirty =>
@@ -313,7 +317,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           (_savedReceiptShowUserName && _savedReceiptShowUserRole) ||
       _draftReceiptShowCustomerName != _savedReceiptShowCustomerName ||
       _draftReceiptShowProductWithModifier !=
-          _savedReceiptShowProductWithModifier;
+          _savedReceiptShowProductWithModifier ||
+      _draftReceiptShowProductTaxInSummary !=
+          _savedReceiptShowProductTaxInSummary ||
+      _draftReceiptProductWiseTaxPrint != _savedReceiptProductWiseTaxPrint;
 
   // Label Printing Settings (local terminal 30x50 mm label options)
   bool _isLoadingLabelPrinting = true;
@@ -646,10 +653,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _savedReceiptShowUserRole = cfg.effectiveShowUserRole;
       _savedReceiptShowCustomerName = cfg.showCustomerName;
       _savedReceiptShowProductWithModifier = cfg.showProductWithModifier;
+      _savedReceiptShowProductTaxInSummary = cfg.showProductTaxInSummary;
+      _savedReceiptProductWiseTaxPrint = cfg.productWiseTaxPrint;
       _draftReceiptShowUserName = cfg.showUserName;
       _draftReceiptShowUserRole = cfg.effectiveShowUserRole;
       _draftReceiptShowCustomerName = cfg.showCustomerName;
       _draftReceiptShowProductWithModifier = cfg.showProductWithModifier;
+      _draftReceiptShowProductTaxInSummary = cfg.showProductTaxInSummary;
+      _draftReceiptProductWiseTaxPrint = cfg.productWiseTaxPrint;
       _isLoadingPrintReceipt = false;
     });
   }
@@ -666,6 +677,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       showUserRole: effectiveRole,
       showCustomerName: _draftReceiptShowCustomerName,
       showProductWithModifier: _draftReceiptShowProductWithModifier,
+      showProductTaxInSummary: _draftReceiptShowProductTaxInSummary,
+      productWiseTaxPrint: _draftReceiptProductWiseTaxPrint,
     );
     if (!mounted) return;
 
@@ -677,6 +690,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _savedReceiptShowCustomerName = _draftReceiptShowCustomerName;
         _savedReceiptShowProductWithModifier =
             _draftReceiptShowProductWithModifier;
+        _savedReceiptShowProductTaxInSummary =
+            _draftReceiptShowProductTaxInSummary;
+        _savedReceiptProductWiseTaxPrint = _draftReceiptProductWiseTaxPrint;
         _draftReceiptShowUserRole = effectiveRole;
         _printReceiptFeedback = const _CardFeedback(
           'Print Receipt settings saved locally on this terminal.',
@@ -3772,6 +3788,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: _draftReceiptShowProductWithModifier,
                   onChanged: (val) => setState(() {
                     _draftReceiptShowProductWithModifier = val;
+                    _printReceiptFeedback = null;
+                  }),
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                const SizedBox(height: 14),
+                Text(
+                  'Product Wise Tax Print',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildReceiptToggleTile(
+                  switchKey: const Key(
+                    'receipt_setting_show_product_tax_in_summary_switch',
+                  ),
+                  title: 'Show Product Tax in Summary',
+                  subtitle: _draftReceiptShowProductTaxInSummary
+                      ? 'Enabled · Displays consolidated Product Based Tax as a single line in the receipt summary.'
+                      : (_draftReceiptProductWiseTaxPrint
+                          ? 'Active via Product-Wise Tax Print · Consolidated Product Based Tax will be shown in the summary.'
+                          : 'Disabled · Maintains the standard receipt tax breakdown format.'),
+                  value: _draftReceiptShowProductTaxInSummary,
+                  onChanged: (val) => setState(() {
+                    _draftReceiptShowProductTaxInSummary = val;
+                    _printReceiptFeedback = null;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                _buildReceiptToggleTile(
+                  switchKey: const Key(
+                    'receipt_setting_product_wise_tax_print_switch',
+                  ),
+                  title: 'Product-Wise Tax Print',
+                  subtitle: _draftReceiptProductWiseTaxPrint
+                      ? 'Enabled · Displays each product\'s applicable tax directly below the product and consolidated tax in the summary.'
+                      : 'Disabled · Individual per-product tax lines are hidden on Order Receipts.',
+                  value: _draftReceiptProductWiseTaxPrint,
+                  onChanged: (val) => setState(() {
+                    _draftReceiptProductWiseTaxPrint = val;
                     _printReceiptFeedback = null;
                   }),
                 ),

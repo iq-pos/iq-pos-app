@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../constants/app_constants.dart';
 import '../models/receipt_model.dart';
 import '../utils/refund_calculator.dart';
+import 'settings_service.dart';
 
 // ══════════════════════════════════════════════════════
 //  ORDER PDF SERVICE
@@ -33,6 +34,8 @@ class OrderPdfService {
   Future<File> generateOrderPdf(Map<String, dynamic> order) async {
     final pdf = pw.Document();
     final receiptOrder = ReceiptOrder.fromOrderMap(order);
+    final displayCfg =
+        await SettingsService.instance.getOrderReceiptDisplaySettings();
 
     final orderNum = order['order_number'] as String? ?? 'ORD-0000';
     final items = order['items'] as List<dynamic>? ?? [];
@@ -76,7 +79,10 @@ class OrderPdfService {
               pw.SizedBox(height: 18),
 
               // ── 3. Items Table ──
-              _buildItemsTable(items),
+              _buildItemsTable(
+                items,
+                productWiseTaxPrint: displayCfg.productWiseTaxPrint,
+              ),
               pw.SizedBox(height: 14),
 
               // ── 4. Totals Breakdown ──
@@ -88,6 +94,9 @@ class OrderPdfService {
                 grandTotal: grandTotal,
                 totalRefunded: totalRefunded,
                 receiptOrder: receiptOrder,
+                fallbackItems: ReceiptData.itemsFromOrderMap(order),
+                consolidateProductTax:
+                    displayCfg.effectiveShowProductTaxInSummary,
               ),
 
               pw.Spacer(),
@@ -346,7 +355,10 @@ class OrderPdfService {
   }
 
   // ── Items Table ──
-  pw.Widget _buildItemsTable(List<dynamic> items) {
+  pw.Widget _buildItemsTable(
+    List<dynamic> items, {
+    bool productWiseTaxPrint = false,
+  }) {
     final displayItems = ReceiptData.partitionRawItemsForDisplay(items);
     final headerStyle = pw.TextStyle(
       color: textBlack,
@@ -427,6 +439,14 @@ class OrderPdfService {
                           ),
                         ),
                       ),
+                    if (productWiseTaxPrint && it.shouldShowProductTax)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(top: 2, left: 6),
+                        child: pw.Text(
+                          'Product Tax - Rs. ${it.productTaxAmount.toStringAsFixed(2)}',
+                          style: const pw.TextStyle(fontSize: 8.5, color: textDark),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -474,6 +494,8 @@ class OrderPdfService {
     required double grandTotal,
     double totalRefunded = 0.0,
     ReceiptOrder? receiptOrder,
+    List<ReceiptItem>? fallbackItems,
+    bool consolidateProductTax = false,
   }) {
     final netAmount =
         (grandTotal - totalRefunded).clamp(0.0, double.infinity);
@@ -483,31 +505,33 @@ class OrderPdfService {
     final beforeGstTotal = receiptOrder?.beforeGstCouponDiscount ?? 0.0;
 
     final taxLabel = taxPct > 0 ? 'Tax (${taxPct.toStringAsFixed(1)}%)' : 'Tax';
-    final hasDetailedTaxes =
-        receiptOrder != null && receiptOrder.hasDetailedTaxBreakdown;
 
     final List<pw.Widget> lines = [
       _buildSummaryLine('Subtotal', 'Rs. ${subtotal.toStringAsFixed(2)}'),
     ];
 
     void appendTaxLines() {
-      if (taxAmount <= 0 && !(receiptOrder?.hasProductWiseTax ?? false)) return;
-      if (hasDetailedTaxes) {
-        for (final t in receiptOrder.taxBreakdown) {
+      if (receiptOrder != null) {
+        for (final row in receiptOrder.summaryTaxDisplayRows(
+          consolidateProductTax: consolidateProductTax,
+          fallbackTaxLabel: taxLabel,
+          fallbackItems: fallbackItems,
+        )) {
           lines.add(pw.SizedBox(height: 4));
           lines.add(
             _buildSummaryLine(
-              t.displayLabel,
-              '+ Rs. ${t.taxAmount.toStringAsFixed(2)}',
+              row.label,
+              '+ Rs. ${row.amount.toStringAsFixed(2)}',
             ),
           );
         }
-      } else {
-        lines.add(pw.SizedBox(height: 4));
-        lines.add(
-          _buildSummaryLine(taxLabel, '+ Rs. ${taxAmount.toStringAsFixed(2)}'),
-        );
+        return;
       }
+      if (taxAmount <= 0) return;
+      lines.add(pw.SizedBox(height: 4));
+      lines.add(
+        _buildSummaryLine(taxLabel, '+ Rs. ${taxAmount.toStringAsFixed(2)}'),
+      );
     }
 
     void appendCouponLine(ReceiptCouponEntry entry) {
@@ -689,22 +713,14 @@ class OrderPdfService {
                     valueColor: darkGreen,
                   ),
                 ],
-                if (taxAmount > 0 || (receiptOrder?.hasProductWiseTax ?? false)) ...[
-                  if (hasDetailedTaxes)
-                    for (final t in receiptOrder.effectiveRemainingTaxBreakdown) ...[
-                      pw.SizedBox(height: 2),
-                      _buildSummaryLine(
-                        'Rem. ${t.displayLabel}',
-                        '+ Rs. ${t.taxAmount.toStringAsFixed(2)}',
-                      ),
-                    ]
-                  else ...[
-                    pw.SizedBox(height: 2),
-                    _buildSummaryLine(
-                      'Rem. Tax',
-                      '+ Rs. ${receiptOrder.remainingSummary.taxAmount.toStringAsFixed(2)}',
-                    ),
-                  ],
+                for (final row in receiptOrder.remainingSummaryTaxDisplayRows(
+                  consolidateProductTax: consolidateProductTax,
+                )) ...[
+                  pw.SizedBox(height: 2),
+                  _buildSummaryLine(
+                    row.label,
+                    '+ Rs. ${row.amount.toStringAsFixed(2)}',
+                  ),
                 ],
                 if (receiptOrder.remainingSummary.couponAmount > 0 &&
                     receiptOrder.hasAfterGstCoupon) ...[
