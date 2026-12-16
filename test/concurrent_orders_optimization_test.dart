@@ -34,6 +34,7 @@ import 'package:flutter_frontend/screens/smart_ordering_screen.dart';
 import 'package:flutter_frontend/services/barcode_scanner_service.dart';
 import 'package:flutter_frontend/services/business_module_service.dart';
 import 'package:flutter_frontend/services/cash_float_service.dart';
+import 'package:flutter_frontend/state/stock_store.dart';
 import 'package:flutter_frontend/services/category_service.dart';
 import 'package:flutter_frontend/services/dine_in_kitchen_auto_print.dart';
 import 'package:flutter_frontend/services/floor_table_service.dart';
@@ -330,6 +331,8 @@ void main() {
     await FloorPlanState.instance.resetForTests();
     await SettingsService.instance.drainTablePrefsQueue();
     await ProductCatalog.instance.resetForTests();
+    StockStore.instance.resetForTests();
+    CashFloatService.instance.cancelPendingRefreshForTest();
     BusinessModuleService.instance.resetToDefault();
     await TerminalService.instance.clearTerminal();
     SettingsService.setMockSqliteDb(null);

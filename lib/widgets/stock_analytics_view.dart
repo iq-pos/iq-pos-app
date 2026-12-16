@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
+import '../models/stock_record_model.dart';
+import '../state/stock_store.dart';
 import 'product_image.dart';
 
 /// Stock Analytics and Summary View displaying KPI cards, donut distribution charts,
@@ -13,14 +15,18 @@ import 'product_image.dart';
 class StockAnalyticsView extends StatefulWidget {
   final List<ProductModel> products;
   final List<CategoryModel> categories;
+  final List<StockCatalogItem>? stockItems;
   final ValueChanged<ProductModel>? onProductTap;
+  final ValueChanged<StockCatalogItem>? onStockItemTap;
   final VoidCallback? onViewAllStock;
 
   const StockAnalyticsView({
     super.key,
     required this.products,
     required this.categories,
+    this.stockItems,
     this.onProductTap,
+    this.onStockItemTap,
     this.onViewAllStock,
   });
 
@@ -31,42 +37,41 @@ class StockAnalyticsView extends StatefulWidget {
 class _StockAnalyticsViewState extends State<StockAnalyticsView> {
   static const int _lowStockLimit = 10;
 
-  static String getStatus(ProductModel product) {
-    if (!product.trackStock) {
-      return 'Untrackable';
-    }
-    final stock = product.stock ?? 0;
-    if (stock == 0) return 'Out of Stock';
-    if (stock <= _lowStockLimit) return 'Low Stock';
-    return 'In Stock';
-  }
-
   @override
   Widget build(BuildContext context) {
     final products = widget.products;
+    final items = widget.stockItems ?? StockStore.instance.buildCatalogItems(products);
+
+    String itemStatus(StockCatalogItem item) {
+      if (!item.trackStock) return 'Untrackable';
+      final stock = item.stock ?? 0;
+      if (!item.hasStockRecord || stock <= 0) return 'Out of Stock';
+      if (stock <= _lowStockLimit) return 'Low Stock';
+      return 'In Stock';
+    }
 
     // 1. Separate trackable (finite stock) vs untrackable (infinite stock)
-    final trackedProducts = products.where((p) => p.trackStock).toList();
-    final untrackedProducts = products.where((p) => !p.trackStock).toList();
+    final trackedItems = items.where((i) => i.trackStock).toList();
+    final untrackedItems = items.where((i) => !i.trackStock).toList();
 
-    final trackedCount = trackedProducts.length;
-    final untrackedCount = untrackedProducts.length;
+    final trackedCount = trackedItems.length;
+    final untrackedCount = untrackedItems.length;
 
-    // Normal stock status calculations MUST ONLY use tracked products
-    final inStockCount = trackedProducts.where((p) => getStatus(p) == 'In Stock').length;
-    final lowStockCount = trackedProducts.where((p) => getStatus(p) == 'Low Stock').length;
-    final outStockCount = trackedProducts.where((p) => getStatus(p) == 'Out of Stock').length;
+    // Normal stock status calculations MUST ONLY use tracked entries
+    final inStockCount = trackedItems.where((i) => itemStatus(i) == 'In Stock').length;
+    final lowStockCount = trackedItems.where((i) => itemStatus(i) == 'Low Stock').length;
+    final outStockCount = trackedItems.where((i) => itemStatus(i) == 'Out of Stock').length;
 
     final inStockPct = trackedCount > 0 ? ((inStockCount / trackedCount) * 100).round() : 0;
     final lowStockPct = trackedCount > 0 ? ((lowStockCount / trackedCount) * 100).round() : 0;
     final outStockPct = trackedCount > 0 ? ((outStockCount / trackedCount) * 100).round() : 0;
 
-    // Dynamic stock units summation (calculated dynamically ONLY for tracked products)
+    // Dynamic stock units summation (calculated dynamically ONLY for tracked entries)
     int totalUnits = 0;
     int availableUnits = 0;
     int lowStockUnits = 0;
-    for (final p in trackedProducts) {
-      final s = p.stock ?? 0;
+    for (final item in trackedItems) {
+      final s = item.stock ?? 0;
       totalUnits += s;
       if (s > _lowStockLimit) {
         availableUnits += s;
@@ -75,14 +80,14 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
       }
     }
 
-    // Products with High Stock (highest available stock among tracked products, descending)
-    final highStockList = trackedProducts.where((p) => (p.stock ?? 0) > 0).toList()
+    // Items with High Stock (highest available stock among tracked entries, descending)
+    final highStockList = trackedItems.where((i) => (i.stock ?? 0) > 0).toList()
       ..sort((a, b) => (b.stock ?? 0).compareTo(a.stock ?? 0));
     final maxStock = highStockList.isNotEmpty ? math.max(1, highStockList.first.stock ?? 1) : 1;
 
-    // Low Stock Alerts (tracked products with stock <= 10, sorted ascending)
-    final lowStockAlerts = trackedProducts
-        .where((p) => (p.stock ?? 0) <= _lowStockLimit)
+    // Low Stock Alerts (tracked entries with stock <= 10, sorted ascending)
+    final lowStockAlerts = trackedItems
+        .where((i) => (i.stock ?? 0) <= _lowStockLimit)
         .toList()
       ..sort((a, b) => (a.stock ?? 0).compareTo(b.stock ?? 0));
 
@@ -92,9 +97,10 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
 
     // Category Distribution
     final categoryCounts = <String, int>{};
-    for (final p in products) {
-      final cat = (p.categoryName != null && p.categoryName!.trim().isNotEmpty)
-          ? p.categoryName!.trim()
+    for (final item in items) {
+      final catName = item.product.categoryName;
+      final cat = (catName != null && catName.trim().isNotEmpty)
+          ? catName.trim()
           : 'Others';
       categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
     }
@@ -138,7 +144,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                   _buildHighStockPanel(highStockList, maxStock),
                   const SizedBox(height: 14),
                   _buildCategoryAnalysisPanel(
-                    total: products.length,
+                    total: items.length,
                     categoryEntries: sortedCategories,
                   ),
                 ],
@@ -169,7 +175,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                 Expanded(
                   flex: 10,
                   child: _buildCategoryAnalysisPanel(
-                    total: products.length,
+                    total: items.length,
                     categoryEntries: sortedCategories,
                   ),
                 ),
@@ -542,7 +548,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
 
   // ── Upper Panel 2: Products with High Stock ──────────────────
 
-  Widget _buildHighStockPanel(List<ProductModel> highStockProducts, int maxStock) {
+  Widget _buildHighStockPanel(List<StockCatalogItem> highStockItems, int maxStock) {
     return Container(
       height: 310,
       padding: const EdgeInsets.all(18),
@@ -595,7 +601,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                 : null,
           ),
           const SizedBox(height: 14),
-          if (highStockProducts.isEmpty)
+          if (highStockItems.isEmpty)
             const Expanded(
               child: Center(
                 child: Text(
@@ -611,9 +617,11 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final p in highStockProducts.take(5))
+                    for (final item in highStockItems.take(5))
                       InkWell(
-                        onTap: () => widget.onProductTap?.call(p),
+                        onTap: () => widget.onStockItemTap != null
+                            ? widget.onStockItemTap!(item)
+                            : widget.onProductTap?.call(item.product),
                         borderRadius: BorderRadius.circular(8),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -629,7 +637,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: ProductImage(
-                                  product: p,
+                                  product: item.product,
                                   fit: BoxFit.contain,
                                   fallback: const Center(
                                     child: Icon(Icons.fastfood_outlined, size: 16, color: AppConstants.posTextLight),
@@ -642,7 +650,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      p.name,
+                                      item.displayName,
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -655,7 +663,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(6),
                                       child: LinearProgressIndicator(
-                                        value: ((p.stock ?? 0) / maxStock).clamp(0.0, 1.0),
+                                        value: ((item.stock ?? 0) / maxStock).clamp(0.0, 1.0),
                                         minHeight: 5,
                                         backgroundColor: AppConstants.posBorderMedium,
                                         valueColor: const AlwaysStoppedAnimation(AppConstants.posGreen),
@@ -666,7 +674,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                               ),
                               const SizedBox(width: 12),
                               Text(
-                                '${p.stock ?? 0}',
+                                '${item.stock ?? 0}',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
@@ -961,7 +969,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
 
   // ── Lower Panel 2: Low Stock Alerts ────────────────────────
 
-  Widget _buildLowStockAlertsPanel(List<ProductModel> lowStockProducts) {
+  Widget _buildLowStockAlertsPanel(List<StockCatalogItem> lowStockItems) {
     return Container(
       height: 295,
       padding: const EdgeInsets.all(18),
@@ -987,7 +995,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
             iconColor: const Color(0xFFED3333),
           ),
           const SizedBox(height: 10),
-          if (lowStockProducts.isEmpty)
+          if (lowStockItems.isEmpty)
             const Expanded(
               child: Center(
                 child: Text(
@@ -1052,9 +1060,11 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                 padding: EdgeInsets.zero,
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  for (final p in lowStockProducts.take(5)) ...[
+                  for (final item in lowStockItems.take(5)) ...[
                     InkWell(
-                      onTap: () => widget.onProductTap?.call(p),
+                      onTap: () => widget.onStockItemTap != null
+                          ? widget.onStockItemTap!(item)
+                          : widget.onProductTap?.call(item.product),
                       borderRadius: BorderRadius.circular(6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -1077,7 +1087,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: ProductImage(
-                                      product: p,
+                                      product: item.product,
                                       fit: BoxFit.contain,
                                       fallback: const Icon(Icons.fastfood_outlined, size: 14, color: AppConstants.posTextLight),
                                     ),
@@ -1085,7 +1095,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      p.name,
+                                      item.displayName,
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -1102,7 +1112,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                             Expanded(
                               flex: 3,
                               child: Text(
-                                '${p.stock ?? 0}',
+                                '${item.stock ?? 0}',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 15,
@@ -1119,17 +1129,17 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: (p.stock ?? 0) == 0
+                                    color: (item.stock ?? 0) == 0
                                         ? const Color(0xFFFFE0E9)
                                         : const Color(0xFFFFF0C5),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Text(
-                                    (p.stock ?? 0) == 0 ? 'Out of Stock' : 'Low Stock',
+                                    (item.stock ?? 0) == 0 ? 'Out of Stock' : 'Low Stock',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      color: (p.stock ?? 0) == 0
+                                      color: (item.stock ?? 0) == 0
                                           ? const Color(0xFFE00036)
                                           : const Color(0xFFDC6800),
                                     ),

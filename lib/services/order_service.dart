@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../data/order_sqlite.dart';
-import '../data/product_repository.dart';
+import '../models/stock_record_model.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
+import '../state/stock_store.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/kitchen_delta.dart';
 import 'app_mode_controller.dart';
@@ -15,7 +16,6 @@ import 'receipt_auto_print.dart';
 import 'settings_service.dart';
 import 'terminal_service.dart';
 import '../models/coupon_model.dart';
-import '../models/product_model.dart';
 import '../models/tax_model.dart';
 
 /// A kitchen print this terminal has claimed and now owes an answer for.
@@ -323,6 +323,13 @@ class OrderService {
                 : itemsWithTax,
           });
         }
+        if (body['updated_stocks'] != null) {
+          await StockStore.instance.applyServerUpdatedStocks(
+            body['updated_stocks'],
+            businessId: resolvedBusinessId.isNotEmpty ? resolvedBusinessId : null,
+            locationId: locId,
+          );
+        }
       }
       return body;
     } catch (e) {
@@ -512,7 +519,15 @@ class OrderService {
           )
           .timeout(const Duration(seconds: 15));
 
-      return ApiErrorHelper.fromHttpResponse(response);
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (body['success'] == true && body['updated_stocks'] != null) {
+        await StockStore.instance.applyServerUpdatedStocks(
+          body['updated_stocks'],
+          businessId: bId.isNotEmpty ? bId : null,
+          locationId: locId,
+        );
+      }
+      return body;
     } catch (e) {
       return ApiErrorHelper.fromException(e);
     }
@@ -587,30 +602,17 @@ class OrderService {
     if (AppModeController.instance.isOfflineMode || orderId < 0) {
       final existing = await OrderSqlite.instance.getOrderById(orderId);
       if (existing != null) {
-        final rawItems = existing['items'];
-        if (rawItems is List) {
-          final restoreDeltas = <int, int>{};
-          final restoreVarDeltas = <int, int>{};
-          for (final it in rawItems) {
-            if (it is! Map) continue;
-            final pid = AppConstants.parseInt(it['product_id']);
-            final vid = AppConstants.parseInt(it['variation_id']);
-            final qty = AppConstants.parseInt(it['quantity']);
-            if (vid > 0 && qty > 0) {
-              restoreVarDeltas[vid] = (restoreVarDeltas[vid] ?? 0) - qty;
-            } else if (pid > 0 && qty > 0) {
-              restoreDeltas[pid] = (restoreDeltas[pid] ?? 0) - qty;
-            }
-          }
-          if (restoreDeltas.isNotEmpty || restoreVarDeltas.isNotEmpty) {
-            final resolvedBizId =
-                existing['business_id']?.toString() ?? await _resolveBusinessId();
-            await _applyLocalStockDelta(
-              resolvedBizId,
-              restoreDeltas,
-              qtyDeltaByVariationId: restoreVarDeltas,
-            );
-          }
+        final restoreMap = _trackedItemScopeQtyMap(existing['items']);
+        if (restoreMap.isNotEmpty) {
+          final resolvedBizId =
+              existing['business_id']?.toString() ?? await _resolveBusinessId();
+          final restoreDeltas = {
+            for (final e in restoreMap.entries) e.key: -e.value,
+          };
+          await StockStore.instance.adjustOfflineStocksDelta(
+            resolvedBizId,
+            restoreDeltas,
+          );
         }
       }
       await OrderSqlite.instance.deleteOrder(orderId);
@@ -635,6 +637,11 @@ class OrderService {
       final body = ApiErrorHelper.fromHttpResponse(response);
       if (body['success'] == true) {
         await OrderSqlite.instance.deleteOrder(orderId);
+        if (body['updated_stocks'] != null) {
+          await StockStore.instance.applyServerUpdatedStocks(
+            body['updated_stocks'],
+          );
+        }
       }
       return body;
     } catch (e) {
@@ -1060,6 +1067,12 @@ class OrderService {
       final body = ApiErrorHelper.fromHttpResponse(response);
       if (body['success'] == true) {
         await OrderSqlite.instance.updateOrderStatus(orderId, newStatus, pax: pax);
+        if (body['updated_stocks'] != null) {
+          await StockStore.instance.applyServerUpdatedStocks(
+            body['updated_stocks'],
+            locationId: locId,
+          );
+        }
       }
       return body;
     } catch (e) {
@@ -1337,101 +1350,6 @@ class OrderService {
     );
   }
 
-  Future<void> _applyLocalStockDelta(
-    String businessId,
-    Map<int, int> qtyDeltaByProductId, {
-    Map<int, int> qtyDeltaByVariationId = const {},
-  }) async {
-    if ((qtyDeltaByProductId.isEmpty && qtyDeltaByVariationId.isEmpty) ||
-        businessId.trim().isEmpty) {
-      return;
-    }
-    final catalogUpdates = <Map<String, dynamic>>[];
-    final fallbackOnlySql = <int, int>{};
-    final fallbackVarSql = <int, int>{};
-    final byId = {for (final p in ProductCatalog.instance.products) p.id: p};
-
-    qtyDeltaByProductId.forEach((productId, qtyDelta) {
-      if (qtyDelta == 0) return;
-      final prod = byId[productId];
-      if (prod != null) {
-        if (prod.trackStock) {
-          final currentStock = prod.stock ?? 0;
-          final nextStock = (currentStock - qtyDelta).clamp(0, 9999999);
-          catalogUpdates.add({
-            'product_id': productId,
-            'stock': nextStock,
-            'track_stock': true,
-            'stock_status': nextStock <= 0 ? 'OutOfStock' : 'InStock',
-          });
-        }
-      } else {
-        fallbackOnlySql[productId] = qtyDelta;
-      }
-    });
-
-    if (qtyDeltaByVariationId.isNotEmpty) {
-      final varParentMap = <int, ProductModel>{};
-      for (final p in ProductCatalog.instance.products) {
-        for (final v in p.variations) {
-          varParentMap[v.id] = p;
-        }
-      }
-      qtyDeltaByVariationId.forEach((variationId, qtyDelta) {
-        if (qtyDelta == 0) return;
-        final parent = varParentMap[variationId];
-        final v = parent?.findVariationById(variationId);
-        if (parent != null && v != null) {
-          if (v.trackStock) {
-            final currentStock = v.stock ?? 0;
-            final nextStock = (currentStock - qtyDelta).clamp(0, 9999999);
-            catalogUpdates.add({
-              'product_id': parent.id,
-              'variation_id': variationId,
-              'stock': nextStock,
-              'track_stock': true,
-              'stock_status': nextStock <= 0 ? 'OutOfStock' : 'InStock',
-            });
-          }
-        } else {
-          fallbackVarSql[variationId] = qtyDelta;
-        }
-      });
-    }
-
-    if (catalogUpdates.isNotEmpty) {
-      await ProductCatalog.instance.applyStockUpdates(catalogUpdates);
-    }
-    if (fallbackOnlySql.isNotEmpty || fallbackVarSql.isNotEmpty) {
-      await ProductRepository.instance.adjustLocalStockDelta(
-        businessId,
-        fallbackOnlySql,
-        qtyDeltaByVariationId: fallbackVarSql,
-      );
-    }
-  }
-
-  ({Map<int, int> products, Map<int, int> variations}) _itemAndVarQtyMaps(
-    dynamic rawItems,
-  ) {
-    final pMap = <int, int>{};
-    final vMap = <int, int>{};
-    if (rawItems is! List) return (products: pMap, variations: vMap);
-    for (final it in rawItems) {
-      if (it is! Map) continue;
-      final pid = AppConstants.parseInt(it['product_id']);
-      final vid = AppConstants.parseInt(it['variation_id']);
-      final qty = AppConstants.parseInt(it['quantity']);
-      if (qty <= 0) continue;
-      if (vid > 0) {
-        vMap[vid] = (vMap[vid] ?? 0) + qty;
-      } else if (pid > 0) {
-        pMap[pid] = (pMap[pid] ?? 0) + qty;
-      }
-    }
-    return (products: pMap, variations: vMap);
-  }
-
   static String _canonicalItemKey(Map it) {
     final pid = AppConstants.parseInt(it['product_id']);
     final vid = AppConstants.parseInt(it['variation_id']);
@@ -1450,6 +1368,42 @@ class OrderService {
         .toList()
       ..sort();
     return '$pid|$vid|$pName|$price|$notes|${modSigs.join(',')}';
+  }
+
+  static Map<String, int> _trackedItemScopeQtyMap(dynamic itemsRaw) {
+    final byScopeKey = <String, int>{};
+    if (itemsRaw is! List) return byScopeKey;
+    for (final raw in itemsRaw) {
+      if (raw is! Map) continue;
+      final pid = AppConstants.parseInt(raw['product_id']);
+      if (pid <= 0) continue;
+      final qty = AppConstants.parseInt(raw['quantity'], 1);
+      if (qty <= 0) continue;
+      final vid = AppConstants.parseInt(raw['variation_id']);
+      final cleanVid = vid > 0 ? vid : null;
+
+      bool tracked;
+      final rawTrack = raw['track_stock'];
+      if (rawTrack != null) {
+        tracked = rawTrack == true ||
+            rawTrack == 1 ||
+            rawTrack == '1' ||
+            rawTrack.toString().toLowerCase() == 'true';
+      } else {
+        final prod = ProductCatalog.instance.findById(pid);
+        if (prod != null) {
+          tracked = cleanVid != null
+              ? (prod.findVariationById(cleanVid)?.trackStock ?? prod.trackStock)
+              : prod.trackStock;
+        } else {
+          tracked = StockStore.instance.hasStockRecord(pid, variationId: cleanVid);
+        }
+      }
+      if (!tracked) continue;
+      final key = StockRecord.scopeKey(pid, variationId: cleanVid);
+      byScopeKey[key] = (byScopeKey[key] ?? 0) + qty;
+    }
+    return byScopeKey;
   }
 
   static List<Map<String, dynamic>> _computeOfflineAddedItems(
@@ -1707,24 +1661,18 @@ class OrderService {
         syncPayload: syncPayload,
       );
 
-      // Update local stock delta (diff between previous items and current items).
-      final oldMaps = _itemAndVarQtyMaps(existingActive?['items']);
-      final newMaps = _itemAndVarQtyMaps(items);
-      final netDeltas = <int, int>{};
-      for (final pid in <int>{...oldMaps.products.keys, ...newMaps.products.keys}) {
-        final d = (newMaps.products[pid] ?? 0) - (oldMaps.products[pid] ?? 0);
-        if (d != 0) netDeltas[pid] = d;
+      // Update local SQLite `stocks` table only for Track Stock enabled items.
+      final oldScopeMap = _trackedItemScopeQtyMap(existingActive?['items']);
+      final newScopeMap = _trackedItemScopeQtyMap(items);
+      final netScopeDeltas = <String, int>{};
+      for (final key in <String>{...oldScopeMap.keys, ...newScopeMap.keys}) {
+        final d = (newScopeMap[key] ?? 0) - (oldScopeMap[key] ?? 0);
+        if (d != 0) netScopeDeltas[key] = d;
       }
-      final netVarDeltas = <int, int>{};
-      for (final vid in <int>{...oldMaps.variations.keys, ...newMaps.variations.keys}) {
-        final d = (newMaps.variations[vid] ?? 0) - (oldMaps.variations[vid] ?? 0);
-        if (d != 0) netVarDeltas[vid] = d;
-      }
-      if (netDeltas.isNotEmpty || netVarDeltas.isNotEmpty) {
-        await _applyLocalStockDelta(
+      if (netScopeDeltas.isNotEmpty) {
+        await StockStore.instance.adjustOfflineStocksDelta(
           resolvedBusinessId,
-          netDeltas,
-          qtyDeltaByVariationId: netVarDeltas,
+          netScopeDeltas,
         );
       }
 
@@ -1923,6 +1871,24 @@ class OrderService {
       syncStatus: 'pending',
       syncPayload: updated,
     );
+
+    final prevStatus = existing['order_status']?.toString() ?? '';
+    if (newStatus == statusCancelled && prevStatus != statusCancelled) {
+      final resolvedBizId =
+          (updated['business_id']?.toString().trim().isNotEmpty == true)
+              ? updated['business_id'].toString().trim()
+              : await _resolveBusinessId();
+      final restoreMap = _trackedItemScopeQtyMap(existing['items']);
+      if (resolvedBizId.isNotEmpty && restoreMap.isNotEmpty) {
+        final restoreDeltas = {
+          for (final e in restoreMap.entries) e.key: -e.value,
+        };
+        await StockStore.instance.adjustOfflineStocksDelta(
+          resolvedBizId,
+          restoreDeltas,
+        );
+      }
+    }
 
     if (newStatus == statusCompleted) {
       await CashFloatService.instance.recordOfflineOrderSale(saved);

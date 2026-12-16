@@ -531,11 +531,6 @@ class SocketService {
   String? _connectedBusinessId;
   int? _connectedLocationId;
 
-  // Batches rapid `stock.updated` broadcasts so 15 simultaneous orders do not
-  // re-index the entire product catalog 15 times back-to-back.
-  final Map<int, Map<String, dynamic>> _pendingStockUpdates = {};
-  Timer? _stockBatchTimer;
-
   static const List<String> _businessScopedEvents = <String>[
     'order.created',
     'order.updated',
@@ -551,7 +546,6 @@ class SocketService {
     'cash_float:opened',
     'cash_float:transaction',
     'cash_float:closed',
-    'stock.updated',
     'product.created',
     'product.updated',
     'product.deleted',
@@ -755,23 +749,8 @@ class SocketService {
         return true;
 
       case 'stock.updated':
-        if (payload['updates'] is List) {
-          if (_isOwnTerminalEcho(payload)) return true;
-          final updates = (payload['updates'] as List)
-              .whereType<Map>()
-              .map((m) => Map<String, dynamic>.from(m))
-              .where((item) {
-                final hasItemLoc = item.containsKey('location_id') ||
-                    item.containsKey('locationId') ||
-                    item.containsKey('location_ids') ||
-                    item.containsKey('locationIds');
-                return hasItemLoc ? _isAuthorizedLocationPayload(item) : true;
-              })
-              .toList();
-          if (updates.isNotEmpty) {
-            _queueStockUpdates(updates);
-          }
-        }
+        // Stock quantities are fetched/updated from the centralized `stocks` API
+        // and HTTP order responses — never mutate local SQLite on socket events.
         return true;
 
       case 'product.created':
@@ -819,24 +798,6 @@ class SocketService {
       default:
         return false;
     }
-  }
-
-  void _queueStockUpdates(List<Map<String, dynamic>> updates) {
-    for (final raw in updates) {
-      final rawId = raw['product_id'];
-      final pid = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
-      if (pid != null && pid > 0) {
-        _pendingStockUpdates[pid] = raw;
-      }
-    }
-    if (_pendingStockUpdates.isEmpty) return;
-    _stockBatchTimer ??= Timer(const Duration(milliseconds: 250), () {
-      _stockBatchTimer = null;
-      if (_pendingStockUpdates.isEmpty) return;
-      final batch = _pendingStockUpdates.values.toList(growable: false);
-      _pendingStockUpdates.clear();
-      unawaited(ProductCatalog.instance.applyStockUpdates(batch));
-    });
   }
 
   /// Opens the connection using the stored session. Safe to call more than
@@ -1049,9 +1010,6 @@ class SocketService {
   }
 
   Future<void> disconnect() async {
-    _stockBatchTimer?.cancel();
-    _stockBatchTimer = null;
-    _pendingStockUpdates.clear();
     _hasConnectedOnce = false;
     _wasDisconnected = false;
     _lastDisconnectedAt = null;

@@ -49,6 +49,119 @@ String formatMoney(num? amount) {
   return 'Rs ${value.toStringAsFixed(2)}';
 }
 
+final RegExp _trailingParenModifierPricePattern = RegExp(
+  r'\s*\(\s*(?:\+\s*(?:₹|Rs\.?\s*|\$)?|(?:₹|Rs\.?\s*|\$))\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*\)\s*$',
+  caseSensitive: false,
+);
+
+final RegExp _trailingLooseModifierPricePattern = RegExp(
+  r'\s*(?:[-–—:]\s*|\+\s*)?(?:₹|\bRs\.?\s*)\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*$',
+  caseSensitive: false,
+);
+
+({String cleanName, double price}) _parseReceiptModifierLabel(
+  String rawText,
+  double explicitPrice,
+) {
+  var text = rawText.trim();
+  var price = explicitPrice > 0 ? explicitPrice : 0.0;
+
+  final parenMatch = _trailingParenModifierPricePattern.firstMatch(text);
+  if (parenMatch != null) {
+    final parsed =
+        double.tryParse((parenMatch.group(1) ?? '').replaceAll(',', ''));
+    if (price <= 0 && parsed != null && parsed > 0) {
+      price = parsed;
+    }
+    text = text.substring(0, parenMatch.start).trim();
+  } else {
+    final looseMatch = _trailingLooseModifierPricePattern.firstMatch(text);
+    if (looseMatch != null) {
+      final parsed =
+          double.tryParse((looseMatch.group(1) ?? '').replaceAll(',', ''));
+      if (price <= 0 && parsed != null && parsed > 0) {
+        price = parsed;
+      }
+      text = text.substring(0, looseMatch.start).trim();
+    }
+  }
+
+  return (cleanName: text, price: price);
+}
+
+/// Formats a modifier sub-line for customer Order Receipts using `Rs` instead
+/// of `₹` for any modifier amount.
+String formatOrderReceiptModifierLabel(ReceiptSubItem mod) {
+  final parsed = _parseReceiptModifierLabel(mod.name, mod.price);
+  final base = parsed.cleanName.replaceAll('₹', 'Rs ').trim();
+  if (parsed.price > 0) {
+    final priceText = '(+${formatMoney(parsed.price)})';
+    return base.isEmpty ? priceText : '$base $priceText';
+  }
+  return base.isEmpty ? mod.name.replaceAll('₹', 'Rs ').trim() : base;
+}
+
+/// Formats a modifier sub-line for Kitchen / Void Tickets with only the
+/// modifier name (and any quantity tag), omitting all prices.
+String formatKitchenReceiptModifierLabel(ReceiptSubItem mod) {
+  var text = _parseReceiptModifierLabel(mod.name, mod.price).cleanName;
+  text = text.replaceFirst(_trailingLooseModifierPricePattern, '').trim();
+  return text;
+}
+
+ReceiptItem _normalizePrintableItem(ReceiptItem item) {
+  if (!item.name.contains('\n') ||
+      item.comboItems.isNotEmpty ||
+      item.selectedModifiers.isNotEmpty) {
+    return item;
+  }
+  final unitPrice = item.quantity > 0 ? (item.lineTotal / item.quantity) : 0.0;
+  final parsed = ReceiptItem.fromOrderItem({
+    'id': item.cartItemId,
+    'product_id': item.productId,
+    'category_id': item.categoryId,
+    'label_printer_enabled': item.labelPrinterEnabled,
+    'product_name': item.name,
+    'quantity': item.quantity,
+    'price': unitPrice,
+    'line_total': item.lineTotal,
+    'refunded_quantity': item.refundedQuantity,
+  }, item.cartItemId);
+  return parsed.copyWith(
+    quantity: item.quantity,
+    lineTotal: item.lineTotal,
+    refundedQuantity: item.refundedQuantity,
+    isRefunded: item.isRefunded,
+  );
+}
+
+void _appendKitchenDishLines(List<Uint8List> parts, ReceiptItem rawItem) {
+  final item = _normalizePrintableItem(rawItem);
+  parts.addAll([
+    _sizeDouble,
+    _boldOn,
+    _bytes('${item.quantity} x ${item.name}\n'),
+    _boldOff,
+    _sizeNormal,
+  ]);
+  for (final combo in item.comboItems) {
+    parts.add(_bytes('    > ${combo.name}\n'));
+    for (final mod in combo.modifiers) {
+      final modText = formatKitchenReceiptModifierLabel(mod);
+      if (modText.isNotEmpty) {
+        parts.add(_bytes('      * $modText\n'));
+      }
+    }
+  }
+  for (final mod in item.selectedModifiers) {
+    final modText = formatKitchenReceiptModifierLabel(mod);
+    if (modText.isNotEmpty) {
+      parts.add(_bytes('    * $modText\n'));
+    }
+  }
+  parts.add(_bytes('\n'));
+}
+
 /// JS `String.prototype.substring(0, n)` never throws — it clamps.
 String _clip(String s, int n) => s.length <= n ? s : s.substring(0, n);
 
@@ -465,7 +578,8 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
   const qtyWidth = 5;
   final nameWidth = width - qtyWidth - priceWidth - 1;
 
-  for (final item in displayItems) {
+  for (final rawItem in displayItems) {
+    final item = _normalizePrintableItem(rawItem);
     if (item.isRefunded) {
       final labeledName = '${item.name} (Refunded)';
       if (labeledName.length <= nameWidth) {
@@ -483,11 +597,17 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     for (final combo in item.comboItems) {
       parts.add(_bytes('  > ${combo.name}\n'));
       for (final mod in combo.modifiers) {
-        parts.add(_bytes('    * ${mod.name}\n'));
+        final modText = formatOrderReceiptModifierLabel(mod);
+        if (modText.isNotEmpty) {
+          parts.add(_bytes('    * $modText\n'));
+        }
       }
     }
     for (final mod in item.selectedModifiers) {
-      parts.add(_bytes('  > ${mod.name}\n'));
+      final modText = formatOrderReceiptModifierLabel(mod);
+      if (modText.isNotEmpty) {
+        parts.add(_bytes('  > $modText\n'));
+      }
     }
   }
 
@@ -839,23 +959,7 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   // name is a wrong dish. The quantity leads its own line for the same reason.
   void addDishes(List<ReceiptItem> items) {
     for (final item in items) {
-      parts.addAll([
-        _sizeDouble,
-        _boldOn,
-        _bytes('${item.quantity} x ${item.name}\n'),
-        _boldOff,
-        _sizeNormal,
-      ]);
-      for (final combo in item.comboItems) {
-        parts.add(_bytes('    > ${combo.name}\n'));
-        for (final mod in combo.modifiers) {
-          parts.add(_bytes('      * ${mod.name}\n'));
-        }
-      }
-      for (final mod in item.selectedModifiers) {
-        parts.add(_bytes('    * ${mod.name}\n'));
-      }
-      parts.add(_bytes('\n'));
+      _appendKitchenDishLines(parts, item);
     }
   }
 
@@ -983,23 +1087,7 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   int totalQty = 0;
   for (final item in voidItems) {
     totalQty += item.quantity;
-    parts.addAll([
-      _sizeDouble,
-      _boldOn,
-      _bytes('${item.quantity} x ${item.name}\n'),
-      _boldOff,
-      _sizeNormal,
-    ]);
-    for (final combo in item.comboItems) {
-      parts.add(_bytes('    > ${combo.name}\n'));
-      for (final mod in combo.modifiers) {
-        parts.add(_bytes('      * ${mod.name}\n'));
-      }
-    }
-    for (final mod in item.selectedModifiers) {
-      parts.add(_bytes('    * ${mod.name}\n'));
-    }
-    parts.add(_bytes('\n'));
+    _appendKitchenDishLines(parts, item);
   }
 
   parts.addAll([
