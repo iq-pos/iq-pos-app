@@ -9,11 +9,14 @@ import '../models/coupon_model.dart';
 import '../models/floor_table_model.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
+import '../models/stock_record_model.dart';
 import '../models/tax_model.dart';
 import '../services/barcode_cart_mixin.dart';
 import '../services/floor_table_service.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
+import '../state/stock_store.dart';
+import '../widgets/stock_validation_helper.dart';
 import '../widgets/apply_coupon_dialog.dart';
 import '../widgets/category_selector.dart';
 import '../widgets/out_of_stock_overlay.dart';
@@ -298,6 +301,11 @@ class _TableCartState {
   /// Kitchen In cost an attempt rather than a round of food.
   Map<String, int> kitchenSent = {};
 
+  /// Tracked scope quantities (`'<productId>:<variationId ?? 0>'`) already
+  /// committed on [activeOrderId], used to compute incremental validation
+  /// deltas and remaining table stock capacity.
+  Map<String, int> committedScopeQty = {};
+
   /// The cart collapsed the way the kitchen counts it — one entry per distinct
   /// dish-and-extras, quantities summed.
   Map<String, int> get kitchenCurrent {
@@ -403,6 +411,8 @@ class _DineInScreenState extends State<DineInScreen>
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalogChanged);
+    StockStore.instance.addListener(_onCatalogChanged);
+    StockStore.instance.loadFromSqlite();
     SettingsService.instance.syncRevision.addListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.addListener(_onActiveTaxGroupChanged);
     SettingsService.instance.productBasedTaxAllowedNotifier.addListener(_onProductTaxSettingsChanged);
@@ -463,6 +473,7 @@ class _DineInScreenState extends State<DineInScreen>
   void dispose() {
     _servingScheduleTimer?.cancel();
     _catalog.removeListener(_onCatalogChanged);
+    StockStore.instance.removeListener(_onCatalogChanged);
     FloorPlanState.instance.removeListener(_onFloorPlanChanged);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.removeListener(_onActiveTaxGroupChanged);
@@ -1225,6 +1236,15 @@ class _DineInScreenState extends State<DineInScreen>
         // rather than tracked locally so a round a handheld sent, or one this
         // terminal sent before it was restarted, is never offered again.
         nextState.kitchenSent = kitchenSentFromOrder(validatedExisting);
+        final committed = <String, int>{};
+        for (final item in nextState.items) {
+          final k = StockRecord.scopeKey(
+            item.product.id,
+            variationId: item.selectedVariation?.id,
+          );
+          committed[k] = (committed[k] ?? 0) + item.quantity;
+        }
+        nextState.committedScopeQty = committed;
 
         // Restore voided items (items reduced/voided after Kitchen In)
         final voidItemsRaw = validatedExisting['void_items'];
@@ -1895,11 +1915,17 @@ class _DineInScreenState extends State<DineInScreen>
     List<SelectedComboItemConfig>? comboSelections,
   }) {
     if (_cartTable == null) return;
-    if (!product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(product)) return;
     if (selectedVariation != null) {
-      if (!selectedVariation.isSellable) {
+      if (!StockStore.instance.isProductSellable(
+        product,
+        variation: selectedVariation,
+      )) {
         _showSnackBar(
-          selectedVariation.isOutOfStock
+          StockStore.instance.isProductOutOfStock(
+            product,
+            variation: selectedVariation,
+          )
               ? '${product.name} (${selectedVariation.displayLabel}) is out of stock.'
               : '${product.name} (${selectedVariation.displayLabel}) is inactive.',
           isError: true,
@@ -1908,10 +1934,20 @@ class _DineInScreenState extends State<DineInScreen>
       }
       if (selectedVariation.trackStock) {
         final currentInCart = _getVariationQty(product.id, selectedVariation.id);
-        final maxAvailable = selectedVariation.stock ?? 0;
+        final scopeKey = StockRecord.scopeKey(
+          product.id,
+          variationId: selectedVariation.id,
+        );
+        final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+        final remainingInStocks = StockStore.instance.effectiveAvailableStock(
+              product,
+              variation: selectedVariation,
+            ) ??
+            0;
+        final maxAvailable = committed + remainingInStocks;
         if (currentInCart + quantity > maxAvailable) {
           _showSnackBar(
-            'Cannot add more "${product.name} (${selectedVariation.displayLabel})". Only $maxAvailable available in stock ($currentInCart already on table).',
+            'Cannot add more "${product.name} (${selectedVariation.displayLabel})". Only $remainingInStocks additional available in stock ($currentInCart already on table).',
             isError: true,
           );
           return;
@@ -1919,10 +1955,14 @@ class _DineInScreenState extends State<DineInScreen>
       }
     } else if (product.trackStock) {
       final currentInCart = _getQty(product.id);
-      final maxAvailable = product.stock ?? 0;
+      final scopeKey = StockRecord.scopeKey(product.id);
+      final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+      final remainingInStocks =
+          StockStore.instance.effectiveAvailableStock(product) ?? 0;
+      final maxAvailable = committed + remainingInStocks;
       if (currentInCart + quantity > maxAvailable) {
         _showSnackBar(
-          'Cannot add more "${product.name}". Only $maxAvailable available in stock ($currentInCart already on table).',
+          'Cannot add more "${product.name}". Only $remainingInStocks additional available in stock ($currentInCart already on table).',
           isError: true,
         );
         return;
@@ -2259,16 +2299,28 @@ class _DineInScreenState extends State<DineInScreen>
   /// first one — or add a third row at the default configuration.
   void _incrementLine(_DineInCartItem item) {
     if (_cartTable == null) return;
-    if (!item.product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(item.product)) return;
     final selVar = item.selectedVariation;
     if (selVar != null) {
-      if (!selVar.isSellable) return;
+      if (!StockStore.instance.isProductSellable(
+        item.product,
+        variation: selVar,
+      )) {
+        return;
+      }
       if (selVar.trackStock) {
         final currentInCart = _getVariationQty(item.product.id, selVar.id);
-        final maxAvailable = selVar.stock ?? 0;
+        final scopeKey = StockRecord.scopeKey(item.product.id, variationId: selVar.id);
+        final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+        final remainingInStocks = StockStore.instance.effectiveAvailableStock(
+              item.product,
+              variation: selVar,
+            ) ??
+            0;
+        final maxAvailable = committed + remainingInStocks;
         if (currentInCart + 1 > maxAvailable) {
           _showSnackBar(
-            'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+            'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $remainingInStocks additional available in stock.',
             isError: true,
           );
           return;
@@ -2276,10 +2328,14 @@ class _DineInScreenState extends State<DineInScreen>
       }
     } else if (item.product.trackStock) {
       final currentInCart = _getQty(item.product.id);
-      final maxAvailable = item.product.stock ?? 0;
+      final scopeKey = StockRecord.scopeKey(item.product.id);
+      final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+      final remainingInStocks =
+          StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
+      final maxAvailable = committed + remainingInStocks;
       if (currentInCart + 1 > maxAvailable) {
         _showSnackBar(
-          'Cannot add more "${item.product.name}". Only $maxAvailable available in stock.',
+          'Cannot add more "${item.product.name}". Only $remainingInStocks additional available in stock.',
           isError: true,
         );
         return;
@@ -2324,35 +2380,66 @@ class _DineInScreenState extends State<DineInScreen>
   }
 
   int? _maxQtyForLine(_DineInCartItem item) {
-    if (!item.product.isSellable) return item.quantity;
+    if (!StockStore.instance.isProductSellable(item.product)) {
+      return item.quantity;
+    }
     final selVar = item.selectedVariation;
     if (selVar != null) {
-      if (!selVar.isSellable) return item.quantity;
+      if (!StockStore.instance.isProductSellable(
+        item.product,
+        variation: selVar,
+      )) {
+        return item.quantity;
+      }
       if (!selVar.trackStock) return null;
       final otherInCart = _getVariationQty(item.product.id, selVar.id) - item.quantity;
-      final remaining = (selVar.stock ?? 0) - otherInCart;
+      final scopeKey = StockRecord.scopeKey(item.product.id, variationId: selVar.id);
+      final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+      final remainingInStocks = StockStore.instance.effectiveAvailableStock(
+            item.product,
+            variation: selVar,
+          ) ??
+          0;
+      final remaining = (committed + remainingInStocks) - otherInCart;
       return remaining > item.quantity ? remaining : item.quantity;
     }
     if (!item.product.trackStock) return null;
     final otherInCart = _getQty(item.product.id) - item.quantity;
-    final remaining = (item.product.stock ?? 0) - otherInCart;
+    final scopeKey = StockRecord.scopeKey(item.product.id);
+    final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+    final remainingInStocks =
+        StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
+    final remaining = (committed + remainingInStocks) - otherInCart;
     return remaining > item.quantity ? remaining : item.quantity;
   }
 
   void _setLineQuantity(_DineInCartItem item, int newQty) {
     if (_cartTable == null || newQty < 1) return;
     if (newQty > item.quantity) {
-      if (!item.product.isSellable) return;
+      if (!StockStore.instance.isProductSellable(item.product)) return;
       final selVar = item.selectedVariation;
       if (selVar != null) {
-        if (!selVar.isSellable) return;
+        if (!StockStore.instance.isProductSellable(
+          item.product,
+          variation: selVar,
+        )) {
+          return;
+        }
         if (selVar.trackStock) {
           final otherInCart =
               _getVariationQty(item.product.id, selVar.id) - item.quantity;
-          final maxAvailable = selVar.stock ?? 0;
+          final scopeKey =
+              StockRecord.scopeKey(item.product.id, variationId: selVar.id);
+          final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+          final remainingInStocks = StockStore.instance.effectiveAvailableStock(
+                item.product,
+                variation: selVar,
+              ) ??
+              0;
+          final maxAvailable = committed + remainingInStocks;
           if (otherInCart + newQty > maxAvailable) {
             _showSnackBar(
-              'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $maxAvailable available in stock.',
+              'Cannot add more "${item.product.name} (${selVar.displayLabel})". Only $remainingInStocks additional available in stock.',
               isError: true,
             );
             return;
@@ -2360,10 +2447,14 @@ class _DineInScreenState extends State<DineInScreen>
         }
       } else if (item.product.trackStock) {
         final otherInCart = _getQty(item.product.id) - item.quantity;
-        final maxAvailable = item.product.stock ?? 0;
+        final scopeKey = StockRecord.scopeKey(item.product.id);
+        final committed = _cartState.committedScopeQty[scopeKey] ?? 0;
+        final remainingInStocks =
+            StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
+        final maxAvailable = committed + remainingInStocks;
         if (otherInCart + newQty > maxAvailable) {
           _showSnackBar(
-            'Cannot add more "${item.product.name}". Only $maxAvailable available in stock.',
+            'Cannot add more "${item.product.name}". Only $remainingInStocks additional available in stock.',
             isError: true,
           );
           return;
@@ -2489,7 +2580,20 @@ class _DineInScreenState extends State<DineInScreen>
       return;
     }
 
-    // 1. Immediately display the existing Send to Kitchen popup with its exact current height and width.
+    // Validate incremental stock for Track-Stock-enabled items (skips API if all untracked)
+    final stockOk = await validateCartStocksBeforeOrder(
+      context,
+      _currentCart.map(
+        (i) => (
+          product: i.product,
+          variation: i.selectedVariation,
+          quantity: i.quantity,
+        ),
+      ),
+      excludeOrderId: cartState.activeOrderId,
+      existingSentByScopeKey: cartState.committedScopeQty,
+    );
+    if (!stockOk || !mounted) return;
     // While the API request is processing, display only a loader inside the popup.
     final initialOrderNum = cartState.activeOrderNumber ?? 'ORD-DINEIN';
     final initialTotal = _grandTotal;
@@ -2639,6 +2743,15 @@ class _DineInScreenState extends State<DineInScreen>
             }
 
             await _refreshKitchenSent(table.id, orderId);
+            final committed = <String, int>{};
+            for (final item in cartState.items) {
+              final k = StockRecord.scopeKey(
+                item.product.id,
+                variationId: item.selectedVariation?.id,
+              );
+              committed[k] = (committed[k] ?? 0) + item.quantity;
+            }
+            cartState.committedScopeQty = committed;
 
             final seenKeys = <String>{};
             final cachedKitchenSent = <Map<String, dynamic>>[];
@@ -2690,6 +2803,13 @@ class _DineInScreenState extends State<DineInScreen>
           final syncEx = ProductSyncRequiredException.tryFromResponseMap(res);
           if (syncEx != null) {
             throw syncEx;
+          }
+          if (isOutOfStockErrorResult(res)) {
+            return {
+              'success': false,
+              'isStandardError': false,
+              'message': buildOutOfStockErrorMessage(res),
+            };
           }
           return {
             'success': false,
@@ -2834,6 +2954,21 @@ class _DineInScreenState extends State<DineInScreen>
       return;
     }
 
+    // Validate incremental stock for Track-Stock-enabled items (skips API if all untracked)
+    final stockOk = await validateCartStocksBeforeOrder(
+      context,
+      _currentCart.map(
+        (i) => (
+          product: i.product,
+          variation: i.selectedVariation,
+          quantity: i.quantity,
+        ),
+      ),
+      excludeOrderId: cartState.activeOrderId,
+      existingSentByScopeKey: cartState.committedScopeQty,
+    );
+    if (!stockOk || !mounted) return;
+
     // 2. Immediately display the existing Select Payment Type popup.
     // Maintain the exact existing popup height and width.
     // Initially, display only the loader inside the popup while the required API data is loading.
@@ -2896,6 +3031,18 @@ class _DineInScreenState extends State<DineInScreen>
             cartState.activeOrderId = AppConstants.parseInt(active['id']);
             cartState.activeOrderNumber = active['order_number'] as String?;
             cartState.kitchenSent = kitchenSentFromOrder(active);
+            final committed = <String, int>{};
+            final activeItems = active['items'] as List? ?? const [];
+            for (final raw in activeItems) {
+              if (raw is! Map) continue;
+              final pid = AppConstants.parseInt(raw['product_id']);
+              if (pid <= 0) continue;
+              final vid = AppConstants.parseInt(raw['variation_id']);
+              final qty = AppConstants.parseInt(raw['quantity'], 1);
+              final k = StockRecord.scopeKey(pid, variationId: vid > 0 ? vid : null);
+              committed[k] = (committed[k] ?? 0) + (qty < 1 ? 1 : qty);
+            }
+            cartState.committedScopeQty = committed;
             cartState.serverHadCoupon =
                 active['applied_coupon_id'] != null ||
                 (active['applied_coupon_code']?.toString().trim().isNotEmpty ??
@@ -2953,6 +3100,9 @@ class _DineInScreenState extends State<DineInScreen>
           if (saveRes['success'] != true) {
             final syncEx = ProductSyncRequiredException.tryFromResponseMap(saveRes);
             if (syncEx != null) throw syncEx;
+            if (isOutOfStockErrorResult(saveRes)) {
+              throw Exception(buildOutOfStockErrorMessage(saveRes));
+            }
             throw Exception(
               saveRes['message'] ?? ApiErrorHelper.standardErrorMessage,
             );
@@ -2965,6 +3115,15 @@ class _DineInScreenState extends State<DineInScreen>
               cartState.activeOrderNumber ??
               orderNum;
           cartState.activeOrderNumber = orderNum;
+          final committed = <String, int>{};
+          for (final item in cartState.items) {
+            final k = StockRecord.scopeKey(
+              item.product.id,
+              variationId: item.selectedVariation?.id,
+            );
+            committed[k] = (committed[k] ?? 0) + item.quantity;
+          }
+          cartState.committedScopeQty = committed;
 
           // Print any pending unsent items for the kitchen
           if (orderId != 0) {
@@ -4501,7 +4660,7 @@ class _DineInScreenState extends State<DineInScreen>
     final double borderWidth = (inCart || product.isCombo || hasModifierSets) ? 2.0 : 1.0;
 
     return OutOfStockOverlay(
-      isOutOfStock: product.isOutOfStock,
+      isOutOfStock: StockStore.instance.isProductOutOfStock(product),
       child: GestureDetector(
         onTap: () => _handleProductTap(product),
         child: AnimatedContainer(
@@ -4653,27 +4812,34 @@ class _DineInScreenState extends State<DineInScreen>
                       ),
                     ),
                     if (!product.hasVariationOptions && product.trackStock)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (product.stock ?? 0) <= 5
-                              ? const Color(0xFFFEE2E2)
-                              : const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${product.stock ?? 0} left',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: (product.stock ?? 0) <= 5
-                                ? Colors.red.shade700
-                                : AppConstants.posTextLight,
-                          ),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final cardStock = StockStore.instance
+                                  .effectiveAvailableStock(product) ??
+                              0;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardStock <= 5
+                                  ? const Color(0xFFFEE2E2)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '$cardStock left',
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: cardStock <= 5
+                                    ? Colors.red.shade700
+                                    : AppConstants.posTextLight,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -4781,24 +4947,30 @@ class _DineInScreenState extends State<DineInScreen>
                 ),
               ),
               if (!product.hasVariationOptions && product.trackStock)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (product.stock ?? 0) <= 5
-                        ? const Color(0xFFFEE2E2)
-                        : const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${product.stock ?? 0} left',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: (product.stock ?? 0) <= 5
-                          ? Colors.red.shade700
-                          : AppConstants.posTextMedium,
-                    ),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final cardStock =
+                        StockStore.instance.effectiveAvailableStock(product) ?? 0;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: cardStock <= 5
+                            ? const Color(0xFFFEE2E2)
+                            : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '$cardStock left',
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: cardStock <= 5
+                              ? Colors.red.shade700
+                              : AppConstants.posTextMedium,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),

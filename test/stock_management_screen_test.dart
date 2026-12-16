@@ -17,6 +17,8 @@ import 'package:flutter_frontend/models/user_model.dart';
 import 'package:flutter_frontend/screens/stock_management_screen.dart';
 import 'package:flutter_frontend/services/business_module_service.dart';
 import 'package:flutter_frontend/services/product_service.dart';
+import 'package:flutter_frontend/services/stock_service.dart';
+import 'package:flutter_frontend/state/stock_store.dart';
 import 'package:flutter_frontend/services/terminal_service.dart';
 import 'package:flutter_frontend/state/product_catalog.dart';
 import 'package:flutter_frontend/widgets/app_header.dart';
@@ -115,6 +117,8 @@ Future<void> _setupCatalog() async {
   ProductRepository.instance.cache = productCache;
   ProductCatalog.instance.resolveBusinessId = () async => '100';
   await ProductCatalog.instance.resetForTests();
+  StockStore.instance.resetForTests();
+  StockService.instance.client = http.Client();
   await productCache.replaceCatalog(
     businessId: '100',
     categories: [
@@ -386,19 +390,45 @@ void main() {
       addTearDown(tester.view.reset);
 
       Map<String, dynamic>? interceptedAdjustBody;
-      ProductService.instance.client = MockClient((request) async {
-        if (request.url.path.contains('/adjust-stock') && request.method == 'PATCH') {
+      StockService.instance.client = MockClient((request) async {
+        if (request.url.path.endsWith('/api/stocks') && request.method == 'PUT') {
           interceptedAdjustBody = jsonDecode(request.body) as Map<String, dynamic>;
           return http.Response(
             jsonEncode({
               'success': true,
               'message': 'Stock updated successfully.',
-              'product': {
-                'id': 2,
+              'data': {
+                'product_id': 2,
+                'variation_id': null,
+                'location_id': 1,
                 'stock': 12,
                 'track_stock': true,
+                'has_stock_record': true,
                 'stock_status': 'InStock',
               },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/api/stocks') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'stocks': _testProducts
+                  .map((p) => {
+                        'product_id': p.id,
+                        'product_name': p.name,
+                        'category_id': p.categoryId,
+                        'category_name': p.categoryName,
+                        'price': p.price,
+                        'track_stock': p.trackStock,
+                        'has_stock_record': p.stock != null,
+                        'stock': p.stock,
+                        'stock_status': p.stockStatus,
+                        'status': p.status,
+                      })
+                  .toList(),
             }),
             200,
             headers: {'content-type': 'application/json'},
@@ -439,9 +469,10 @@ void main() {
       await tester.tap(updateBtn);
       await tester.pumpAndSettle();
 
-      // Verify request payload sent to backend
+      // Verify request payload sent to centralized /api/stocks backend
       expect(interceptedAdjustBody, isNotNull);
-      expect(interceptedAdjustBody!['new_stock'], equals(12));
+      expect(interceptedAdjustBody!['product_id'], equals(2));
+      expect(interceptedAdjustBody!['stock'], equals(12));
       expect(interceptedAdjustBody!['track_stock'], isTrue);
 
       // Verify modal closed and snackbar shown
@@ -455,19 +486,45 @@ void main() {
       addTearDown(tester.view.reset);
 
       Map<String, dynamic>? interceptedAdjustBody;
-      ProductService.instance.client = MockClient((request) async {
-        if (request.url.path.contains('/adjust-stock') && request.method == 'PATCH') {
+      StockService.instance.client = MockClient((request) async {
+        if (request.url.path.endsWith('/api/stocks') && request.method == 'PUT') {
           interceptedAdjustBody = jsonDecode(request.body) as Map<String, dynamic>;
           return http.Response(
             jsonEncode({
               'success': true,
               'message': 'Stock tracking disabled successfully.',
-              'product': {
-                'id': 1,
-                'stock': null,
+              'data': {
+                'product_id': 1,
+                'variation_id': null,
+                'location_id': 1,
+                'stock': 0,
                 'track_stock': false,
+                'has_stock_record': true,
                 'stock_status': 'InStock',
               },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/api/stocks') && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'stocks': _testProducts
+                  .map((p) => {
+                        'product_id': p.id,
+                        'product_name': p.name,
+                        'category_id': p.categoryId,
+                        'category_name': p.categoryName,
+                        'price': p.price,
+                        'track_stock': p.trackStock,
+                        'has_stock_record': p.stock != null,
+                        'stock': p.stock,
+                        'stock_status': p.stockStatus,
+                        'status': p.status,
+                      })
+                  .toList(),
             }),
             200,
             headers: {'content-type': 'application/json'},

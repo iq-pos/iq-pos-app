@@ -16,6 +16,7 @@ import '../widgets/modifier_selection_dialogs.dart';
 import '../services/barcode_cart_mixin.dart';
 import '../services/settings_service.dart';
 import '../state/product_catalog.dart';
+import '../state/stock_store.dart';
 import '../utils/cart_signature.dart';
 import '../utils/order_pricing.dart';
 import '../widgets/apply_coupon_dialog.dart';
@@ -41,6 +42,7 @@ import '../widgets/order_completed_dialog.dart';
 import '../widgets/product_sync_required_dialog.dart';
 import '../widgets/quick_sale_dialogs.dart';
 import '../widgets/smart_order_qr_dialog.dart';
+import '../widgets/stock_validation_helper.dart';
 import '../widgets/tax_breakdown_dialog.dart';
 
 // ══════════════════════════════════════════════════════
@@ -188,6 +190,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalogChanged);
+    StockStore.instance.addListener(_onCatalogChanged);
+    StockStore.instance.loadFromSqlite();
     SettingsService.instance.syncRevision.addListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.addListener(_onActiveTaxGroupChanged);
     SettingsService.instance.productBasedTaxAllowedNotifier.addListener(_onProductTaxSettingsChanged);
@@ -237,6 +241,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   void dispose() {
     _servingScheduleTimer?.cancel();
     _catalog.removeListener(_onCatalogChanged);
+    StockStore.instance.removeListener(_onCatalogChanged);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     SettingsService.instance.activeTaxGroupNotifier.removeListener(_onActiveTaxGroupChanged);
     SettingsService.instance.productBasedTaxAllowedNotifier.removeListener(_onProductTaxSettingsChanged);
@@ -628,14 +633,20 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     List<SelectedComboItemConfig>? comboSelections,
   }) {
     _ensureOrderNumber();
-    if (!product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(product)) return;
     if (selectedVariation != null) {
-      if (!selectedVariation.isSellable) {
+      if (!StockStore.instance.isProductSellable(
+        product,
+        variation: selectedVariation,
+      )) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              selectedVariation.isOutOfStock
+              StockStore.instance.isProductOutOfStock(
+                product,
+                variation: selectedVariation,
+              )
                   ? '${product.name} (${selectedVariation.displayLabel}) is out of stock.'
                   : '${product.name} (${selectedVariation.displayLabel}) is inactive.',
             ),
@@ -647,7 +658,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       }
       if (selectedVariation.trackStock) {
         final currentInCart = _getVariationQty(product.id, selectedVariation.id);
-        final maxAvailable = selectedVariation.stock ?? 0;
+        final maxAvailable = StockStore.instance.effectiveAvailableStock(
+              product,
+              variation: selectedVariation,
+            ) ??
+            0;
         if (currentInCart + quantity > maxAvailable) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -664,7 +679,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       }
     } else if (product.trackStock) {
       final currentInCart = _getQty(product.id);
-      final maxAvailable = product.stock ?? 0;
+      final maxAvailable =
+          StockStore.instance.effectiveAvailableStock(product) ?? 0;
       if (currentInCart + quantity > maxAvailable) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -709,13 +725,22 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   /// in the cart, "+" on the second row must grow that row rather than the
   /// first one — or add a third row at the default configuration.
   void _incrementLine(_CartItem item) {
-    if (!item.product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(item.product)) return;
     final selVar = item.selectedVariation;
     if (selVar != null) {
-      if (!selVar.isSellable) return;
+      if (!StockStore.instance.isProductSellable(
+        item.product,
+        variation: selVar,
+      )) {
+        return;
+      }
       if (selVar.trackStock) {
         final currentInCart = _getVariationQty(item.product.id, selVar.id);
-        final maxAvailable = selVar.stock ?? 0;
+        final maxAvailable = StockStore.instance.effectiveAvailableStock(
+              item.product,
+              variation: selVar,
+            ) ??
+            0;
         if (currentInCart + 1 > maxAvailable) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -732,7 +757,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       }
     } else if (item.product.trackStock) {
       final currentInCart = _getQty(item.product.id);
-      final maxAvailable = item.product.stock ?? 0;
+      final maxAvailable =
+          StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
       if (currentInCart + 1 > maxAvailable) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -768,32 +794,55 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   }
 
   int? _maxQtyForLine(_CartItem item) {
-    if (!item.product.isSellable) return item.quantity;
+    if (!StockStore.instance.isProductSellable(item.product)) {
+      return item.quantity;
+    }
     final selVar = item.selectedVariation;
     if (selVar != null) {
-      if (!selVar.isSellable) return item.quantity;
+      if (!StockStore.instance.isProductSellable(
+        item.product,
+        variation: selVar,
+      )) {
+        return item.quantity;
+      }
       if (!selVar.trackStock) return null;
       final otherInCart = _getVariationQty(item.product.id, selVar.id) - item.quantity;
-      final remaining = (selVar.stock ?? 0) - otherInCart;
+      final available = StockStore.instance.effectiveAvailableStock(
+            item.product,
+            variation: selVar,
+          ) ??
+          0;
+      final remaining = available - otherInCart;
       return remaining > item.quantity ? remaining : item.quantity;
     }
     if (!item.product.trackStock) return null;
     final otherInCart = _getQty(item.product.id) - item.quantity;
-    final remaining = (item.product.stock ?? 0) - otherInCart;
+    final available =
+        StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
+    final remaining = available - otherInCart;
     return remaining > item.quantity ? remaining : item.quantity;
   }
 
   void _setLineQuantity(_CartItem item, int newQty) {
     if (newQty < 1) return;
     if (newQty > item.quantity) {
-      if (!item.product.isSellable) return;
+      if (!StockStore.instance.isProductSellable(item.product)) return;
       final selVar = item.selectedVariation;
       if (selVar != null) {
-        if (!selVar.isSellable) return;
+        if (!StockStore.instance.isProductSellable(
+          item.product,
+          variation: selVar,
+        )) {
+          return;
+        }
         if (selVar.trackStock) {
           final otherInCart =
               _getVariationQty(item.product.id, selVar.id) - item.quantity;
-          final maxAvailable = selVar.stock ?? 0;
+          final maxAvailable = StockStore.instance.effectiveAvailableStock(
+                item.product,
+                variation: selVar,
+              ) ??
+              0;
           if (otherInCart + newQty > maxAvailable) {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             ScaffoldMessenger.of(context).showSnackBar(
@@ -810,7 +859,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         }
       } else if (item.product.trackStock) {
         final otherInCart = _getQty(item.product.id) - item.quantity;
-        final maxAvailable = item.product.stock ?? 0;
+        final maxAvailable =
+            StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
         if (otherInCart + newQty > maxAvailable) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1332,7 +1382,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     final double borderWidth = (inCart || product.isCombo || hasModifierSets) ? 2.0 : 1.0;
 
     return OutOfStockOverlay(
-      isOutOfStock: product.isOutOfStock,
+      isOutOfStock: StockStore.instance.isProductOutOfStock(product),
       child: GestureDetector(
         onTap: () => _handleProductTap(product),
         child: AnimatedContainer(
@@ -1484,27 +1534,34 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       ),
                     ),
                     if (!product.hasVariationOptions && product.trackStock)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (product.stock ?? 0) <= 5
-                              ? const Color(0xFFFEE2E2)
-                              : const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${product.stock ?? 0} left',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: (product.stock ?? 0) <= 5
-                                ? Colors.red.shade700
-                                : AppConstants.posTextLight,
-                          ),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final cardStock = StockStore.instance
+                                  .effectiveAvailableStock(product) ??
+                              0;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardStock <= 5
+                                  ? const Color(0xFFFEE2E2)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '$cardStock left',
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: cardStock <= 5
+                                    ? Colors.red.shade700
+                                    : AppConstants.posTextLight,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -1612,24 +1669,30 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 ),
               ),
               if (!product.hasVariationOptions && product.trackStock)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (product.stock ?? 0) <= 5
-                        ? const Color(0xFFFEE2E2)
-                        : const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${product.stock ?? 0} left',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: (product.stock ?? 0) <= 5
-                          ? Colors.red.shade700
-                          : AppConstants.posTextMedium,
-                    ),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final cardStock =
+                        StockStore.instance.effectiveAvailableStock(product) ?? 0;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: cardStock <= 5
+                            ? const Color(0xFFFEE2E2)
+                            : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '$cardStock left',
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: cardStock <= 5
+                              ? Colors.red.shade700
+                              : AppConstants.posTextMedium,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -2422,6 +2485,19 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       return;
     }
 
+    // Validate stock for Track-Stock-enabled items (skips API if all items are untracked)
+    final stockOk = await validateCartStocksBeforeOrder(
+      context,
+      _cart.map(
+        (c) => (
+          product: c.product,
+          variation: c.selectedVariation,
+          quantity: c.quantity,
+        ),
+      ),
+    );
+    if (!stockOk || !mounted) return;
+
     // 5. Quick Sale – Place Order Popup
     // Immediately display the existing Place Order popup with its exact height and width.
     // Initially, show only a loader inside the popup while the API request is processing.
@@ -2485,6 +2561,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 : null,
             coupons: _appliedCoupons.isNotEmpty ? _appliedCoupons : null,
           );
+          if (res['success'] != true && isOutOfStockErrorResult(res)) {
+            return {
+              ...res,
+              'message': buildOutOfStockErrorMessage(res),
+            };
+          }
           return res;
         },
         onFinish: () {
@@ -2595,6 +2677,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         if (res['success'] != true) {
           final syncEx = ProductSyncRequiredException.tryFromResponseMap(res);
           if (syncEx != null) throw syncEx;
+          if (isOutOfStockErrorResult(res)) {
+            throw Exception(buildOutOfStockErrorMessage(res));
+          }
           throw Exception(
             res['message'] ?? ApiErrorHelper.standardErrorMessage,
           );

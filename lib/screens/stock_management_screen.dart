@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
+import '../models/product_variation_model.dart';
+import '../models/stock_record_model.dart';
 import '../state/product_catalog.dart';
+import '../state/stock_store.dart';
 import '../utils/currency.dart';
 import '../widgets/custom_on_screen_keyboard.dart';
 import '../widgets/product_image.dart';
@@ -68,8 +72,11 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     _loadDisplayModePreference();
     _searchController.addListener(_onSearchQueryChanged);
     ProductCatalog.instance.addListener(_onCatalogChanged);
-    // Ensure SQLite cache is loaded without issuing network product requests
+    StockStore.instance.addListener(_onCatalogChanged);
+    // Load local catalog & central `stocks` from SQLite, then refresh `/api/stocks`.
     ProductCatalog.instance.ensureLoaded();
+    StockStore.instance.loadFromSqlite();
+    unawaited(StockStore.instance.refreshFromServer());
   }
 
   Future<void> _loadDisplayModePreference() async {
@@ -132,6 +139,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
   @override
   void dispose() {
     ProductCatalog.instance.removeListener(_onCatalogChanged);
+    StockStore.instance.removeListener(_onCatalogChanged);
     _searchController.removeListener(_onSearchQueryChanged);
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -144,12 +152,12 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     }
   }
 
-  static String getStatus(ProductModel product) {
-    if (!product.trackStock) {
+  static String getItemStatus(StockCatalogItem item) {
+    if (!item.trackStock) {
       return 'Untrackable';
     }
-    final stock = product.stock ?? 0;
-    if (stock == 0) return 'Out of Stock';
+    final stock = item.stock ?? 0;
+    if (!item.hasStockRecord || stock <= 0) return 'Out of Stock';
     if (stock <= _lowStockLimit) return 'Low Stock';
     return 'In Stock';
   }
@@ -169,12 +177,36 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
         _showKeyboard = false;
         _searchFocusNode.unfocus();
       }
-      // Re-trigger ensureLoaded which reads from SQLite cache if already populated
+      // Refresh both cached product catalog metadata and centralized `stocks`.
       ProductCatalog.instance.ensureLoaded();
+      unawaited(StockStore.instance.refreshFromServer());
     });
   }
 
   void _openStockModal(ProductModel product) {
+    final stock = StockStore.instance.stockFor(product.id) ?? product.stock;
+    _openStockModalInternal(
+      product,
+      initialStock: stock,
+      trackStockOverride: product.trackStock,
+    );
+  }
+
+  void _openStockItemModal(StockCatalogItem item) {
+    _openStockModalInternal(
+      item.product,
+      initialVariation: item.variation,
+      initialStock: item.stock,
+      trackStockOverride: item.trackStock,
+    );
+  }
+
+  void _openStockModalInternal(
+    ProductModel product, {
+    ProductVariationModel? initialVariation,
+    int? initialStock,
+    bool? trackStockOverride,
+  }) {
     if (_showKeyboard) {
       setState(() => _showKeyboard = false);
       _searchFocusNode.unfocus();
@@ -182,6 +214,9 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     StockUpdateDialog.show(
       context,
       product,
+      initialVariation: initialVariation,
+      initialStock: initialStock,
+      trackStockOverride: trackStockOverride,
       onUpdated: () {
         if (mounted) setState(() {});
       },
@@ -192,31 +227,38 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
   Widget build(BuildContext context) {
     final allProducts = ProductCatalog.instance.products;
     final categories = ProductCatalog.instance.categories;
+    final allItems = StockStore.instance.buildCatalogItems(allProducts);
 
-    // Summary calculations (distinguishing tracked vs untrackable)
-    final trackedProducts = allProducts.where((p) => p.trackStock).toList();
-    final untrackedCount = allProducts.where((p) => !p.trackStock).length;
-    final inStockCount = trackedProducts.where((p) => getStatus(p) == 'In Stock').length;
-    final lowStockCount = trackedProducts.where((p) => getStatus(p) == 'Low Stock').length;
-    final outStockCount = trackedProducts.where((p) => getStatus(p) == 'Out of Stock').length;
+    // Summary calculations strictly over `stocks` entries (including variations)
+    final trackedItems = allItems.where((item) => item.trackStock).toList();
+    final untrackedCount = allItems.where((item) => !item.trackStock).length;
+    final inStockCount = trackedItems.where((i) => getItemStatus(i) == 'In Stock').length;
+    final lowStockCount = trackedItems.where((i) => getItemStatus(i) == 'Low Stock').length;
+    final outStockCount = trackedItems.where((i) => getItemStatus(i) == 'Out of Stock').length;
 
-    // Filter products for grid view
+    // Filter items for grid/list view (matching product name, variation label, SKU, or barcode)
     final query = _searchController.text.trim().toLowerCase();
-    final filtered = allProducts.where((p) {
-      if (query.isNotEmpty && !p.name.toLowerCase().contains(query)) {
+    final filtered = allItems.where((item) {
+      if (query.isNotEmpty) {
+        final nameMatch = item.product.name.toLowerCase().contains(query);
+        final varMatch = item.variationLabel.toLowerCase().contains(query);
+        final skuMatch = (item.sku ?? '').toLowerCase().contains(query);
+        final barcodeMatch = (item.barcode ?? '').toLowerCase().contains(query);
+        if (!nameMatch && !varMatch && !skuMatch && !barcodeMatch) {
+          return false;
+        }
+      }
+      if (_selectedCategory != 'All' &&
+          item.product.categoryName != _selectedCategory) {
         return false;
       }
-      if (_selectedCategory != 'All' && p.categoryName != _selectedCategory) {
-        return false;
-      }
-      if (_selectedStatus != 'All' && getStatus(p) != _selectedStatus) {
+      if (_selectedStatus != 'All' && getItemStatus(item) != _selectedStatus) {
         return false;
       }
       return true;
     }).toList();
 
-    // Sort products dynamically: Tracked products ordered by stock quantity (High to Low or Low to High),
-    // followed by unlimited stock (untracked) products
+    // Sort tracked items by `stocks` quantity, followed by untrackable items.
     filtered.sort((a, b) {
       if (a.trackStock && b.trackStock) {
         final stockA = a.stock ?? 0;
@@ -225,13 +267,13 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
             ? stockB.compareTo(stockA)
             : stockA.compareTo(stockB);
         if (cmp != 0) return cmp;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
       } else if (a.trackStock && !b.trackStock) {
-        return -1; // Finite stock first
+        return -1;
       } else if (!a.trackStock && b.trackStock) {
-        return 1; // Unlimited stock separated at the end
+        return 1;
       } else {
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
       }
     });
 
@@ -241,7 +283,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       _currentPage = totalPages;
     }
     final startIndex = (_currentPage - 1) * _pageSize;
-    final pagedProducts = filtered.skip(startIndex).take(_pageSize).toList();
+    final pagedItems = filtered.skip(startIndex).take(_pageSize).toList();
 
     return Scaffold(
       backgroundColor: AppConstants.posBackground,
@@ -282,7 +324,9 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                             StockAnalyticsView(
                               products: allProducts,
                               categories: categories,
+                              stockItems: allItems,
                               onProductTap: _openStockModal,
+                              onStockItemTap: _openStockItemModal,
                               onViewAllStock: () {
                                 setState(() => _viewMode = StockViewMode.grid);
                               },
@@ -290,7 +334,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                           else ...[
                             // Summary Cards
                             _buildSummaryCards(
-                              totalTracked: trackedProducts.length,
+                              totalTracked: trackedItems.length,
                               inStock: inStockCount,
                               lowStock: lowStockCount,
                               outStock: outStockCount,
@@ -306,9 +350,9 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                             if (filtered.isEmpty)
                               _buildEmptyState()
                             else if (_displayMode == ProductDisplayMode.list)
-                              _buildProductList(pagedProducts)
+                              _buildProductList(pagedItems)
                             else
-                              _buildProductGrid(pagedProducts),
+                              _buildProductGrid(pagedItems),
 
                             const SizedBox(height: 14),
 
@@ -1320,7 +1364,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     );
   }
 
-  Widget _buildProductGrid(List<ProductModel> products) {
+  Widget _buildProductGrid(List<StockCatalogItem> items) {
     return LayoutBuilder(
       builder: (context, constraints) {
         int crossAxisCount = 7;
@@ -1333,7 +1377,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: products.length,
+          itemCount: items.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 8,
@@ -1341,14 +1385,14 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
             childAspectRatio: 0.82,
           ),
           itemBuilder: (context, index) {
-            return _buildProductCard(products[index]);
+            return _buildProductCard(items[index]);
           },
         );
       },
     );
   }
 
-  Widget _buildProductList(List<ProductModel> products) {
+  Widget _buildProductList(List<StockCatalogItem> items) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final content = Container(
@@ -1371,14 +1415,14 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: products.length,
+                itemCount: items.length,
                 separatorBuilder: (context, index) => const Divider(
                   height: 1,
                   thickness: 1,
                   color: AppConstants.posBorderMedium,
                 ),
                 itemBuilder: (context, index) {
-                  return _buildProductListRow(products[index]);
+                  return _buildProductListRow(items[index]);
                 },
               ),
             ],
@@ -1488,18 +1532,19 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     );
   }
 
-  Widget _buildProductListRow(ProductModel product) {
-    final status = getStatus(product);
+  Widget _buildProductListRow(StockCatalogItem item) {
+    final product = item.product;
+    final status = getItemStatus(item);
     final badge = _getStockBadgeStyle(status);
 
     final Color stockColor;
     final String stockText;
-    if (!product.trackStock) {
+    if (!item.trackStock) {
       stockColor = AppConstants.posTextMedium;
       stockText = 'Unlimited (∞)';
     } else {
-      final s = product.stock ?? 0;
-      stockColor = (s == 0)
+      final s = item.stock ?? 0;
+      stockColor = (!item.hasStockRecord || s <= 0)
           ? const Color(0xFFDC3545)
           : (s <= _lowStockLimit)
               ? const Color(0xFFE65C16)
@@ -1510,7 +1555,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     return Material(
       color: Colors.white,
       child: InkWell(
-        onTap: () => _openStockModal(product),
+        onTap: () => _openStockItemModal(item),
         hoverColor: const Color(0xFFF9FAFB),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1559,9 +1604,11 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            (product.sku != null && product.sku!.trim().isNotEmpty)
-                                ? 'SKU: ${product.sku}'
-                                : '#${product.id}',
+                            item.isVariation
+                                ? '${item.variationLabel}${(item.sku != null && item.sku!.trim().isNotEmpty) ? ' • SKU: ${item.sku}' : ''}'
+                                : ((item.sku != null && item.sku!.trim().isNotEmpty)
+                                    ? 'SKU: ${item.sku}'
+                                    : '#${product.id}'),
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppConstants.posTextLight,
@@ -1594,7 +1641,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
               Expanded(
                 flex: 2,
                 child: Text(
-                  formatCurrency(product.price),
+                  formatCurrency(item.price),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -1609,7 +1656,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      product.trackStock
+                      item.trackStock
                           ? Icons.inventory_2_outlined
                           : Icons.all_inclusive_rounded,
                       size: 14,
@@ -1657,7 +1704,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                 width: 110,
                 height: 32,
                 child: OutlinedButton(
-                  onPressed: () => _openStockModal(product),
+                  onPressed: () => _openStockItemModal(item),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     side: const BorderSide(color: AppConstants.posGreen, width: 1.2),
@@ -1689,18 +1736,19 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     );
   }
 
-  Widget _buildProductCard(ProductModel product) {
-    final status = getStatus(product);
+  Widget _buildProductCard(StockCatalogItem item) {
+    final product = item.product;
+    final status = getItemStatus(item);
     final badge = _getStockBadgeStyle(status);
 
     final Color stockColor;
     final String stockText;
-    if (!product.trackStock) {
+    if (!item.trackStock) {
       stockColor = AppConstants.posTextMedium;
       stockText = 'Stock: Unlimited (∞)';
     } else {
-      final s = product.stock ?? 0;
-      stockColor = (s == 0)
+      final s = item.stock ?? 0;
+      stockColor = (!item.hasStockRecord || s <= 0)
           ? const Color(0xFFDC3545)
           : (s <= _lowStockLimit)
               ? const Color(0xFFE65C16)
@@ -1713,7 +1761,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       borderRadius: BorderRadius.circular(9),
       child: InkWell(
         borderRadius: BorderRadius.circular(9),
-        onTap: () => _openStockModal(product),
+        onTap: () => _openStockItemModal(item),
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
@@ -1773,9 +1821,9 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
 
               const SizedBox(height: 6),
 
-              // Product Name
+              // Product Name (+ variation label if applicable)
               Text(
-                product.name,
+                item.displayName,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -1789,7 +1837,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
 
               // Product Price
               Text(
-                formatCurrency(product.price),
+                formatCurrency(item.price),
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1803,7 +1851,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
               Row(
                 children: [
                   Icon(
-                    product.trackStock
+                    item.trackStock
                         ? Icons.inventory_2_outlined
                         : Icons.all_inclusive_rounded,
                     size: 13,

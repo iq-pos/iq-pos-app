@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
+import '../state/stock_store.dart';
 
 /// Popup modal for choosing a product's attribute options (e.g. Size, Colour)
 /// when the cashier taps a variable product card in Quick Sale or Dine-In.
@@ -158,7 +159,16 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
   @override
   Widget build(BuildContext context) {
     final matched = _matchedVariation;
-    final canAdd = matched != null && matched.isSellable;
+    final canAdd = matched != null &&
+        StockStore.instance.isProductSellable(widget.product, variation: matched);
+    final isMatchedOos = matched != null &&
+        StockStore.instance.isProductOutOfStock(widget.product, variation: matched);
+    final matchedStock = matched != null
+        ? StockStore.instance.effectiveAvailableStock(
+            widget.product,
+            variation: matched,
+          )
+        : null;
 
     return AlertDialog(
       backgroundColor: Colors.white,
@@ -328,14 +338,14 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                 decoration: BoxDecoration(
                   color: matched == null
                       ? const Color(0xFFFEF2F2)
-                      : !matched.isSellable
+                      : !canAdd
                           ? const Color(0xFFFFFBEB)
                           : const Color(0xFFF0FDF4),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: matched == null
                         ? const Color(0xFFFECACA)
-                        : !matched.isSellable
+                        : !canAdd
                             ? const Color(0xFFFDE68A)
                             : const Color(0xFFBBF7D0),
                   ),
@@ -373,15 +383,15 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  matched.isOutOfStock
+                                  isMatchedOos
                                       ? 'Out of Stock'
                                       : matched.trackStock
-                                          ? '${matched.stock ?? 0} in stock'
+                                          ? '${matchedStock ?? 0} in stock'
                                           : 'Unlimited stock',
                                   style: GoogleFonts.inter(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: matched.isOutOfStock
+                                    color: isMatchedOos
                                         ? Colors.red.shade700
                                         : AppConstants.posGreen,
                                   ),

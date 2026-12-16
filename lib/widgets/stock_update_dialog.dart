@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import '../constants/app_constants.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
-import '../services/product_service.dart';
-import '../services/variation_service.dart';
-import '../state/product_catalog.dart';
+import '../models/stock_record_model.dart';
+import '../services/app_mode_controller.dart';
+import '../services/stock_service.dart';
+import '../state/stock_store.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/currency.dart';
 import 'api_error_dialog.dart';
@@ -16,17 +17,26 @@ import 'product_image.dart';
 /// or toggle stock tracking on/off for a single product.
 class StockUpdateDialog extends StatefulWidget {
   final ProductModel product;
+  final ProductVariationModel? initialVariation;
+  final int? initialStock;
+  final bool? trackStockOverride;
   final VoidCallback? onUpdated;
 
   const StockUpdateDialog({
     super.key,
     required this.product,
+    this.initialVariation,
+    this.initialStock,
+    this.trackStockOverride,
     this.onUpdated,
   });
 
   static Future<void> show(
     BuildContext context,
     ProductModel product, {
+    ProductVariationModel? initialVariation,
+    int? initialStock,
+    bool? trackStockOverride,
     VoidCallback? onUpdated,
   }) {
     return showDialog(
@@ -34,6 +44,9 @@ class StockUpdateDialog extends StatefulWidget {
       barrierDismissible: true,
       builder: (_) => StockUpdateDialog(
         product: product,
+        initialVariation: initialVariation,
+        initialStock: initialStock,
+        trackStockOverride: trackStockOverride,
         onUpdated: onUpdated,
       ),
     );
@@ -57,13 +70,26 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
   void initState() {
     super.initState();
     if (widget.product.hasVariationOptions) {
-      _selectedVariation =
-          widget.product.defaultVariation ?? widget.product.variations.first;
-      _trackStock = _selectedVariation!.trackStock;
-      _quantity = _selectedVariation!.stock ?? 0;
+      _selectedVariation = widget.initialVariation ??
+          widget.product.defaultVariation ??
+          widget.product.variations.first;
+      _trackStock = widget.trackStockOverride ?? _selectedVariation!.trackStock;
+      _quantity = widget.initialStock ??
+          StockStore.instance.stockFor(
+            widget.product.id,
+            variationId: _selectedVariation!.id,
+          ) ??
+          (_selectedVariation!.stock ?? 0);
     } else {
-      _trackStock = widget.product.trackStock;
-      _quantity = widget.product.stock ?? 0;
+      _selectedVariation = widget.initialVariation;
+      _trackStock = widget.trackStockOverride ??
+          (_selectedVariation?.trackStock ?? widget.product.trackStock);
+      _quantity = widget.initialStock ??
+          StockStore.instance.stockFor(
+            widget.product.id,
+            variationId: _selectedVariation?.id,
+          ) ??
+          (_selectedVariation?.stock ?? widget.product.stock ?? 0);
     }
     _qtyController = TextEditingController(text: '$_quantity');
   }
@@ -111,73 +137,76 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
 
     try {
       final selVar = _selectedVariation;
-      if (selVar != null) {
-        await VariationService.instance.adjustVariationStock(
-          variationId: selVar.id,
-          stock: _quantity,
+      final targetQty = _trackStock ? _quantity : 0;
+
+      if (AppModeController.instance.isOfflineMode) {
+        if (_trackStock !=
+            (selVar?.trackStock ?? widget.product.trackStock)) {
+          setState(() {
+            _isSaving = false;
+            _errorMessage =
+                'Changing Track Stock setting requires online mode.';
+          });
+          return;
+        }
+        await StockStore.instance.upsertStockLocal(
+          productId: widget.product.id,
+          variationId: selVar?.id,
+          stock: targetQty,
         );
         if (!mounted) return;
-        final newStockStatus = _quantity > 0 ? 'InStock' : 'OutOfStock';
-        await ProductCatalog.instance.applyStockUpdates([
-          {
-            'product_id': widget.product.id,
-            'variation_id': selVar.id,
-            'stock': _quantity,
-            'track_stock': true,
-            'stock_status': newStockStatus,
-          }
-        ]);
         widget.onUpdated?.call();
-        if (mounted) {
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Stock updated for ${selVar.displayLabel}!',
-              ),
-              backgroundColor: const Color(0xFF149B70),
-              duration: const Duration(seconds: 2),
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              selVar != null
+                  ? 'Stock updated locally for ${selVar.displayLabel}!'
+                  : 'Stock updated locally!',
             ),
-          );
-        }
+            backgroundColor: const Color(0xFF149B70),
+            duration: const Duration(seconds: 2),
+          ),
+        );
         return;
       }
 
-      final res = await ProductService.instance.adjustStock(
-        id: widget.product.id,
-        newStock: _trackStock ? _quantity : null,
+      // Persist stock strictly to the centralized `stocks` table via `PUT /api/stocks`
+      // (never updating `products` or `product_variations` SQLite tables).
+      final res = await StockService.instance.upsertStock(
+        productId: widget.product.id,
+        variationId: selVar?.id,
+        stock: _trackStock ? _quantity : null,
         trackStock: _trackStock,
       );
 
       if (!mounted) return;
 
       if (res['success'] == true) {
-        final newStockStatus = _trackStock
-            ? (_quantity > 0 ? 'InStock' : 'OutOfStock')
-            : 'InStock';
+        final StockRecord? rec =
+            res['stock'] is StockRecord ? res['stock'] as StockRecord : null;
+        final savedQty = rec?.stock ?? (_trackStock ? _quantity : 0);
+        await StockStore.instance.upsertStockLocal(
+          productId: widget.product.id,
+          variationId: selVar?.id,
+          stock: savedQty,
+          serverRecord: rec,
+        );
 
-        // Update in-memory catalog and SQLite cache immediately
-        await ProductCatalog.instance.applyStockUpdates([
-          {
-            'product_id': widget.product.id,
-            'stock': _trackStock ? _quantity : null,
-            'track_stock': _trackStock,
-            'stock_status': newStockStatus,
-          }
-        ]);
-
+        if (!mounted) return;
         widget.onUpdated?.call();
-
-        if (mounted) {
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Stock updated successfully!'),
-              backgroundColor: Color(0xFF149B70),
-              duration: Duration(seconds: 2),
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              selVar != null
+                  ? 'Stock updated for ${selVar.displayLabel}!'
+                  : 'Stock updated successfully!',
             ),
-          );
-        }
+            backgroundColor: const Color(0xFF149B70),
+            duration: const Duration(seconds: 2),
+          ),
+        );
       } else {
         setState(() {
           _isSaving = false;
@@ -197,8 +226,14 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
-    final currentStockDisplay = product.trackStock
-        ? '${product.stock ?? 0}'
+    final selVar = _selectedVariation;
+    final isTrackedBeforeEdit =
+        selVar != null ? selVar.trackStock : product.trackStock;
+    final liveQty = widget.initialStock ??
+        StockStore.instance.stockFor(product.id, variationId: selVar?.id) ??
+        (selVar?.stock ?? product.stock ?? 0);
+    final currentStockDisplay = isTrackedBeforeEdit
+        ? '$liveQty'
         : 'Disabled (Unlimited)';
 
     return Dialog(
@@ -324,12 +359,20 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
                     ),
                     items: product.variations
                         .map(
-                          (v) => DropdownMenuItem<int>(
-                            value: v.id,
-                            child: Text(
-                              '${v.displayLabel} (${v.trackStock ? '${v.stock ?? 0} qty' : 'Unlimited'})',
-                            ),
-                          ),
+                          (v) {
+                            final curStock = StockStore.instance.stockFor(
+                                  product.id,
+                                  variationId: v.id,
+                                ) ??
+                                v.stock ??
+                                0;
+                            return DropdownMenuItem<int>(
+                              value: v.id,
+                              child: Text(
+                                '${v.displayLabel} (${v.trackStock ? '$curStock qty' : 'Unlimited'})',
+                              ),
+                            );
+                          },
                         )
                         .toList(),
                     onChanged: _isSaving
@@ -340,8 +383,12 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
                             if (chosen == null) return;
                             setState(() {
                               _selectedVariation = chosen;
-                              _trackStock = true;
-                              _quantity = chosen.stock ?? 0;
+                              _trackStock = chosen.trackStock;
+                              _quantity = StockStore.instance.stockFor(
+                                    product.id,
+                                    variationId: chosen.id,
+                                  ) ??
+                                  (chosen.stock ?? 0);
                               _qtyController.text = '$_quantity';
                               _errorMessage = null;
                             });
@@ -410,14 +457,18 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'New Stock Quantity',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppConstants.posTextDark,
+                      const Expanded(
+                        child: Text(
+                          'New Stock Quantity',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppConstants.posTextDark,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       _buildStatusPill(_quantity),
                     ],
                   ),

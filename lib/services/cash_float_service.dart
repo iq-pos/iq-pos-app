@@ -119,6 +119,14 @@ class CashFloatService {
     _orderSub?.cancel();
   }
 
+  /// Cancels any pending debounced shift refresh timer without detaching listeners.
+  @visibleForTesting
+  void cancelPendingRefreshForTest() {
+    _shiftRefreshDebounce?.cancel();
+    _shiftRefreshDebounce = null;
+    _shiftRefreshQueued = false;
+  }
+
   /// Updates in-memory register open/closed state and active shift ID based on
   /// the unified /api/products/sync-status response.
   void updateRegisterStatusFromSync(Map<String, dynamic> cashRegisterData) {
