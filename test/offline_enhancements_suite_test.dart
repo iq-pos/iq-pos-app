@@ -12,8 +12,6 @@ import 'package:flutter_frontend/constants/app_constants.dart';
 import 'package:flutter_frontend/data/order_sqlite.dart';
 import 'package:flutter_frontend/data/printer_sqlite.dart';
 import 'package:flutter_frontend/models/business_module_config.dart';
-import 'package:flutter_frontend/models/coupon_model.dart';
-import 'package:flutter_frontend/models/printer_settings_model.dart';
 import 'package:flutter_frontend/models/receipt_model.dart';
 import 'package:flutter_frontend/models/tax_model.dart';
 import 'package:flutter_frontend/models/terminal_model.dart';
@@ -59,14 +57,19 @@ const _primaryTerminal = TerminalModel(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory tempDir;
+  Directory? tempDir;
 
-  setUp(() async {
-    ffi.sqfliteFfiInit();
+  Future<void> initSuite({required bool useRealSqlite}) async {
     SocketService.instance.skipConnectionForTest = true;
-    OrderSqlite.instance.skipDbOpenForTest = false;
-    tempDir = await Directory.systemTemp.createTemp('pos_enh_suite_');
-    OrderSqlite.directoryOverride = tempDir.path;
+    OrderSqlite.instance.skipDbOpenForTest = !useRealSqlite;
+    if (useRealSqlite) {
+      ffi.sqfliteFfiInit();
+      tempDir = await Directory.systemTemp.createTemp('pos_enh_suite_');
+      OrderSqlite.directoryOverride = tempDir!.path;
+    } else {
+      tempDir = null;
+      OrderSqlite.directoryOverride = null;
+    }
     await OrderSqlite.instance.clear();
     SettingsService.setMockSqliteDb(null);
     PrinterSqlite.useInMemoryOnlyForTests = true;
@@ -111,23 +114,31 @@ void main() {
     await TerminalService.instance.loadStoredTerminal();
     await AppModeController.instance.init();
     await AppModeController.instance.setOfflineMode();
-  });
+  }
 
-  tearDown(() async {
+  Future<void> disposeSuite() async {
     await SocketService.instance.disconnect();
     SocketService.instance.skipConnectionForTest = false;
-    OrderSqlite.instance.skipDbOpenForTest = false;
     OfflineSyncService.instance.client = http.Client();
     StockService.instance.client = http.Client();
     await AppModeController.instance.setOnlineMode();
+    OrderSqlite.instance.skipDbOpenForTest = true;
     await OrderSqlite.instance.clear();
     await OrderSqlite.instance.close();
-    if (tempDir.existsSync()) {
-      await tempDir.delete(recursive: true);
+    OrderSqlite.instance.skipDbOpenForTest = false;
+    OrderSqlite.directoryOverride = null;
+    final dir = tempDir;
+    tempDir = null;
+    if (dir != null && dir.existsSync()) {
+      await dir.delete(recursive: true);
     }
-  });
+  }
 
-  group('Req 1, 2 & 3: Existing Order Delta, Discounts/Taxes Local Save & Omitted Changes UI', () {
+  group('SQLite & Service Tests (Real SQLite)', () {
+    setUp(() => initSuite(useRealSqlite: true));
+    tearDown(() => disposeSuite());
+
+    group('Req 1, 2 & 3: Existing Order Delta, Discounts/Taxes Local Save & Omitted Changes UI', () {
     test('computeOfflineAddedItemsPublic isolates net additions without duplicating modified items', () {
       final baseItems = [
         {
@@ -665,12 +676,15 @@ void main() {
       await OfflineSyncService.instance.synchronizeAndSwitchOnline(retryOutOfStockOrders: false);
       expect(syncedUuidsRequested, isEmpty);
     });
+  });
+  });
+
+  group('Req 6 Widget: OfflineSalesHistoryScreen Out-of-Stock UI, Auto-Recalc & Retry Sync', () {
+    setUp(() => initSuite(useRealSqlite: false));
+    tearDown(() => disposeSuite());
 
     testWidgets('OfflineSalesHistoryScreen highlights Out of Stock order, removes unavailable item, auto-recalculates taxes/discounts/totals & retries sync',
         (tester) async {
-      await OrderSqlite.instance.close();
-      OrderSqlite.instance.skipDbOpenForTest = true;
-      await OrderSqlite.instance.clear();
 
       await SettingsService.instance.saveLocalTaxGroups([
         TaxGroupModel(
