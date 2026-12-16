@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/location_model.dart';
 import '../utils/api_error_helper.dart';
+import '../utils/geo_helper.dart';
 import 'auth_service.dart';
 import 'terminal_service.dart';
 
@@ -278,5 +280,108 @@ class LocationService {
     if (allowedLocations.isNotEmpty) return allowedLocations;
     if (_current != null) return [_current!];
     return const <LocationModel>[];
+  }
+
+  /// Fetches a single location record by ID, including saved latitude & longitude.
+  Future<LocationModel?> fetchLocationById(int locationId) async {
+    if (locationId <= 0) return null;
+    try {
+      final token = await AuthService.instance.getToken();
+      if (token == null || token.isEmpty) return null;
+      final headers = await AuthService.instance.getAuthHeaders(
+        includeLocationHeader: false,
+      );
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}${AppConstants.locationsEndpoint}/$locationId',
+      );
+      final response =
+          await _httpClient.get(uri, headers: headers).timeout(const Duration(seconds: 12));
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true &&
+          body['location'] is Map) {
+        final model = LocationModel.fromJson(
+          Map<String, dynamic>.from(body['location'] as Map),
+        );
+        if (_current?.id == model.id) {
+          await saveLocation(model);
+        }
+        return model;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Saves/updates latitude & longitude on the existing business location record.
+  Future<Map<String, dynamic>> saveLocationCoordinates({
+    required int locationId,
+    required double latitude,
+    required double longitude,
+  }) async {
+    if (locationId <= 0) {
+      return {
+        'success': false,
+        'message': 'Valid location ID is required.',
+      };
+    }
+    if (!GeoHelper.isValidLatLng(latitude, longitude)) {
+      return {
+        'success': false,
+        'message': 'Please select valid non-zero latitude and longitude coordinates.',
+      };
+    }
+
+    try {
+      final token = await AuthService.instance.getToken();
+      if (token == null || token.isEmpty) {
+        return {
+          'success': false,
+          'message': 'Your session has expired. Please sign in again.',
+        };
+      }
+
+      final headers = await AuthService.instance.getAuthHeaders(
+        isJson: true,
+        locationIdOverride: locationId,
+      );
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}${AppConstants.locationsEndpoint}/$locationId/coordinates',
+      );
+      final response = await _httpClient
+          .put(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'latitude': double.parse(latitude.toStringAsFixed(7)),
+              'longitude': double.parse(longitude.toStringAsFixed(7)),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true) {
+        LocationModel? updated;
+        if (body['location'] is Map) {
+          updated = LocationModel.fromJson(
+            Map<String, dynamic>.from(body['location'] as Map),
+          );
+          if (_current == null || _current!.id == updated.id) {
+            await saveLocation(updated);
+          }
+        }
+        return {
+          'success': true,
+          'message': body['message']?.toString() ??
+              'Business location saved successfully.',
+          'location': updated,
+        };
+      }
+      return body;
+    } catch (e) {
+      return ApiErrorHelper.fromException(e);
+    }
   }
 }

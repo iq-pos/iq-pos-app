@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../utils/geo_helper.dart';
 
 /// Represents an operational branch/location belonging to a business.
 class LocationModel {
@@ -15,6 +16,8 @@ class LocationModel {
   final String? state;
   final String? postalCode;
   final String? country;
+  final double? latitude;
+  final double? longitude;
   final String timezone;
   final bool isDefault;
   final String status;
@@ -39,6 +42,8 @@ class LocationModel {
     this.state,
     this.postalCode,
     this.country,
+    this.latitude,
+    this.longitude,
     this.timezone = 'UTC',
     this.isDefault = false,
     this.status = 'Active',
@@ -51,6 +56,8 @@ class LocationModel {
   });
 
   bool get isActive => status.toLowerCase() == 'active';
+
+  bool get hasCoordinates => GeoHelper.isValidLatLng(latitude, longitude);
 
   String get displayLabel {
     final cleanCode = locationCode.trim();
@@ -72,6 +79,9 @@ class LocationModel {
   }
 
   factory LocationModel.fromJson(Map<String, dynamic> json) {
+    final parsedLat = GeoHelper.parseNullableCoord(json['latitude']);
+    final parsedLng = GeoHelper.parseNullableCoord(json['longitude']);
+    final validPair = GeoHelper.isValidLatLng(parsedLat, parsedLng);
     return LocationModel(
       id: _parseInt(json['id']),
       businessId: json['business_id']?.toString() ?? '',
@@ -86,6 +96,8 @@ class LocationModel {
       state: json['state']?.toString(),
       postalCode: json['postal_code']?.toString(),
       country: json['country']?.toString(),
+      latitude: validPair ? parsedLat : null,
+      longitude: validPair ? parsedLng : null,
       timezone: json['timezone']?.toString() ?? 'UTC',
       isDefault: _parseBool(json['is_default']),
       status: json['status']?.toString() ?? 'Active',
@@ -112,6 +124,8 @@ class LocationModel {
         'state': state,
         'postal_code': postalCode,
         'country': country,
+        'latitude': latitude,
+        'longitude': longitude,
         'timezone': timezone,
         'is_default': isDefault,
         'status': status,
@@ -142,6 +156,8 @@ class LocationModel {
     String? state,
     String? postalCode,
     String? country,
+    double? latitude,
+    double? longitude,
     String? timezone,
     bool? isDefault,
     String? status,
@@ -166,6 +182,8 @@ class LocationModel {
       state: state ?? this.state,
       postalCode: postalCode ?? this.postalCode,
       country: country ?? this.country,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       timezone: timezone ?? this.timezone,
       isDefault: isDefault ?? this.isDefault,
       status: status ?? this.status,

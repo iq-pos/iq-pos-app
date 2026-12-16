@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/delivery_service.dart';
+import '../utils/geo_helper.dart';
 import '../widgets/delivery_dialogs.dart';
+import '../widgets/embedded_google_map.dart';
 
 /// Full two-column Delivery Details screen opened when clicking "View"
 /// on a delivery order card.
@@ -18,11 +20,20 @@ class DeliveryDetailScreen extends StatefulWidget {
   final bool embedded;
   final ValueChanged<bool>? onBack;
 
+  @visibleForTesting
+  final Widget Function(
+    double? restaurantLat,
+    double? restaurantLng,
+    double? customerLat,
+    double? customerLng,
+  )? mapBuilder;
+
   const DeliveryDetailScreen({
     super.key,
     required this.initialOrder,
     this.embedded = false,
     this.onBack,
+    this.mapBuilder,
   });
 
   @override
@@ -34,6 +45,7 @@ class _DeliveryDetailScreenState extends State<DeliveryDetailScreen> {
   bool _loading = false;
   bool _actionBusy = false;
   bool _didMutate = false;
+  bool _showLocationMap = false;
 
   int get _orderId => AppConstants.parseInt(_order['id']);
 
@@ -840,6 +852,25 @@ class _DeliveryDetailScreenState extends State<DeliveryDetailScreen> {
                   style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
               ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _showLocationMap = !_showLocationMap),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _showLocationMap ? Colors.white : AppConstants.posGreenDark,
+                  backgroundColor: _showLocationMap ? AppConstants.posGreenDark : const Color(0xFFECFDF5),
+                  side: const BorderSide(color: AppConstants.posGreenDark),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: Icon(
+                  _showLocationMap ? Icons.map_rounded : Icons.location_on_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  _showLocationMap ? 'Hide Location' : 'View Location',
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
               const SizedBox(width: 12),
               Text(
                 'Delivery #${_order['order_number'] ?? _order['id']}',
@@ -928,12 +959,302 @@ class _DeliveryDetailScreenState extends State<DeliveryDetailScreen> {
     );
   }
 
+  Widget _buildLocationMapPanel() {
+    final restLat = GeoHelper.parseNullableCoord(_order['restaurant_latitude']);
+    final restLng = GeoHelper.parseNullableCoord(_order['restaurant_longitude']);
+    final custLat = GeoHelper.parseNullableCoord(_order['customer_latitude']);
+    final custLng = GeoHelper.parseNullableCoord(_order['customer_longitude']);
+
+    final hasRest = GeoHelper.isValidLatLng(restLat, restLng);
+    final hasCust = GeoHelper.isValidLatLng(custLat, custLng);
+
+    final restaurantName = _order['restaurant_name']?.toString().trim().isNotEmpty == true
+        ? _order['restaurant_name'].toString().trim()
+        : 'Restaurant Location';
+    final customerName = _order['customer_name']?.toString().trim().isNotEmpty == true
+        ? _order['customer_name'].toString().trim()
+        : 'Customer Location';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.map_rounded, size: 20, color: AppConstants.posGreenDark),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Restaurant & Customer Location Map',
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        'Order #${_order['order_number'] ?? _order['id']}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _showLocationMap = false),
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  tooltip: 'Close Map',
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                _coordBadge(
+                  label: 'Restaurant',
+                  available: hasRest,
+                  text: hasRest
+                      ? GeoHelper.formatLatLng(restLat!, restLng!)
+                      : 'Location not saved',
+                  dotColor: const Color(0xFF16A34A),
+                ),
+                _coordBadge(
+                  label: 'Customer',
+                  available: hasCust,
+                  text: hasCust
+                      ? GeoHelper.formatLatLng(custLat!, custLng!)
+                      : 'Location not saved',
+                  dotColor: const Color(0xFFDC2626),
+                ),
+              ],
+            ),
+          ),
+          if (!hasRest && !hasCust)
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.location_off_rounded,
+                        size: 46,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Location Coordinates Unavailable',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Neither the restaurant business location nor the customer delivery location has saved coordinates yet.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: const Color(0xFF64748B),
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            if (!hasRest || !hasCust)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 17, color: Color(0xFFD97706)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          !hasRest
+                              ? 'Restaurant coordinates are not saved in Account Settings yet. Showing customer marker only.'
+                              : 'Customer coordinates were not saved for this order. Showing restaurant marker only.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: widget.mapBuilder != null
+                        ? widget.mapBuilder!(
+                            hasRest ? restLat : null,
+                            hasRest ? restLng : null,
+                            hasCust ? custLat : null,
+                            hasCust ? custLng : null,
+                          )
+                        : EmbeddedGoogleMap(
+                            mode: EmbeddedMapMode.dualMarkers,
+                            restaurantLatitude: hasRest ? restLat : null,
+                            restaurantLongitude: hasRest ? restLng : null,
+                            restaurantTitle: restaurantName,
+                            customerLatitude: hasCust ? custLat : null,
+                            customerLongitude: hasCust ? custLng : null,
+                            customerTitle: customerName,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _coordBadge({
+    required String label,
+    required bool available,
+    required String text,
+    required Color dotColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: available ? const Color(0xFFF8FAFC) : const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: available ? const Color(0xFFE2E8F0) : const Color(0xFFFDE68A),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: available ? dotColor : const Color(0xFFD97706),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$label: $text',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: available ? const Color(0xFF0F172A) : const Color(0xFF92400E),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDetailBody(String status, bool hasPartner) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (_showLocationMap) {
+          if (constraints.maxWidth >= 900) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 0, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildLeftColumn(status, hasPartner),
+                        const SizedBox(height: 16),
+                        _buildRightColumn(),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  flex: 6,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 20, 20, 20),
+                    child: _buildLocationMapPanel(),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: 440, child: _buildLocationMapPanel()),
+                const SizedBox(height: 16),
+                _buildLeftColumn(status, hasPartner),
+                const SizedBox(height: 16),
+                _buildRightColumn(),
+              ],
+            ),
+          );
+        }
+
         final twoColumn = constraints.maxWidth >= 820;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(20),

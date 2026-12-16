@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../models/location_model.dart';
 import '../models/user_model.dart';
 import '../services/account_service.dart';
+import '../services/location_service.dart';
+import '../utils/geo_helper.dart';
 import '../widgets/account_form.dart';
 import '../widgets/api_error_toaster.dart';
+import '../widgets/embedded_google_map.dart';
 import 'change_password_screen.dart';
 
 /// The signed-in user's account page.
@@ -14,7 +18,14 @@ import 'change_password_screen.dart';
 /// manage" and "never shown" is a layout fact rather than something the user
 /// has to discover by clicking.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  @visibleForTesting
+  final Widget Function(
+    double? initialLat,
+    double? initialLng,
+    void Function(double lat, double lng) onLocationSelected,
+  )? mapBuilder;
+
+  const AccountScreen({super.key, this.mapBuilder});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -38,6 +49,17 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _isDirty = false;
   String? _loadError;
   ({String message, bool isError})? _feedback;
+
+  // Business Location Map Picker state
+  bool _showLocationPanel = false;
+  bool _isSavingLocation = false;
+  int? _activeLocationId;
+  String? _activeLocationName;
+  double? _savedLat;
+  double? _savedLng;
+  double? _pickedLat;
+  double? _pickedLng;
+  ({String message, bool isError})? _locationFeedback;
 
   @override
   void initState() {
@@ -71,10 +93,15 @@ class _AccountScreenState extends State<AccountScreen> {
       ApiErrorToaster.showIfStandardFailure(context, result: result);
     }
 
+    UserModel? loadedUser;
+    if (result['success'] == true) {
+      loadedUser = result['user'] as UserModel;
+    }
+
     setState(() {
       _isLoading = false;
-      if (result['success'] == true) {
-        _applyAccount(result['user'] as UserModel);
+      if (loadedUser != null) {
+        _applyAccount(loadedUser);
         if (result['offline'] == true) {
           _feedback = (message: result['message'] as String, isError: true);
         }
@@ -82,6 +109,76 @@ class _AccountScreenState extends State<AccountScreen> {
         _loadError = result['message'] as String;
       }
     });
+
+    if (loadedUser != null) {
+      await _loadActiveBusinessLocation(loadedUser);
+    }
+  }
+
+  Future<void> _loadActiveBusinessLocation(UserModel user) async {
+    final currentLoc = LocationService.instance.current;
+    final resolvedId = LocationService.instance.currentLocationId ?? user.locationId;
+
+    double? seedLat = currentLoc?.latitude ?? user.locationLatitude;
+    double? seedLng = currentLoc?.longitude ?? user.locationLongitude;
+    String? seedName = currentLoc?.name ?? user.locationName;
+
+    if (mounted) {
+      setState(() {
+        _activeLocationId = resolvedId;
+        _activeLocationName = seedName;
+        if (GeoHelper.isValidLatLng(seedLat, seedLng)) {
+          _savedLat = seedLat;
+          _savedLng = seedLng;
+          _pickedLat ??= seedLat;
+          _pickedLng ??= seedLng;
+        }
+      });
+    }
+
+    if (resolvedId != null && resolvedId > 0) {
+      final fetched = await LocationService.instance.fetchLocationById(resolvedId);
+      if (fetched != null && mounted) {
+        setState(() {
+          _activeLocationId = fetched.id;
+          _activeLocationName = fetched.name;
+          if (fetched.hasCoordinates) {
+            _savedLat = fetched.latitude;
+            _savedLng = fetched.longitude;
+            if (!_showLocationPanel) {
+              _pickedLat = fetched.latitude;
+              _pickedLng = fetched.longitude;
+            }
+          }
+        });
+        return;
+      }
+    }
+
+    if (resolvedId == null || resolvedId <= 0) {
+      final listRes = await LocationService.instance.fetchActiveLocations(
+        businessId: user.businessId,
+      );
+      if (listRes.success && listRes.locations.isNotEmpty && mounted) {
+        final chosen = LocationService.instance.pickInitialLocation(
+              listRes.locations,
+              serverDefaultId: listRes.defaultLocationId,
+            ) ??
+            listRes.locations.first;
+        setState(() {
+          _activeLocationId = chosen.id;
+          _activeLocationName = chosen.name;
+          if (chosen.hasCoordinates) {
+            _savedLat = chosen.latitude;
+            _savedLng = chosen.longitude;
+            if (!_showLocationPanel) {
+              _pickedLat = chosen.latitude;
+              _pickedLng = chosen.longitude;
+            }
+          }
+        });
+      }
+    }
   }
 
   /// Seeds the controllers from [user] and treats that as the clean baseline.
@@ -160,6 +257,73 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  void _toggleLocationPanel() {
+    setState(() {
+      _showLocationPanel = !_showLocationPanel;
+      _locationFeedback = null;
+      if (_showLocationPanel && GeoHelper.isValidLatLng(_savedLat, _savedLng)) {
+        _pickedLat = _savedLat;
+        _pickedLng = _savedLng;
+      }
+    });
+  }
+
+  Future<void> _saveBusinessLocation() async {
+    final locId = _activeLocationId;
+    if (locId == null || locId <= 0) {
+      setState(() {
+        _locationFeedback = (
+          message: 'No active business location selected.',
+          isError: true,
+        );
+      });
+      return;
+    }
+    if (!GeoHelper.isValidLatLng(_pickedLat, _pickedLng)) {
+      setState(() {
+        _locationFeedback = (
+          message: 'Please search or click on the map to select a valid location.',
+          isError: true,
+        );
+      });
+      return;
+    }
+
+    setState(() {
+      _isSavingLocation = true;
+      _locationFeedback = null;
+    });
+
+    final res = await LocationService.instance.saveLocationCoordinates(
+      locationId: locId,
+      latitude: _pickedLat!,
+      longitude: _pickedLng!,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isSavingLocation = false;
+      if (res['success'] == true) {
+        final savedModel = res['location'] as LocationModel?;
+        _savedLat = savedModel?.latitude ?? _pickedLat;
+        _savedLng = savedModel?.longitude ?? _pickedLng;
+        if (savedModel != null) {
+          _activeLocationName = savedModel.name;
+        }
+        _locationFeedback = (
+          message: res['message']?.toString() ?? 'Business location saved successfully.',
+          isError: false,
+        );
+      } else {
+        _locationFeedback = (
+          message: res['message']?.toString() ?? 'Failed to save business location.',
+          isError: true,
+        );
+      }
+    });
+  }
+
   // ── Validation ────────────────────────────────────
 
   String? _required(String? value, String field) {
@@ -220,18 +384,63 @@ class _AccountScreenState extends State<AccountScreen> {
 
     // No max-width clamp: each card spans the full content area, and the
     // fields inside reflow on their own once a card gets wide or narrow.
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
+    final settingsCards = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(28, 0, _showLocationPanel ? 12 : 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildDetailsCard(),
+          const SizedBox(height: 24),
+          _buildBusinessLocationCard(),
           const SizedBox(height: 24),
           _buildSystemCard(),
           const SizedBox(height: 24),
           _buildSecurityCard(),
         ],
       ),
+    );
+
+    if (!_showLocationPanel) {
+      return settingsCards;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 900) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 5, child: settingsCards),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 5,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 28, 28),
+                  child: _buildLocationPickerPanel(),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildDetailsCard(),
+              const SizedBox(height: 24),
+              _buildBusinessLocationCard(),
+              const SizedBox(height: 24),
+              SizedBox(height: 460, child: _buildLocationPickerPanel()),
+              const SizedBox(height: 24),
+              _buildSystemCard(),
+              const SizedBox(height: 24),
+              _buildSecurityCard(),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -410,6 +619,264 @@ class _AccountScreenState extends State<AccountScreen> {
                 : Text('Save Changes',
                     style: GoogleFonts.inter(
                         fontSize: 13.5, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Card 1b: business location ──
+
+  Widget _buildBusinessLocationCard() {
+    final user = _account;
+    final hasSavedCoords = GeoHelper.isValidLatLng(_savedLat, _savedLng);
+    final locLabel = _activeLocationName?.trim().isNotEmpty == true
+        ? _activeLocationName!
+        : (_activeLocationId != null ? 'Location #$_activeLocationId' : 'Active Branch');
+
+    return _card(
+      icon: Icons.location_on_rounded,
+      title: 'Business Location',
+      subtitle:
+          'Pin your restaurant coordinates on Google Maps for Food Delivery orders.',
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: hasSavedCoords ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: hasSavedCoords ? const Color(0xFFBBF7D0) : AppConstants.posBorderMedium,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    locLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.posTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Business ID: ${user?.businessId ?? '—'} · Location ID: ${_activeLocationId ?? '—'}',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    hasSavedCoords
+                        ? 'Saved Coordinates: ${GeoHelper.formatLatLng(_savedLat!, _savedLng!)}'
+                        : 'No restaurant coordinates saved yet.',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: hasSavedCoords
+                          ? AppConstants.posGreenDark
+                          : AppConstants.posTextMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            ElevatedButton.icon(
+              onPressed: _toggleLocationPanel,
+              icon: Icon(
+                _showLocationPanel
+                    ? Icons.close_rounded
+                    : (hasSavedCoords
+                        ? Icons.edit_location_alt_rounded
+                        : Icons.add_location_alt_rounded),
+                size: 18,
+              ),
+              label: Text(
+                _showLocationPanel
+                    ? 'Close Map'
+                    : (hasSavedCoords ? 'Update Location' : 'Add Location'),
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    _showLocationPanel ? const Color(0xFF334155) : AppConstants.posGreen,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocationPickerPanel() {
+    final bizId = _account?.businessId ?? '';
+    final hasPicked = GeoHelper.isValidLatLng(_pickedLat, _pickedLng);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: accountCardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppConstants.posGreenLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.pin_drop_rounded,
+                  color: AppConstants.posGreenDark,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Select Restaurant Location',
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    Text(
+                      'Business: $bizId · ${_activeLocationName ?? 'Location #${_activeLocationId ?? ''}'}',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppConstants.posTextMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: () => setState(() => _showLocationPanel = false),
+                icon: const Icon(Icons.close_rounded, color: AppConstants.posTextMedium),
+                tooltip: 'Close Location Map',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppConstants.posBorderMedium),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: widget.mapBuilder != null
+                    ? widget.mapBuilder!(
+                        _savedLat,
+                        _savedLng,
+                        (lat, lng) {
+                          setState(() {
+                            _pickedLat = lat;
+                            _pickedLng = lng;
+                            _locationFeedback = null;
+                          });
+                        },
+                      )
+                    : EmbeddedGoogleMap(
+                        mode: EmbeddedMapMode.picker,
+                        initialLatitude: _savedLat,
+                        initialLongitude: _savedLng,
+                        onLocationSelected: (lat, lng) {
+                          setState(() {
+                            _pickedLat = lat;
+                            _pickedLng = lng;
+                            _locationFeedback = null;
+                          });
+                        },
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_locationFeedback != null) ...[
+            AccountFeedback(
+              message: _locationFeedback!.message,
+              isError: _locationFeedback!.isError,
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  hasPicked
+                      ? 'Selected: ${GeoHelper.formatLatLng(_pickedLat!, _pickedLng!)}'
+                      : 'Search or click on the map to place the restaurant pin.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: hasPicked
+                        ? AppConstants.posTextDark
+                        : AppConstants.posTextMedium,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: (!hasPicked || _isSavingLocation)
+                    ? null
+                    : _saveBusinessLocation,
+                icon: _isSavingLocation
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save_rounded, size: 17),
+                label: Text(
+                  _isSavingLocation ? 'Saving...' : 'Save Location',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppConstants.posGreenDark,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFFE5E7EB),
+                  disabledForegroundColor: AppConstants.posTextLight,
+                  elevation: 0,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
