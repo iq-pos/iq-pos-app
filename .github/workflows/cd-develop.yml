@@ -1,4 +1,4 @@
-name: CD - Develop Release APK
+name: CD - Develop Release (Android & Windows)
 
 on:
   push:
@@ -10,8 +10,42 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build & Release Dev APK
+  version:
+    name: Compute Dev Version
+    runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.calc.outputs.app_version }}
+      android_build_number: ${{ steps.calc.outputs.android_build_number }}
+      windows_build_number: ${{ steps.calc.outputs.windows_build_number }}
+      tag: ${{ steps.calc.outputs.tag }}
+
+    steps:
+      - name: Checkout develop branch
+        uses: actions/checkout@v4
+
+      - name: Compute SemVer dev version and build numbers
+        id: calc
+        shell: bash
+        run: |
+          RAW_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//; s/[[:space:]]+$//')
+          BASE_VERSION="${RAW_VERSION%%+*}"
+          BUILD_PART="${RAW_VERSION#*+}"
+          if [ "$BUILD_PART" = "$RAW_VERSION" ] || ! [[ "$BUILD_PART" =~ ^[0-9]+$ ]]; then
+            BUILD_PART=0
+          fi
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
+          PATCH="${PATCH:-0}"
+          NEW_PATCH=$((PATCH + GITHUB_RUN_NUMBER))
+          NEW_ANDROID_BUILD=$((BUILD_PART + GITHUB_RUN_NUMBER))
+          APP_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}-dev.${GITHUB_RUN_NUMBER}"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "android_build_number=${NEW_ANDROID_BUILD}" >> "$GITHUB_OUTPUT"
+          echo "windows_build_number=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${APP_VERSION}" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    name: Build Dev Android APK
+    needs: version
     runs-on: ubuntu-latest
 
     steps:
@@ -30,25 +64,6 @@ jobs:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
-
-      - name: Compute SemVer dev version and build number
-        id: version
-        shell: bash
-        run: |
-          RAW_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//; s/[[:space:]]+$//')
-          BASE_VERSION="${RAW_VERSION%%+*}"
-          BUILD_PART="${RAW_VERSION#*+}"
-          if [ "$BUILD_PART" = "$RAW_VERSION" ] || ! [[ "$BUILD_PART" =~ ^[0-9]+$ ]]; then
-            BUILD_PART=0
-          fi
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
-          PATCH="${PATCH:-0}"
-          NEW_PATCH=$((PATCH + GITHUB_RUN_NUMBER))
-          NEW_BUILD=$((BUILD_PART + GITHUB_RUN_NUMBER))
-          APP_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}-dev.${GITHUB_RUN_NUMBER}"
-          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "build_number=${NEW_BUILD}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${APP_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Configure Android keystore (if configured)
         shell: bash
@@ -80,31 +95,137 @@ jobs:
             DART_DEFINES+=(--dart-define="API_BASE_URL=${API_BASE_URL}")
           fi
           flutter build apk --release \
-            --build-name="${{ steps.version.outputs.app_version }}" \
-            --build-number="${{ steps.version.outputs.build_number }}" \
+            --build-name="${{ needs.version.outputs.app_version }}" \
+            --build-number="${{ needs.version.outputs.android_build_number }}" \
             "${DART_DEFINES[@]}"
-
-      - name: Prepare APK asset
-        id: apk
-        shell: bash
-        run: |
-          APK_NAME="iq-pos-dev-${{ steps.version.outputs.tag }}.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
-          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
-
-      - name: Publish Dev Pre-release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: "IQ Pos Dev ${{ steps.version.outputs.tag }}"
-          target_commitish: ${{ github.sha }}
-          draft: false
-          prerelease: true
-          generate_release_notes: true
-          files: |
-            ${{ steps.apk.outputs.apk_name }}
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "iq-pos-dev-${{ needs.version.outputs.tag }}.apk"
 
       - name: Clean up temporary keystore files
         if: always()
         shell: bash
         run: rm -f android/release-keystore.jks android/key.properties
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-android-apk
+          path: iq-pos-dev-${{ needs.version.outputs.tag }}.apk
+          retention-days: 1
+
+  build-windows:
+    name: Build Dev Windows App
+    needs: version
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout develop branch
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Dev Windows executable
+        shell: pwsh
+        env:
+          API_BASE_URL: ${{ vars.DEV_API_BASE_URL || vars.API_BASE_URL }}
+        run: |
+          $argsList = @(
+            'build', 'windows', '--release',
+            "--build-name=${{ needs.version.outputs.app_version }}",
+            "--build-number=${{ needs.version.outputs.windows_build_number }}"
+          )
+          if (-not [string]::IsNullOrWhiteSpace($env:API_BASE_URL)) {
+            $argsList += "--dart-define=API_BASE_URL=$($env:API_BASE_URL)"
+          }
+          flutter @argsList
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package portable ZIP and Inno Setup installer
+        shell: pwsh
+        run: |
+          $tag = "${{ needs.version.outputs.tag }}"
+          $appVer = "${{ needs.version.outputs.app_version }}"
+          $zipName = "iq-pos-dev-windows-$tag.zip"
+          $setupBase = "iq-pos-dev-windows-setup-$tag"
+
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath $zipName -Force
+
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+
+          $issContent = @"
+          [Setup]
+          AppId={{6D4A9C1E-2B7F-4E3A-9C81-5F2B8D7A4E10}
+          AppName=IQ Pos Dev
+          AppVersion=$appVer
+          AppPublisher=IQ Pos
+          DefaultDirName={autopf}\IQ Pos Dev
+          DefaultGroupName=IQ Pos Dev
+          OutputDir=.
+          OutputBaseFilename=$setupBase
+          SetupIconFile=windows\runner\resources\app_icon.ico
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          CloseApplications=yes
+          PrivilegesRequired=lowest
+
+          [Files]
+          Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{autoprograms}\IQ Pos Dev"; Filename: "{app}\flutter_frontend.exe"
+          Name: "{autodesktop}\IQ Pos Dev"; Filename: "{app}\flutter_frontend.exe"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+
+          [Run]
+          Filename: "{app}\flutter_frontend.exe"; Description: "Launch IQ Pos Dev"; Flags: nowait postinstall skipifsilent
+          "@
+          Set-Content -Path "installer-dev.iss" -Value $issContent -Encoding UTF8
+          & $iscc "installer-dev.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-windows-release
+          path: |
+            iq-pos-dev-windows-${{ needs.version.outputs.tag }}.zip
+            iq-pos-dev-windows-setup-${{ needs.version.outputs.tag }}.exe
+          retention-days: 1
+
+  publish-release:
+    name: Publish Dev Pre-release
+    needs: [version, build-android, build-windows]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish Dev Pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: "IQ Pos Dev ${{ needs.version.outputs.tag }}"
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            release-assets/*
