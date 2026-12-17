@@ -1,5 +1,4 @@
 import 'dart:convert';
-import '../utils/geo_helper.dart';
 import 'location_model.dart';
 
 /// Represents an authenticated user returned from the backend.
@@ -13,9 +12,6 @@ class UserModel {
   final int id;
   final String businessId;
   final int? locationId;
-  final String? locationName;
-  final double? locationLatitude;
-  final double? locationLongitude;
   final List<LocationModel> allowedLocations;
 
   /// The licensing identity, minted once at registration and never changed.
@@ -51,9 +47,6 @@ class UserModel {
     required this.id,
     required this.businessId,
     this.locationId,
-    this.locationName,
-    this.locationLatitude,
-    this.locationLongitude,
     this.allowedLocations = const [],
     this.customerId = '',
     this.companyName = '',
@@ -95,17 +88,10 @@ class UserModel {
       }
     }
 
-    final parsedLocLat = GeoHelper.parseNullableCoord(json['location_latitude']);
-    final parsedLocLng = GeoHelper.parseNullableCoord(json['location_longitude']);
-    final validLocCoords = GeoHelper.isValidLatLng(parsedLocLat, parsedLocLng);
-
     return UserModel(
       id: json['id'] as int,
       businessId: json['business_id']?.toString() ?? '',
       locationId: (parsedLocId != null && parsedLocId > 0) ? parsedLocId : null,
-      locationName: json['location_name']?.toString(),
-      locationLatitude: validLocCoords ? parsedLocLat : null,
-      locationLongitude: validLocCoords ? parsedLocLng : null,
       allowedLocations: allowedLocs,
       customerId: json['customer_id']?.toString() ?? '',
       companyName: json['company_name']?.toString() ?? '',
@@ -137,9 +123,6 @@ class UserModel {
         'id': id,
         'business_id': businessId,
         if (locationId != null) 'location_id': locationId,
-        if (locationName != null) 'location_name': locationName,
-        if (locationLatitude != null) 'location_latitude': locationLatitude,
-        if (locationLongitude != null) 'location_longitude': locationLongitude,
         if (allowedLocations.isNotEmpty)
           'allowed_locations': allowedLocations.map((l) => l.toJson()).toList(),
         'customer_id': customerId,

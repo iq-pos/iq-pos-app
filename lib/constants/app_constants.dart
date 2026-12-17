@@ -7,7 +7,6 @@ class AppConstants {
 
   // ── API ──────────────────────────────────────────
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
-  static const String googleMapsApiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
   // On Android emulators (e.g. MuMu Player), localhost refers to the emulator
   // itself, so route to the host machine via 10.0.2.2. Override at build time
@@ -86,7 +85,6 @@ static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   }
 
   static const String locationsEndpoint = '/api/locations';
-  static const String mapsConfigEndpoint = '/api/maps/config';
   static const String terminalsEndpoint = '/api/terminals';
   static const String sendReportEmailEndpoint = '/api/reports/send-email';
   static const String syncSettingsEndpoint = '/api/settings/sync';
