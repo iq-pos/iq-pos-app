@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/app_mode_controller.dart';
+import '../services/auth_service.dart';
 import '../services/order_service.dart';
 import '../services/settings_service.dart';
 import '../services/socket_service.dart';
@@ -64,12 +65,29 @@ class _OdsScreenState extends State<OdsScreen> {
 
   // In-flight action guards
   final Set<int> _busyTicketIds = {};
+  String _currentBusinessId = '';
+  int? _currentLocationId;
+
+  // Pagination state (both Preparing and Ready columns)
+  static const int _pageSize = 50;
+  int _prepPage = 1;
+  int _readyPage = 1;
+  bool _prepHasMore = false;
+  bool _readyHasMore = false;
+  bool _isLoadingMore = false;
+  bool _isFetching = false;
+  bool _queuedRefetch = false;
+  final List<void Function()> _pendingFetchMutations = [];
+
+  final ScrollController _prepScrollCtrl = ScrollController();
+  final ScrollController _readyScrollCtrl = ScrollController();
 
   // Socket.IO subscriptions — cancelled on dispose
   StreamSubscription<KitchenTicketEvent>? _createdSub;
   StreamSubscription<KitchenTicketEvent>? _updatedSub;
   StreamSubscription<KitchenTicketEvent>? _readySub;
   StreamSubscription<KitchenTicketEvent>? _closedSub;
+  StreamSubscription<OrderEvent>? _orderSub;
   StreamSubscription<DateTime?>? _reconnectedSub;
   StreamSubscription<Map<String, dynamic>>? _batchSyncedSub;
   int _fetchSeq = 0;
@@ -81,6 +99,21 @@ class _OdsScreenState extends State<OdsScreen> {
     _loadGridSettings();
     _fetchTickets();
     _subscribeToTicketEvents();
+    _prepScrollCtrl.addListener(_handleScrollPagination);
+    _readyScrollCtrl.addListener(_handleScrollPagination);
+  }
+
+  void _handleScrollPagination() {
+    if (_isLoadingMore || (!_prepHasMore && !_readyHasMore)) return;
+    final prepNearEnd = _prepHasMore &&
+        _prepScrollCtrl.hasClients &&
+        _prepScrollCtrl.position.pixels >= _prepScrollCtrl.position.maxScrollExtent - 280;
+    final readyNearEnd = _readyHasMore &&
+        _readyScrollCtrl.hasClients &&
+        _readyScrollCtrl.position.pixels >= _readyScrollCtrl.position.maxScrollExtent - 280;
+    if (prepNearEnd || readyNearEnd) {
+      unawaited(_loadMoreTickets());
+    }
   }
 
   Future<void> _loadGridSettings() async {
@@ -98,8 +131,13 @@ class _OdsScreenState extends State<OdsScreen> {
     _updatedSub?.cancel();
     _readySub?.cancel();
     _closedSub?.cancel();
+    _orderSub?.cancel();
     _reconnectedSub?.cancel();
     _batchSyncedSub?.cancel();
+    _prepScrollCtrl.removeListener(_handleScrollPagination);
+    _readyScrollCtrl.removeListener(_handleScrollPagination);
+    _prepScrollCtrl.dispose();
+    _readyScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -110,62 +148,180 @@ class _OdsScreenState extends State<OdsScreen> {
     _updatedSub = SocketService.instance.onTicketUpdated.listen(_onTicketCreated);
     _readySub   = SocketService.instance.onTicketReady.listen(_onTicketReady);
     _closedSub  = SocketService.instance.onTicketClosed.listen(_onTicketClosed);
+    _orderSub   = SocketService.instance.onOrderChanged.listen(_onOrderChanged);
     _reconnectedSub = SocketService.instance.onReconnected.listen((_) {
       if (mounted && !AppModeController.instance.isOfflineMode) {
         _fetchTickets(showSpinner: false);
       }
     });
-    _batchSyncedSub = SocketService.instance.onTicketsBatchSynced.listen((_) {
-      if (mounted && !AppModeController.instance.isOfflineMode) {
+    _batchSyncedSub = SocketService.instance.onTicketsBatchSynced.listen((payload) {
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
+      if (!_matchesBatchScope(payload)) return;
+      if (_isFetching) {
+        _queuedRefetch = true;
+      } else {
         _fetchTickets(showSpinner: false);
       }
     });
   }
 
+  bool _matchesBusiness(String? eventBusinessId) {
+    final evBiz = eventBusinessId?.trim() ?? '';
+    if (_currentBusinessId.isEmpty || evBiz.isEmpty) return true;
+    return evBiz == _currentBusinessId;
+  }
+
+  bool _matchesLocation(int? eventLocationId) {
+    if (_currentLocationId == null || _currentLocationId! <= 0) return true;
+    if (eventLocationId == null || eventLocationId <= 0) return true;
+    return eventLocationId == _currentLocationId;
+  }
+
+  bool _matchesBatchScope(Map<String, dynamic> payload) {
+    final evBiz = (payload['business_id'] ?? payload['businessId'])?.toString();
+    if (!_matchesBusiness(evBiz)) return false;
+    final rawLoc = payload['location_id'] ?? payload['locationId'];
+    final evLoc = rawLoc == null ? null : AppConstants.parseInt(rawLoc);
+    return _matchesLocation((evLoc != null && evLoc > 0) ? evLoc : null);
+  }
+
+  DateTime? _parseTimestamp(dynamic raw) {
+    if (raw == null) return null;
+    final str = raw.toString().trim();
+    if (str.isEmpty) return null;
+    return DateTime.tryParse(str)?.toUtc();
+  }
+
+  int _compareTicketsDesc(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final aDt = _parseTimestamp(a['created_at']);
+    final bDt = _parseTimestamp(b['created_at']);
+    if (aDt != null && bDt != null) {
+      final cmp = bDt.compareTo(aDt);
+      if (cmp != 0) return cmp;
+    } else {
+      final aAt = a['created_at']?.toString() ?? '';
+      final bAt = b['created_at']?.toString() ?? '';
+      final cmp = bAt.compareTo(aAt);
+      if (cmp != 0) return cmp;
+    }
+    return _ticketId(b).compareTo(_ticketId(a));
+  }
+
+  void _applyTicketUpserted(KitchenTicketEvent event) {
+    if (event.isVoided || event.kitchenTicketStatus == 'Closed') {
+      _applyTicketClosed(event);
+      return;
+    }
+    if (event.kitchenTicketStatus == 'Ready') {
+      _applyTicketReady(event);
+      return;
+    }
+
+    final existingIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
+    final readyIdx = _ready.indexWhere((t) => _matchesTicket(t, event));
+    final existing = existingIdx >= 0
+        ? _preparing[existingIdx]
+        : (readyIdx >= 0 ? _ready[readyIdx] : null);
+    final incoming = _ticketFromEvent(event, 'KitchenIn');
+    final merged = Map<String, dynamic>.from(existing ?? const {});
+    merged.addAll(incoming);
+    final existingCreated = existing?['created_at']?.toString() ?? '';
+    if (existingCreated.isNotEmpty) {
+      merged['created_at'] = existingCreated;
+    }
+    if (!event.hasItemsField && existing != null) {
+      merged['items'] = existing['items'];
+    }
+    merged['kitchen_ticket_status'] = 'KitchenIn';
+
+    _preparing.removeWhere((t) => _matchesTicket(t, event));
+    _ready.removeWhere((t) => _matchesTicket(t, event));
+    _preparing.insert(0, merged);
+    _preparing.sort(_compareTicketsDesc);
+    _busyTicketIds.remove(event.ticketId);
+  }
+
   /// A ticket arrived or reopened to KitchenIn — move it to Preparing.
-  /// Deduplicates across both Preparing and Ready by ticketId and orderId so
-  /// the same order is NEVER displayed in both sections.
+  /// Deduplicates across both Preparing and Ready by ticketId, deliveryOrderId,
+  /// and orderId so the same order is NEVER displayed in both sections.
   void _onTicketCreated(KitchenTicketEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
-    if (!_matchesTab(event.orderType)) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
 
-    setState(() {
-      _preparing.removeWhere((t) => _matchesTicket(t, event));
-      _ready.removeWhere((t) => _matchesTicket(t, event));
-      _preparing.insert(0, _ticketFromEvent(event, 'KitchenIn'));
-      _busyTicketIds.remove(event.ticketId);
-    });
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketUpserted(event));
+    }
+    setState(() => _applyTicketUpserted(event));
+  }
+
+  void _applyTicketReady(KitchenTicketEvent event) {
+    final pIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
+    final rIdx = _ready.indexWhere((t) => _matchesTicket(t, event));
+    Map<String, dynamic> ticket;
+    if (pIdx >= 0) {
+      ticket = Map<String, dynamic>.from(_preparing[pIdx]);
+      _preparing.removeAt(pIdx);
+    } else if (rIdx >= 0) {
+      ticket = Map<String, dynamic>.from(_ready[rIdx]);
+    } else {
+      ticket = _ticketFromEvent(event, 'Ready');
+    }
+    if (event.orderNumber.isNotEmpty) ticket['order_number'] = event.orderNumber;
+    if (event.tableName != null && event.tableName!.isNotEmpty) ticket['table_name'] = event.tableName;
+    if (event.customerName != null && event.customerName!.isNotEmpty) ticket['customer_name'] = event.customerName;
+    if (event.locationId != null && event.locationId! > 0) ticket['location_id'] = event.locationId;
+    if (event.businessId != null && event.businessId!.isNotEmpty) ticket['business_id'] = event.businessId;
+    ticket['kitchen_ticket_status'] = 'Ready';
+    _ready.removeWhere((t) => _matchesTicket(t, event));
+    _ready.insert(0, ticket);
+    _ready.sort(_compareTicketsDesc);
+    _busyTicketIds.remove(event.ticketId);
   }
 
   /// A ticket moved to Ready — shift it from Preparing to Ready.
   void _onTicketReady(KitchenTicketEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
-    setState(() {
-      final pIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
-      Map<String, dynamic> ticket;
-      if (pIdx >= 0) {
-        ticket = Map<String, dynamic>.from(_preparing[pIdx]);
-        _preparing.removeAt(pIdx);
-        if (event.orderNumber.isNotEmpty) ticket['order_number'] = event.orderNumber;
-        if (event.tableName != null && event.tableName!.isNotEmpty) ticket['table_name'] = event.tableName;
-        if (event.customerName != null && event.customerName!.isNotEmpty) ticket['customer_name'] = event.customerName;
-      } else {
-        ticket = _ticketFromEvent(event, 'Ready');
-      }
-      ticket['kitchen_ticket_status'] = 'Ready';
-      _ready.removeWhere((t) => _matchesTicket(t, event));
-      _ready.insert(0, ticket);
-      _busyTicketIds.remove(event.ticketId);
-    });
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketReady(event));
+    }
+    setState(() => _applyTicketReady(event));
+  }
+
+  void _applyTicketClosed(KitchenTicketEvent event) {
+    _preparing.removeWhere((t) => _matchesTicket(t, event));
+    _ready.removeWhere((t) => _matchesTicket(t, event));
+    _busyTicketIds.remove(event.ticketId);
   }
 
   /// A ticket was closed — remove it from both Ready and Preparing.
   void _onTicketClosed(KitchenTicketEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketClosed(event));
+    }
+    setState(() => _applyTicketClosed(event));
+  }
+
+  void _onOrderChanged(OrderEvent event) {
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+    if (event.orderStatus != 'Cancelled') return;
+    if (_isFetching) {
+      _pendingFetchMutations.add(() {
+        _preparing.removeWhere((t) => _matchesTicketIds(t, 0, event.orderId, 0));
+        _ready.removeWhere((t) => _matchesTicketIds(t, 0, event.orderId, 0));
+      });
+    }
+    final hasMatch = _preparing.any((t) => _matchesTicketIds(t, 0, event.orderId, 0)) ||
+        _ready.any((t) => _matchesTicketIds(t, 0, event.orderId, 0));
+    if (!hasMatch) return;
     setState(() {
-      _preparing.removeWhere((t) => _matchesTicket(t, event));
-      _ready.removeWhere((t) => _matchesTicket(t, event));
-      _busyTicketIds.remove(event.ticketId);
+      _preparing.removeWhere((t) => _matchesTicketIds(t, 0, event.orderId, 0));
+      _ready.removeWhere((t) => _matchesTicketIds(t, 0, event.orderId, 0));
     });
   }
 
@@ -180,24 +336,23 @@ class _OdsScreenState extends State<OdsScreen> {
   int _deliveryOrderId(Map<String, dynamic> t) =>
       AppConstants.parseInt(t['delivery_order_id']);
 
-  bool _matchesTicket(Map<String, dynamic> t, KitchenTicketEvent event) {
+  bool _matchesTicketIds(
+    Map<String, dynamic> t,
+    int ticketId,
+    int orderId,
+    int deliveryOrderId,
+  ) {
     final tId = _ticketId(t);
-    if (event.ticketId > 0 && tId == event.ticketId) return true;
+    if (ticketId > 0 && tId == ticketId) return true;
     final dId = _deliveryOrderId(t);
-    final evDelId = event.deliveryOrderId ?? 0;
-    if (evDelId > 0 && dId == evDelId) return true;
+    if (deliveryOrderId > 0 && dId == deliveryOrderId) return true;
     final oId = _orderId(t);
-    if (event.orderId > 0 && dId == 0 && oId == event.orderId) return true;
+    if (orderId > 0 && dId == 0 && oId == orderId) return true;
     return false;
   }
 
-  bool _matchesTab(String orderType) {
-    switch (_activeTab) {
-      case OdsModeTab.dineIn:     return orderType == 'DineIn';
-      case OdsModeTab.quickSale:  return orderType == 'QuickSale';
-      case OdsModeTab.delivery:   return orderType == 'Delivery';
-      case OdsModeTab.both:       return true;
-    }
+  bool _matchesTicket(Map<String, dynamic> t, KitchenTicketEvent event) {
+    return _matchesTicketIds(t, event.ticketId, event.orderId, event.deliveryOrderId ?? 0);
   }
 
   Map<String, dynamic> _ticketFromEvent(
@@ -209,9 +364,16 @@ class _OdsScreenState extends State<OdsScreen> {
 
   Future<void> _fetchTickets({bool showSpinner = true}) async {
     final seq = ++_fetchSeq;
+    _isFetching = true;
+    _pendingFetchMutations.clear();
     if (showSpinner) setState(() => _isLoading = true);
 
     try {
+      final currentBiz = await SettingsService.resolveCurrentBusinessId();
+      final currentLoc = await AuthService.instance.getLocationId();
+      _currentBusinessId = currentBiz.trim();
+      _currentLocationId = (currentLoc != null && currentLoc > 0) ? currentLoc : null;
+
       final orderType = _activeTab == OdsModeTab.both
           ? ''
           : (_activeTab == OdsModeTab.dineIn
@@ -219,21 +381,38 @@ class _OdsScreenState extends State<OdsScreen> {
               : (_activeTab == OdsModeTab.delivery ? 'Delivery' : 'QuickSale'));
 
       final results = await Future.wait([
-        OrderService.instance.getKitchenTickets(status: 'KitchenIn', orderType: orderType, page: 1, limit: 50),
-        OrderService.instance.getKitchenTickets(status: 'Ready',     orderType: orderType, page: 1, limit: 50),
+        OrderService.instance.getKitchenTickets(
+          status: 'KitchenIn',
+          orderType: orderType,
+          businessId: currentBiz,
+          page: 1,
+          limit: _pageSize,
+        ),
+        OrderService.instance.getKitchenTickets(
+          status: 'Ready',
+          orderType: orderType,
+          businessId: currentBiz,
+          page: 1,
+          limit: _pageSize,
+        ),
       ]);
 
       if (!mounted || seq != _fetchSeq) return;
 
+      final replay = List<void Function()>.from(_pendingFetchMutations);
+      _pendingFetchMutations.clear();
+
       final rawPrep = results[0]['success'] == true
           ? (results[0]['tickets'] as List<dynamic>? ?? [])
-              .map((t) => t as Map<String, dynamic>)
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
               .toList()
           : <Map<String, dynamic>>[];
 
       final rawReady = results[1]['success'] == true
           ? (results[1]['tickets'] as List<dynamic>? ?? [])
-              .map((t) => t as Map<String, dynamic>)
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
               .toList()
           : <Map<String, dynamic>>[];
 
@@ -267,13 +446,115 @@ class _OdsScreenState extends State<OdsScreen> {
         dedupReady.add(t);
       }
 
+      dedupPrep.sort(_compareTicketsDesc);
+      dedupReady.sort(_compareTicketsDesc);
+
       setState(() {
         _preparing = dedupPrep;
         _ready     = dedupReady;
+        _prepPage = 1;
+        _readyPage = 1;
+        _prepHasMore = results[0]['has_more'] == true;
+        _readyHasMore = results[1]['has_more'] == true;
+        _isLoadingMore = false;
+        for (final mut in replay) {
+          mut();
+        }
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && seq == _fetchSeq) setState(() => _isLoading = false);
+    } finally {
+      if (seq == _fetchSeq) {
+        _isFetching = false;
+        _pendingFetchMutations.clear();
+        if (_queuedRefetch && mounted) {
+          _queuedRefetch = false;
+          unawaited(_fetchTickets(showSpinner: false));
+        }
+      }
+    }
+  }
+
+  Future<void> _loadMoreTickets() async {
+    if (_isLoadingMore || _isFetching || (!_prepHasMore && !_readyHasMore)) return;
+    final seq = _fetchSeq;
+    final nextPrepPage = _prepHasMore ? _prepPage + 1 : _prepPage;
+    final nextReadyPage = _readyHasMore ? _readyPage + 1 : _readyPage;
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final currentBiz = _currentBusinessId.isNotEmpty
+          ? _currentBusinessId
+          : await SettingsService.resolveCurrentBusinessId();
+      final orderType = _activeTab == OdsModeTab.both
+          ? ''
+          : (_activeTab == OdsModeTab.dineIn
+              ? 'DineIn'
+              : (_activeTab == OdsModeTab.delivery ? 'Delivery' : 'QuickSale'));
+
+      final prepFut = _prepHasMore
+          ? OrderService.instance.getKitchenTickets(
+              status: 'KitchenIn',
+              orderType: orderType,
+              businessId: currentBiz,
+              page: nextPrepPage,
+              limit: _pageSize,
+            )
+          : Future<Map<String, dynamic>?>.value(null);
+      final readyFut = _readyHasMore
+          ? OrderService.instance.getKitchenTickets(
+              status: 'Ready',
+              orderType: orderType,
+              businessId: currentBiz,
+              page: nextReadyPage,
+              limit: _pageSize,
+            )
+          : Future<Map<String, dynamic>?>.value(null);
+
+      final results = await Future.wait([prepFut, readyFut]);
+      if (!mounted || seq != _fetchSeq) return;
+
+      final prepRes = results[0];
+      final readyRes = results[1];
+
+      setState(() {
+        if (prepRes != null && prepRes['success'] == true) {
+          final more = (prepRes['tickets'] as List<dynamic>? ?? [])
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t));
+          for (final t in more) {
+            final tId = _ticketId(t);
+            final oId = _orderId(t);
+            final dId = _deliveryOrderId(t);
+            final exists = _preparing.any((e) => _matchesTicketIds(e, tId, oId, dId)) ||
+                _ready.any((e) => _matchesTicketIds(e, tId, oId, dId));
+            if (!exists) _preparing.add(t);
+          }
+          _preparing.sort(_compareTicketsDesc);
+          _prepPage = nextPrepPage;
+          _prepHasMore = prepRes['has_more'] == true;
+        }
+        if (readyRes != null && readyRes['success'] == true) {
+          final more = (readyRes['tickets'] as List<dynamic>? ?? [])
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t));
+          for (final t in more) {
+            final tId = _ticketId(t);
+            final oId = _orderId(t);
+            final dId = _deliveryOrderId(t);
+            final exists = _preparing.any((e) => _matchesTicketIds(e, tId, oId, dId)) ||
+                _ready.any((e) => _matchesTicketIds(e, tId, oId, dId));
+            if (!exists) _ready.add(t);
+          }
+          _ready.sort(_compareTicketsDesc);
+          _readyPage = nextReadyPage;
+          _readyHasMore = readyRes['has_more'] == true;
+        }
+        _isLoadingMore = false;
+      });
+    } catch (_) {
+      if (mounted && seq == _fetchSeq) setState(() => _isLoadingMore = false);
     }
   }
 
@@ -282,26 +563,30 @@ class _OdsScreenState extends State<OdsScreen> {
   Future<void> _markReady(Map<String, dynamic> ticket) async {
     final ticketId = _ticketId(ticket);
     final orderId  = _orderId(ticket);
+    final delId    = _deliveryOrderId(ticket);
     if (_busyTicketIds.contains(ticketId)) return;
     setState(() => _busyTicketIds.add(ticketId));
 
     // Optimistic: move immediately before the server confirms
     setState(() {
-      _preparing.removeWhere((t) => _ticketId(t) == ticketId || (orderId > 0 && _orderId(t) == orderId));
+      _preparing.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
       final updated = Map<String, dynamic>.from(ticket);
       updated['kitchen_ticket_status'] = 'Ready';
-      _ready.removeWhere((t) => _ticketId(t) == ticketId || (orderId > 0 && _orderId(t) == orderId));
+      _ready.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
       _ready.insert(0, updated);
+      _ready.sort(_compareTicketsDesc);
     });
 
-    final res = await OrderService.instance.markTicketReady(ticketId);
+    final bizId = ticket['business_id']?.toString();
+    final res = await OrderService.instance.markTicketReady(ticketId, businessId: bizId);
     if (!mounted) return;
 
     if (res['success'] != true) {
       // Roll back on failure
       setState(() {
-        _ready.removeWhere((t) => _ticketId(t) == ticketId || (orderId > 0 && _orderId(t) == orderId));
+        _ready.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
         _preparing.insert(0, ticket);
+        _preparing.sort(_compareTicketsDesc);
         _busyTicketIds.remove(ticketId);
       });
       _showSnackBar(res['message'] as String? ?? 'Failed to mark as ready.', isError: true);
@@ -313,22 +598,25 @@ class _OdsScreenState extends State<OdsScreen> {
   Future<void> _closeTicket(Map<String, dynamic> ticket) async {
     final ticketId = _ticketId(ticket);
     final orderId  = _orderId(ticket);
+    final delId    = _deliveryOrderId(ticket);
     if (_busyTicketIds.contains(ticketId)) return;
     setState(() => _busyTicketIds.add(ticketId));
 
     // Optimistic: remove immediately
     setState(() {
-      _preparing.removeWhere((t) => _ticketId(t) == ticketId || (orderId > 0 && _orderId(t) == orderId));
-      _ready.removeWhere((t) => _ticketId(t) == ticketId || (orderId > 0 && _orderId(t) == orderId));
+      _preparing.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
+      _ready.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
     });
 
-    final res = await OrderService.instance.closeTicket(ticketId);
+    final bizId = ticket['business_id']?.toString();
+    final res = await OrderService.instance.closeTicket(ticketId, businessId: bizId);
     if (!mounted) return;
 
     if (res['success'] != true) {
       // Roll back
       setState(() {
         _ready.insert(0, ticket);
+        _ready.sort(_compareTicketsDesc);
         _busyTicketIds.remove(ticketId);
       });
       _showSnackBar(res['message'] as String? ?? 'Failed to close ticket.', isError: true);
@@ -392,6 +680,37 @@ class _OdsScreenState extends State<OdsScreen> {
                     )
                   : _buildTwoColumnLayout(),
             ),
+            if (_prepHasMore || _readyHasMore || _isLoadingMore)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_isLoadingMore) ...[
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppConstants.posGreen),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('Loading more tickets...', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                    ] else
+                      TextButton.icon(
+                        onPressed: _loadMoreTickets,
+                        icon: const Icon(Icons.expand_more_rounded, size: 18, color: AppConstants.posGreen),
+                        label: Text(
+                          'Load More Tickets',
+                          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppConstants.posGreen),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -693,6 +1012,7 @@ class _OdsScreenState extends State<OdsScreen> {
                 child: preparing.isEmpty
                     ? _buildEmptyColumn('No preparing tickets', Icons.kitchen_rounded, _kPrepBg, _kPrepAccent)
                     : GridView.builder(
+                        controller: _prepScrollCtrl,
                         padding: const EdgeInsets.all(16),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: _gridColumns,
@@ -720,6 +1040,7 @@ class _OdsScreenState extends State<OdsScreen> {
                 child: ready.isEmpty
                     ? _buildEmptyColumn('No ready tickets', Icons.check_circle_outline_rounded, _kReadyBg, _kReadyAccent)
                     : GridView.builder(
+                        controller: _readyScrollCtrl,
                         padding: const EdgeInsets.all(16),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: _gridColumns,
