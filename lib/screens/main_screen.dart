@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/business_module_service.dart';
 import '../services/cash_float_service.dart';
+import '../services/offline_sync_service.dart';
 import '../services/terminal_service.dart';
 import '../services/today_report_background_service.dart';
 import '../widgets/api_error_toaster.dart';
@@ -68,6 +69,8 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _loadUser();
     AuthService.instance.activeUserNotifier.addListener(_onActiveUserChanged);
+    OfflineSyncService.instance.autoSwitchReportNotifier
+        .addListener(_onAutoSwitchOnlineCompleted);
     SettingsService.instance.getViewOrdersMode().then((_) {
       if (mounted) setState(() {});
     });
@@ -96,6 +99,8 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     AuthService.instance.activeUserNotifier.removeListener(_onActiveUserChanged);
+    OfflineSyncService.instance.autoSwitchReportNotifier
+        .removeListener(_onAutoSwitchOnlineCompleted);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     super.dispose();
   }
@@ -109,6 +114,29 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onSettingsSynced() {
     if (mounted) setState(() {});
+  }
+
+  void _onAutoSwitchOnlineCompleted() {
+    final report = OfflineSyncService.instance.autoSwitchReportNotifier.value;
+    if (!mounted || report == null) return;
+    OfflineSyncService.instance.autoSwitchReportNotifier.value = null;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Automatically switched to Online Mode. ${report.message}',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          backgroundColor: report.ok
+              ? AppConstants.posGreenDark
+              : const Color(0xFFD97706),
+          duration: const Duration(seconds: 5),
+        ),
+      );
   }
 
   void _toggleSidebar() {

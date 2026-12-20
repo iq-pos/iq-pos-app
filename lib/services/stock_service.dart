@@ -414,6 +414,7 @@ class StockService {
       return OfflineSyncBatchStockValidationResult(
         success: false,
         networkError: response.statusCode >= 500,
+        statusCode: response.statusCode,
         message: body['message']?.toString() ??
             'Stock validation failed before synchronization.',
         resultsByUuid: const {},
@@ -474,6 +475,7 @@ class OfflineSyncBatchStockValidationResult {
   final bool success;
   final bool apiSkipped;
   final bool networkError;
+  final int? statusCode;
   final String? message;
   final Map<String, OfflineSyncOrderStockStatus> resultsByUuid;
 
@@ -481,6 +483,7 @@ class OfflineSyncBatchStockValidationResult {
     required this.success,
     this.apiSkipped = false,
     this.networkError = false,
+    this.statusCode,
     this.message,
     required this.resultsByUuid,
   });

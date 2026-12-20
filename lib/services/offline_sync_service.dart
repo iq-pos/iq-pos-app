@@ -133,8 +133,121 @@ class OfflineSyncService {
   @visibleForTesting
   http.Client client = http.Client();
 
+  /// Target maximum UTF-8 JSON body size for each `/api/orders/sync-batch` request.
+  /// Keeps uploads small and reliable even behind strict proxies while supporting 1,000+ orders.
+  static const int defaultMaxBatchBytes = 256 * 1024;
+  static const int _cashShiftBatchSize = 100;
+  static const int _cashTxBatchSize = 200;
+
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
+
+  // ── Automatic Offline -> Online Switch Monitor ──────────────────────────
+  final ValueNotifier<OfflineSyncReport?> autoSwitchReportNotifier =
+      ValueNotifier<OfflineSyncReport?>(null);
+
+  Timer? _autoSwitchTimer;
+  bool _autoSwitchListenerAttached = false;
+  bool _autoSwitchEnabled = false;
+  int _autoSwitchIntervalSeconds =
+      SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
+  bool _isAutoSwitchChecking = false;
+
+  bool get isAutoSwitchMonitorRunning => _autoSwitchTimer != null;
+  bool get isAutoSwitchEnabled => _autoSwitchEnabled;
+  int get autoSwitchIntervalSeconds => _autoSwitchIntervalSeconds;
+
+  /// Loads persisted Offline Mode auto-switch settings and starts/stops the
+  /// background health-check timer based on current mode and toggle state.
+  Future<void> configureAutoSwitchOnline() async {
+    final enabled = await SettingsService.instance.getAutoSwitchOnlineEnabled();
+    final interval =
+        await SettingsService.instance.getAutoSwitchOnlineIntervalSeconds();
+    if (!_autoSwitchListenerAttached) {
+      _autoSwitchListenerAttached = true;
+      AppModeController.instance.modeNotifier
+          .addListener(_reconcileAutoSwitchTimer);
+    }
+    applyAutoSwitchConfig(enabled: enabled, intervalSeconds: interval);
+  }
+
+  /// Applies updated Offline Mode auto-switch settings immediately.
+  /// When [enabled] is `false`, any running timer is cancelled immediately and
+  /// zero automatic health checks or online switches will occur.
+  void applyAutoSwitchConfig({
+    required bool enabled,
+    required int intervalSeconds,
+  }) {
+    _autoSwitchEnabled = enabled;
+    _autoSwitchIntervalSeconds = intervalSeconds.clamp(
+      SettingsService.minAutoSwitchOnlineIntervalSeconds,
+      SettingsService.maxAutoSwitchOnlineIntervalSeconds,
+    );
+    if (!_autoSwitchListenerAttached) {
+      _autoSwitchListenerAttached = true;
+      AppModeController.instance.modeNotifier
+          .addListener(_reconcileAutoSwitchTimer);
+    }
+    _reconcileAutoSwitchTimer();
+  }
+
+  void _reconcileAutoSwitchTimer() {
+    _autoSwitchTimer?.cancel();
+    _autoSwitchTimer = null;
+
+    if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
+      return;
+    }
+
+    _autoSwitchTimer = Timer.periodic(
+      Duration(seconds: _autoSwitchIntervalSeconds),
+      (_) => unawaited(_onAutoSwitchTick()),
+    );
+  }
+
+  Future<void> _onAutoSwitchTick() async {
+    if (!_autoSwitchEnabled ||
+        !AppModeController.instance.isOfflineMode ||
+        _isSyncing ||
+        _isAutoSwitchChecking) {
+      if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
+        _reconcileAutoSwitchTimer();
+      }
+      return;
+    }
+
+    _isAutoSwitchChecking = true;
+    try {
+      final healthy = await checkBackendHealth();
+      if (!healthy ||
+          !_autoSwitchEnabled ||
+          !AppModeController.instance.isOfflineMode ||
+          _isSyncing) {
+        return;
+      }
+
+      final report = await synchronizeAndSwitchOnline();
+      if (report.switchedToOnline) {
+        autoSwitchReportNotifier.value = report;
+      }
+    } catch (e) {
+      debugPrint('[OfflineSync] auto-switch tick warning: $e');
+    } finally {
+      _isAutoSwitchChecking = false;
+    }
+  }
+
+  @visibleForTesting
+  Future<void> runAutoSwitchTickForTest() => _onAutoSwitchTick();
+
+  @visibleForTesting
+  void stopAutoSwitchMonitorForTest() {
+    _autoSwitchTimer?.cancel();
+    _autoSwitchTimer = null;
+    _autoSwitchEnabled = false;
+    _isAutoSwitchChecking = false;
+    autoSwitchReportNotifier.value = null;
+  }
 
   /// Pings unauthenticated health endpoint to confirm live API reachability.
   Future<bool> checkBackendHealth() async {
@@ -154,8 +267,8 @@ class OfflineSyncService {
     }
   }
 
-  /// Synchronizes offline cash register shifts and float movements first so
-  /// synced orders attach cleanly to resolved `cash_shift_id`s.
+  /// Synchronizes offline cash register shifts and float movements first in
+  /// controlled batches so synced orders attach cleanly to resolved `cash_shift_id`s.
   Future<Map<String, int>> syncCashRegisterData(String businessId) async {
     final pendingCash = await OrderSqlite.instance.getPendingCashFloatSyncData(
       businessId: businessId,
@@ -167,45 +280,105 @@ class OfflineSyncService {
     }
 
     final uri = Uri.parse('${AppConstants.baseUrl}/api/cash-float/sync-batch');
-    final headers = await AuthService.instance.getAuthHeaders(isJson: true);
-    final res = await client
-        .post(
-          uri,
-          headers: headers,
-          body: jsonEncode({
-            if (businessId.isNotEmpty) 'business_id': businessId,
-            'shifts': shifts,
-            'transactions': txs,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-
-    final body = ApiErrorHelper.fromHttpResponse(res);
-    if (res.statusCode < 200 || res.statusCode >= 300 || body['success'] != true) {
-      throw Exception(body['message']?.toString() ?? 'Cash register sync failed.');
-    }
-
-    final rawMap = body['shift_id_map'];
     final shiftIdMap = <String, int>{};
-    if (rawMap is Map) {
-      rawMap.forEach((k, v) {
-        final sid = AppConstants.parseInt(v);
-        if (k != null && sid > 0) {
-          shiftIdMap[k.toString()] = sid;
-        }
-      });
-    }
-
     final syncedTxUuids = <String>[];
-    if (body['tx_results'] is List) {
-      for (final item in (body['tx_results'] as List)) {
-        if (item is Map &&
-            (item['status'] == 'synced' || item['status'] == 'already_synced')) {
-          final uuid = item['client_tx_uuid']?.toString();
-          if (uuid != null && uuid.isNotEmpty) {
-            syncedTxUuids.add(uuid);
+
+    Future<void> postCashBatch({
+      required List<Map<String, dynamic>> shiftSlice,
+      required List<Map<String, dynamic>> txSlice,
+    }) async {
+      final headers = await AuthService.instance.getAuthHeaders(isJson: true);
+      final res = await client
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              if (businessId.isNotEmpty) 'business_id': businessId,
+              'shifts': shiftSlice,
+              'transactions': txSlice,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final body = ApiErrorHelper.fromHttpResponse(res);
+      if (res.statusCode == 413 && (shiftSlice.length + txSlice.length) > 1) {
+        if (shiftSlice.length > 1) {
+          final mid = shiftSlice.length ~/ 2;
+          await postCashBatch(
+            shiftSlice: shiftSlice.sublist(0, mid),
+            txSlice: const [],
+          );
+          await postCashBatch(
+            shiftSlice: shiftSlice.sublist(mid),
+            txSlice: const [],
+          );
+          if (txSlice.isNotEmpty) {
+            await postCashBatch(shiftSlice: const [], txSlice: txSlice);
+          }
+          return;
+        }
+        if (txSlice.length > 1) {
+          final mid = txSlice.length ~/ 2;
+          await postCashBatch(
+            shiftSlice: shiftSlice,
+            txSlice: txSlice.sublist(0, mid),
+          );
+          await postCashBatch(
+            shiftSlice: const [],
+            txSlice: txSlice.sublist(mid),
+          );
+          return;
+        }
+      }
+      if (res.statusCode < 200 ||
+          res.statusCode >= 300 ||
+          body['success'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Cash register sync failed.',
+        );
+      }
+
+      final rawMap = body['shift_id_map'];
+      if (rawMap is Map) {
+        rawMap.forEach((k, v) {
+          final sid = AppConstants.parseInt(v);
+          if (k != null && sid > 0) {
+            shiftIdMap[k.toString()] = sid;
+          }
+        });
+      }
+
+      if (body['tx_results'] is List) {
+        for (final item in (body['tx_results'] as List)) {
+          if (item is Map &&
+              (item['status'] == 'synced' ||
+                  item['status'] == 'already_synced')) {
+            final uuid = item['client_tx_uuid']?.toString();
+            if (uuid != null && uuid.isNotEmpty) {
+              syncedTxUuids.add(uuid);
+            }
           }
         }
+      }
+    }
+
+    if (shifts.length <= _cashShiftBatchSize &&
+        txs.length <= _cashTxBatchSize) {
+      await postCashBatch(shiftSlice: shifts, txSlice: txs);
+    } else {
+      for (int i = 0; i < shifts.length; i += _cashShiftBatchSize) {
+        final slice = shifts.sublist(
+          i,
+          (i + _cashShiftBatchSize).clamp(0, shifts.length),
+        );
+        await postCashBatch(shiftSlice: slice, txSlice: const []);
+      }
+      for (int i = 0; i < txs.length; i += _cashTxBatchSize) {
+        final slice = txs.sublist(
+          i,
+          (i + _cashTxBatchSize).clamp(0, txs.length),
+        );
+        await postCashBatch(shiftSlice: const [], txSlice: slice);
       }
     }
 
@@ -223,6 +396,7 @@ class OfflineSyncService {
     bool retryOutOfStockOrders = true,
     bool switchModeOnSuccess = true,
     int chunkSize = 50,
+    int maxBatchBytes = defaultMaxBatchBytes,
     void Function(OfflineSyncProgress)? onProgress,
   }) async {
     if (_isSyncing) {
@@ -371,16 +545,37 @@ class OfflineSyncService {
                 'Validating stock availability for ${pendingSnapshot.length} pending order(s)...',
           ),
         );
-        const valBatchLimit = 500;
+        const valBatchLimit = 100;
+        Future<OfflineSyncBatchStockValidationResult> validateSliceAdaptive(
+          List<Map<String, dynamic>> slice,
+        ) async {
+          final valRes = await StockService.instance.validateOfflineSyncOrders(
+            slice,
+            httpClient: client,
+          );
+          if (valRes.statusCode == 413 && slice.length > 1) {
+            final mid = slice.length ~/ 2;
+            final left = await validateSliceAdaptive(slice.sublist(0, mid));
+            if (left.networkError || left.apiSkipped) return left;
+            final right = await validateSliceAdaptive(slice.sublist(mid));
+            if (right.networkError || right.apiSkipped) return right;
+            return OfflineSyncBatchStockValidationResult(
+              success: left.success && right.success,
+              resultsByUuid: {
+                ...left.resultsByUuid,
+                ...right.resultsByUuid,
+              },
+            );
+          }
+          return valRes;
+        }
+
         for (int i = 0; i < pendingSnapshot.length; i += valBatchLimit) {
           final slice = pendingSnapshot.sublist(
             i,
             (i + valBatchLimit).clamp(0, pendingSnapshot.length),
           );
-          final valRes = await StockService.instance.validateOfflineSyncOrders(
-            slice,
-            httpClient: client,
-          );
+          final valRes = await validateSliceAdaptive(slice);
           if (valRes.networkError) {
             transportLost = true;
             abortError = valRes.message;
@@ -436,18 +631,230 @@ class OfflineSyncService {
         }
       }
 
+      final safeMaxBytes = maxBatchBytes < 16384 ? 16384 : maxBatchBytes;
+
+      List<Map<String, dynamic>> fitBatchByBytes(
+        List<Map<String, dynamic>> candidates,
+      ) {
+        if (candidates.length <= 1) return candidates;
+        final fitted = <Map<String, dynamic>>[];
+        int approxBytes = 256; // envelope overhead (business_id, shift_id_map, etc.)
+        for (final ord in candidates) {
+          final ordBytes = utf8.encode(jsonEncode(ord)).length + 1;
+          if (fitted.isNotEmpty && approxBytes + ordBytes > safeMaxBytes) {
+            break;
+          }
+          fitted.add(ord);
+          approxBytes += ordBytes;
+        }
+        return fitted;
+      }
+
+      Future<bool> uploadOrderSliceAdaptive(
+        List<Map<String, dynamic>> slice,
+      ) async {
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/orders/sync-batch');
+        final headers = await AuthService.instance.getAuthHeaders(isJson: true);
+        final payload = jsonEncode({
+          if (bizId.isNotEmpty) 'business_id': bizId,
+          'shift_id_map': shiftIdMap,
+          'reference_now_ms': DateTime.now().millisecondsSinceEpoch,
+          'validate_stock': true,
+          'orders': slice,
+        });
+
+        final res = await client
+            .post(
+              uri,
+              headers: headers,
+              body: payload,
+            )
+            .timeout(const Duration(seconds: 60));
+
+        // Adaptively split and retry if any proxy or backend returns HTTP 413.
+        if (res.statusCode == 413 && slice.length > 1) {
+          final mid = slice.length ~/ 2;
+          final okLeft = await uploadOrderSliceAdaptive(slice.sublist(0, mid));
+          if (!okLeft || transportLost) return false;
+          return await uploadOrderSliceAdaptive(slice.sublist(mid));
+        }
+
+        final body = ApiErrorHelper.fromHttpResponse(res);
+        if (res.statusCode < 200 ||
+            res.statusCode >= 300 ||
+            body['success'] != true ||
+            body['results'] is! List) {
+          abortError =
+              body['message']?.toString() ?? 'Batch upload rejected by server.';
+          for (final rawOrd in slice) {
+            final uuid = rawOrd['client_order_uuid']?.toString() ?? '';
+            if (uuid.isNotEmpty) {
+              await OrderSqlite.instance.updateOrderSyncOutcome(
+                clientOrderUuid: uuid,
+                syncStatus: 'failed',
+                syncError: abortError,
+                businessId: bizId,
+              );
+              failedCount++;
+            }
+          }
+          processed += slice.length;
+          if (res.statusCode == 401 ||
+              res.statusCode == 403 ||
+              res.statusCode >= 500) {
+            transportLost = res.statusCode >= 500;
+            return false;
+          }
+          return true;
+        }
+
+        final resultsByUuid = <String, Map<String, dynamic>>{};
+        for (final r in (body['results'] as List)) {
+          if (r is Map && r['client_order_uuid'] != null) {
+            resultsByUuid[r['client_order_uuid'].toString()] =
+                Map<String, dynamic>.from(r);
+          }
+        }
+
+        for (final rawOrd in slice) {
+          final uuid = rawOrd['client_order_uuid']?.toString() ?? '';
+          if (uuid.isEmpty) continue;
+          final outcome = resultsByUuid[uuid];
+          final st = outcome?['status']?.toString() ?? 'failed';
+
+          if (st == 'synced' || st == 'already_synced') {
+            final serverId = AppConstants.parseInt(outcome?['server_order_id']);
+            final serverNum = outcome?['order_number']?.toString();
+            await OrderSqlite.instance.updateOrderSyncOutcome(
+              clientOrderUuid: uuid,
+              syncStatus: 'synced',
+              serverOrderId: serverId > 0 ? serverId : null,
+              serverOrderNumber: serverNum,
+              businessId: bizId,
+            );
+            confirmedSyncedUuids.add(uuid);
+            if (rawOrd['requires_kitchen_prep'] != false &&
+                rawOrd['order_status']?.toString() != 'Cancelled') {
+              kdsEligibleUuids.add(uuid);
+            }
+            syncedCount++;
+          } else if (st == 'out_of_stock') {
+            final rawIns = outcome?['insufficient_items'] as List? ?? const [];
+            final parsedIns = rawIns
+                .whereType<Map>()
+                .map((e) => StockValidationInsufficientItem.fromJson(
+                      Map<String, dynamic>.from(e),
+                    ))
+                .toList();
+            await OrderSqlite.instance.updateOrderSyncOutcome(
+              clientOrderUuid: uuid,
+              syncStatus: 'out_of_stock',
+              syncError: 'Out of Stock – Please Update Order',
+              businessId: bizId,
+              payloadPatch: {
+                'insufficient_items': rawIns,
+              },
+            );
+            outOfStockInfos.add(
+              OfflineOutOfStockOrderInfo(
+                clientOrderUuid: uuid,
+                orderNumber: rawOrd['offline_order_number']?.toString() ??
+                    rawOrd['order_number']?.toString() ??
+                    'ORD-OFF',
+                tableId: AppConstants.parseInt(rawOrd['table_id']),
+                tableName: rawOrd['table_name']?.toString() ?? '',
+                orderType: rawOrd['order_type']?.toString() ?? 'QuickSale',
+                grandTotal: AppConstants.parseDouble(
+                  rawOrd['payable_amount'] ?? rawOrd['grand_total'],
+                ),
+                insufficientItems: parsedIns,
+              ),
+            );
+            outOfStockCount++;
+          } else if (st == 'omitted_table_occupied' ||
+              st == 'omitted_subterminal_modified' ||
+              st == 'omitted_order_closed') {
+            final isClosed = st == 'omitted_order_closed' ||
+                outcome?['order_closed'] == true;
+            final isSubMod = st == 'omitted_subterminal_modified';
+            final conflictType = outcome?['conflict_type']?.toString() ??
+                (isClosed
+                    ? 'order_closed'
+                    : (isSubMod ? 'subterminal_modified' : 'table_occupied'));
+            final rawOmittedChanges = outcome?['omitted_changes'] is Map
+                ? Map<String, dynamic>.from(outcome!['omitted_changes'] as Map)
+                : _fallbackOmittedChangesMap(rawOrd);
+            final err = outcome?['error']?.toString() ??
+                (isClosed
+                    ? 'Order is already closed online. Offline changes were omitted.'
+                    : (isSubMod
+                        ? 'Order was already modified online by another terminal.'
+                        : 'Table is currently occupied by another active order.'));
+            await OrderSqlite.instance.updateOrderSyncOutcome(
+              clientOrderUuid: uuid,
+              syncStatus: st,
+              serverOrderId: outcome?['server_order_id'] != null
+                  ? AppConstants.parseInt(outcome?['server_order_id'])
+                  : null,
+              syncError: err,
+              businessId: bizId,
+              payloadPatch: {
+                'conflict_type': conflictType,
+                'omitted_changes': rawOmittedChanges,
+              },
+            );
+            omittedInfos.add(
+              OfflineOmittedOrderInfo(
+                clientOrderUuid: uuid,
+                orderNumber: rawOrd['offline_order_number']?.toString() ??
+                    rawOrd['order_number']?.toString() ??
+                    'ORD-OFF',
+                tableId: AppConstants.parseInt(
+                  outcome?['table_id'] ?? rawOrd['table_id'],
+                ),
+                tableName: outcome?['table_name']?.toString() ??
+                    rawOrd['table_name']?.toString() ??
+                    'Table',
+                occupiedByOrder:
+                    outcome?['occupied_by_order']?.toString() ?? '',
+                error: err,
+                isOrderClosed: isClosed,
+                conflictType: conflictType,
+                omittedChanges: rawOmittedChanges,
+              ),
+            );
+            omittedCount++;
+          } else {
+            final err = outcome?['error']?.toString() ??
+                'Order failed backend synchronization.';
+            await OrderSqlite.instance.updateOrderSyncOutcome(
+              clientOrderUuid: uuid,
+              syncStatus: 'failed',
+              syncError: err,
+              businessId: bizId,
+            );
+            failedCount++;
+          }
+        }
+
+        processed += slice.length;
+        return true;
+      }
+
       while (!transportLost) {
-        final chunk = await OrderSqlite.instance.getPendingOrdersForSync(
+        final candidates = await OrderSqlite.instance.getPendingOrdersForSync(
           businessId: bizId,
           limit: safeChunk,
           statuses: const ['pending'],
         );
-        if (chunk.isEmpty) break;
+        if (candidates.isEmpty) break;
+        final chunk = fitBatchByBytes(candidates);
 
         emitProgress(
           OfflineSyncProgress(
             stage: 'orders',
-            totalOrders: totalEligible > processed ? totalEligible : processed + chunk.length,
+            totalOrders:
+                totalEligible > processed ? totalEligible : processed + chunk.length,
             processedOrders: processed,
             syncedOrders: syncedCount,
             omittedOrders: omittedCount,
@@ -459,179 +866,8 @@ class OfflineSyncService {
         );
 
         try {
-          final uri = Uri.parse('${AppConstants.baseUrl}/api/orders/sync-batch');
-          final headers = await AuthService.instance.getAuthHeaders(isJson: true);
-          final res = await client
-              .post(
-                uri,
-                headers: headers,
-                body: jsonEncode({
-                  if (bizId.isNotEmpty) 'business_id': bizId,
-                  'shift_id_map': shiftIdMap,
-                  'reference_now_ms': DateTime.now().millisecondsSinceEpoch,
-                  'validate_stock': true,
-                  'orders': chunk,
-                }),
-              )
-              .timeout(const Duration(seconds: 45));
-
-          final body = ApiErrorHelper.fromHttpResponse(res);
-          if (res.statusCode < 200 ||
-              res.statusCode >= 300 ||
-              body['success'] != true ||
-              body['results'] is! List) {
-            abortError =
-                body['message']?.toString() ?? 'Batch upload rejected by server.';
-            for (final rawOrd in chunk) {
-              final uuid = rawOrd['client_order_uuid']?.toString() ?? '';
-              if (uuid.isNotEmpty) {
-                await OrderSqlite.instance.updateOrderSyncOutcome(
-                  clientOrderUuid: uuid,
-                  syncStatus: 'failed',
-                  syncError: abortError,
-                  businessId: bizId,
-                );
-                failedCount++;
-              }
-            }
-            processed += chunk.length;
-            if (res.statusCode == 401 || res.statusCode == 403 || res.statusCode >= 500) {
-              transportLost = res.statusCode >= 500;
-              break;
-            }
-            continue;
-          }
-
-          final resultsByUuid = <String, Map<String, dynamic>>{};
-          for (final r in (body['results'] as List)) {
-            if (r is Map && r['client_order_uuid'] != null) {
-              resultsByUuid[r['client_order_uuid'].toString()] =
-                  Map<String, dynamic>.from(r);
-            }
-          }
-
-          for (final rawOrd in chunk) {
-            final uuid = rawOrd['client_order_uuid']?.toString() ?? '';
-            if (uuid.isEmpty) continue;
-            final outcome = resultsByUuid[uuid];
-            final st = outcome?['status']?.toString() ?? 'failed';
-
-            if (st == 'synced' || st == 'already_synced') {
-              final serverId = AppConstants.parseInt(outcome?['server_order_id']);
-              final serverNum = outcome?['order_number']?.toString();
-              await OrderSqlite.instance.updateOrderSyncOutcome(
-                clientOrderUuid: uuid,
-                syncStatus: 'synced',
-                serverOrderId: serverId > 0 ? serverId : null,
-                serverOrderNumber: serverNum,
-                businessId: bizId,
-              );
-              confirmedSyncedUuids.add(uuid);
-              if (rawOrd['requires_kitchen_prep'] != false &&
-                  rawOrd['order_status']?.toString() != 'Cancelled') {
-                kdsEligibleUuids.add(uuid);
-              }
-              syncedCount++;
-            } else if (st == 'out_of_stock') {
-              final rawIns = outcome?['insufficient_items'] as List? ?? const [];
-              final parsedIns = rawIns
-                  .whereType<Map>()
-                  .map((e) => StockValidationInsufficientItem.fromJson(
-                        Map<String, dynamic>.from(e),
-                      ))
-                  .toList();
-              await OrderSqlite.instance.updateOrderSyncOutcome(
-                clientOrderUuid: uuid,
-                syncStatus: 'out_of_stock',
-                syncError: 'Out of Stock – Please Update Order',
-                businessId: bizId,
-                payloadPatch: {
-                  'insufficient_items': rawIns,
-                },
-              );
-              outOfStockInfos.add(
-                OfflineOutOfStockOrderInfo(
-                  clientOrderUuid: uuid,
-                  orderNumber: rawOrd['offline_order_number']?.toString() ??
-                      rawOrd['order_number']?.toString() ??
-                      'ORD-OFF',
-                  tableId: AppConstants.parseInt(rawOrd['table_id']),
-                  tableName: rawOrd['table_name']?.toString() ?? '',
-                  orderType: rawOrd['order_type']?.toString() ?? 'QuickSale',
-                  grandTotal: AppConstants.parseDouble(
-                    rawOrd['payable_amount'] ?? rawOrd['grand_total'],
-                  ),
-                  insufficientItems: parsedIns,
-                ),
-              );
-              outOfStockCount++;
-            } else if (st == 'omitted_table_occupied' ||
-                st == 'omitted_subterminal_modified' ||
-                st == 'omitted_order_closed') {
-              final isClosed = st == 'omitted_order_closed' ||
-                  outcome?['order_closed'] == true;
-              final isSubMod = st == 'omitted_subterminal_modified';
-              final conflictType = outcome?['conflict_type']?.toString() ??
-                  (isClosed
-                      ? 'order_closed'
-                      : (isSubMod ? 'subterminal_modified' : 'table_occupied'));
-              final rawOmittedChanges = outcome?['omitted_changes'] is Map
-                  ? Map<String, dynamic>.from(outcome!['omitted_changes'] as Map)
-                  : _fallbackOmittedChangesMap(rawOrd);
-              final err = outcome?['error']?.toString() ??
-                  (isClosed
-                      ? 'Order is already closed online. Offline changes were omitted.'
-                      : (isSubMod
-                          ? 'Order was already modified online by another terminal.'
-                          : 'Table is currently occupied by another active order.'));
-              await OrderSqlite.instance.updateOrderSyncOutcome(
-                clientOrderUuid: uuid,
-                syncStatus: st,
-                serverOrderId: outcome?['server_order_id'] != null
-                    ? AppConstants.parseInt(outcome?['server_order_id'])
-                    : null,
-                syncError: err,
-                businessId: bizId,
-                payloadPatch: {
-                  'conflict_type': conflictType,
-                  'omitted_changes': rawOmittedChanges,
-                },
-              );
-              omittedInfos.add(
-                OfflineOmittedOrderInfo(
-                  clientOrderUuid: uuid,
-                  orderNumber: rawOrd['offline_order_number']?.toString() ??
-                      rawOrd['order_number']?.toString() ??
-                      'ORD-OFF',
-                  tableId: AppConstants.parseInt(
-                    outcome?['table_id'] ?? rawOrd['table_id'],
-                  ),
-                  tableName: outcome?['table_name']?.toString() ??
-                      rawOrd['table_name']?.toString() ??
-                      'Table',
-                  occupiedByOrder:
-                      outcome?['occupied_by_order']?.toString() ?? '',
-                  error: err,
-                  isOrderClosed: isClosed,
-                  conflictType: conflictType,
-                  omittedChanges: rawOmittedChanges,
-                ),
-              );
-              omittedCount++;
-            } else {
-              final err = outcome?['error']?.toString() ??
-                  'Order failed backend synchronization.';
-              await OrderSqlite.instance.updateOrderSyncOutcome(
-                clientOrderUuid: uuid,
-                syncStatus: 'failed',
-                syncError: err,
-                businessId: bizId,
-              );
-              failedCount++;
-            }
-          }
-
-          processed += chunk.length;
+          final keepGoing = await uploadOrderSliceAdaptive(chunk);
+          if (!keepGoing) break;
         } catch (e) {
           transportLost = true;
           abortError = e.toString();
@@ -784,7 +1020,7 @@ class OfflineSyncService {
         remainingPendingCount: remainingPending,
         omittedOrders: omittedInfos,
         outOfStockOrders: outOfStockInfos,
-        message: abortError != null && transportLost ? abortError : summaryMsg,
+        message: transportLost ? (abortError ?? summaryMsg) : summaryMsg,
       );
     } finally {
       _isSyncing = false;
@@ -817,40 +1053,54 @@ class OfflineSyncService {
   }
 
   Future<void> _resetOutOfStockOrdersToPending(String businessId) async {
-    final oosRows = await OrderSqlite.instance.getPendingOrdersForSync(
-      businessId: businessId,
-      limit: 5000,
-      statuses: const ['out_of_stock'],
-    );
-    for (final row in oosRows) {
-      final uuid = row['client_order_uuid']?.toString() ?? '';
-      if (uuid.isNotEmpty) {
+    const batchLimit = 500;
+    final seen = <String>{};
+    while (true) {
+      final rows = await OrderSqlite.instance.getPendingOrdersForSync(
+        businessId: businessId,
+        limit: batchLimit,
+        statuses: const ['out_of_stock'],
+      );
+      if (rows.isEmpty) break;
+      int resetInBatch = 0;
+      for (final row in rows) {
+        final uuid = row['client_order_uuid']?.toString() ?? '';
+        if (uuid.isEmpty || !seen.add(uuid)) continue;
         await OrderSqlite.instance.updateOrderSyncOutcome(
           clientOrderUuid: uuid,
           syncStatus: 'pending',
           syncError: null,
           businessId: businessId,
         );
+        resetInBatch++;
       }
+      if (resetInBatch == 0 || rows.length < batchLimit) break;
     }
   }
 
   Future<void> _resetFailedOrdersToPending(String businessId) async {
-    final failedRows = await OrderSqlite.instance.getPendingOrdersForSync(
-      businessId: businessId,
-      limit: 500,
-      statuses: const ['failed'],
-    );
-    for (final row in failedRows) {
-      final uuid = row['client_order_uuid']?.toString() ?? '';
-      if (uuid.isNotEmpty) {
+    const batchLimit = 500;
+    final seen = <String>{};
+    while (true) {
+      final rows = await OrderSqlite.instance.getPendingOrdersForSync(
+        businessId: businessId,
+        limit: batchLimit,
+        statuses: const ['failed'],
+      );
+      if (rows.isEmpty) break;
+      int resetInBatch = 0;
+      for (final row in rows) {
+        final uuid = row['client_order_uuid']?.toString() ?? '';
+        if (uuid.isEmpty || !seen.add(uuid)) continue;
         await OrderSqlite.instance.updateOrderSyncOutcome(
           clientOrderUuid: uuid,
           syncStatus: 'pending',
           syncError: null,
           businessId: businessId,
         );
+        resetInBatch++;
       }
+      if (resetInBatch == 0 || rows.length < batchLimit) break;
     }
   }
 }
