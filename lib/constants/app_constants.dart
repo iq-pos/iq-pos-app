@@ -11,12 +11,13 @@ class AppConstants {
   // On Android emulators (e.g. MuMu Player), localhost refers to the emulator
   // itself, so route to the host machine via 10.0.2.2. Override at build time
   // with --dart-define=API_BASE_URL=https://your-server.example.com.
-  static String get baseUrl {
-    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
-    return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-        ? 'http://10.0.2.2:5000'
-        : 'http://localhost:5000';
-  }
+  // static String get baseUrl {
+  //   if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+  //   return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+  //       ? 'http://10.0.2.2:5000'
+  //       : 'http://localhost:5000';
+  // }
+  static const String baseUrl = 'https://admin.iqpos.in';
   // static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
   /// Static fallback base URL used for Dynamic QR printing when no non-local URL is configured.
   // static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
