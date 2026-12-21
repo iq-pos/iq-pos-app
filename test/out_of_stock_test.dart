@@ -6,11 +6,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter_frontend/data/product_cache.dart';
+import 'package:flutter_frontend/data/product_repository.dart';
 import 'package:flutter_frontend/models/product_model.dart';
 import 'package:flutter_frontend/screens/quick_sale_screen.dart';
 import 'package:flutter_frontend/services/category_service.dart';
 import 'package:flutter_frontend/services/product_service.dart';
 import 'package:flutter_frontend/services/settings_service.dart';
+import 'package:flutter_frontend/state/product_catalog.dart';
+import 'package:flutter_frontend/state/stock_store.dart';
 import 'package:flutter_frontend/widgets/out_of_stock_overlay.dart';
 
 /// One of each case the menu has to handle.
@@ -65,7 +69,9 @@ http.Client _catalogueClient() {
 }
 
 void main() {
-  setUp(() {
+  late ProductCache originalCache;
+
+  setUp(() async {
     // Settings are prefs-backed, so they are seeded rather than stubbed over
     // HTTP — the same way the existing screen-layout tests do it.
     SharedPreferences.setMockInitialValues({
@@ -74,6 +80,18 @@ void main() {
     });
     ProductService.instance.client = _catalogueClient();
     CategoryService.instance.client = _catalogueClient();
+    originalCache = ProductRepository.instance.cache;
+    ProductRepository.instance.cache = InMemoryProductCache();
+    ProductCatalog.instance.resolveBusinessId = () async => '100';
+    await ProductCatalog.instance.resetForTests();
+    StockStore.instance.resetForTests();
+    await ProductCatalog.instance.refresh(forceFull: true);
+  });
+
+  tearDown(() async {
+    await ProductCatalog.instance.resetForTests();
+    StockStore.instance.resetForTests();
+    ProductRepository.instance.cache = originalCache;
   });
 
   group('ProductModel availability', () {

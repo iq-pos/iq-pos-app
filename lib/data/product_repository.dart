@@ -549,6 +549,70 @@ class ProductRepository {
     );
   }
 
+  /// Reads centralized stock quantities strictly from the local SQLite `stocks` table.
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  }) async {
+    final result = await _guard<Map<String, int>>(
+      () => cache.readStocks(businessId, locationId: locationId),
+      'readStocks',
+    );
+    return result ?? const {};
+  }
+
+  /// Authoritatively replaces the local SQLite `stocks` entries for
+  /// `(businessId, locationId)`.
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  }) async {
+    await _guard(
+      () => cache.replaceStocks(
+        businessId,
+        qtyByScopeKey,
+        locationId: locationId,
+      ),
+      'replaceStocks',
+    );
+  }
+
+  /// Upserts `stocks` rows strictly in SQLite `stocks` table without mutating
+  /// `products` or `product_variations`.
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  }) async {
+    if (entries.isEmpty) return;
+    await _guard(
+      () => cache.upsertStocks(
+        businessId,
+        entries,
+        locationId: locationId,
+      ),
+      'upsertStocks',
+    );
+  }
+
+  /// Applies stock deltas strictly to the local SQLite `stocks` table.
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  }) async {
+    if (deltaByScopeKey.isEmpty) return;
+    await _guard(
+      () => cache.adjustStocksDeltaOnly(
+        businessId: businessId,
+        deltaByScopeKey: deltaByScopeKey,
+        locationId: locationId,
+      ),
+      'adjustStocksDeltaOnly',
+    );
+  }
+
   /// Pages the product list down in full.
   ///
   /// The screens used to ask for `limit: 100` and take whatever came back,

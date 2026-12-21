@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/product_cache.dart';
 import '../data/product_repository.dart';
+import 'stock_store.dart';
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
@@ -821,16 +822,13 @@ class ProductCatalog extends ChangeNotifier {
 
       byId[prodId] = modified;
       changed = true;
+    }
 
-      // Update SQLite cache row asynchronously
+    if (updates.isNotEmpty) {
       unawaited(
-        repository.updateStockDirect(
-          _businessId,
-          prodId,
-          newStock,
-          newStockStatus,
-          trackStock: newTrackStock,
-          variationId: variationId,
+        StockStore.instance.applyServerUpdatedStocks(
+          updates,
+          businessId: _businessId.isNotEmpty ? _businessId : null,
         ),
       );
     }

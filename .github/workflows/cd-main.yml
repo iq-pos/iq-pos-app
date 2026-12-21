@@ -194,7 +194,7 @@ jobs:
           Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
 
           [Run]
-          Filename: "{app}\flutter_frontend.exe"; Description: "Launch IQ Pos"; Flags: nowait postinstall
+          Filename: "{app}\flutter_frontend.exe"; Description: "Launch IQ Pos"; Flags: nowait postinstall skipifsilent
           "@
           Set-Content -Path "installer-prod.iss" -Value $issContent -Encoding UTF8
           & $iscc "installer-prod.iss"

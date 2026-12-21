@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/barcode_scanner_model.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
+import '../state/stock_store.dart';
 import 'barcode_scanner_service.dart';
 import 'product_lookup_service.dart';
 
@@ -136,10 +137,11 @@ mixin BarcodeScanCartMixin<T extends StatefulWidget> on State<T> {
       final matchedVar = result.matchedVariation;
 
       // Check matched variation sellability before general product sellability
-      // so scanning a variation-specific SKU gives accurate stock/status feedback.
-      if (matchedVar != null && !matchedVar.isSellable) {
+      // using live centralized `stocks` availability.
+      if (matchedVar != null &&
+          !StockStore.instance.isProductSellable(product, variation: matchedVar)) {
         showScanMessage(
-          matchedVar.isOutOfStock
+          StockStore.instance.isProductOutOfStock(product, variation: matchedVar)
               ? '${product.name} (${matchedVar.displayLabel}) is out of stock.'
               : '${product.name} (${matchedVar.displayLabel}) is not currently active.',
           isError: true,
@@ -150,9 +152,9 @@ mixin BarcodeScanCartMixin<T extends StatefulWidget> on State<T> {
       // Checked here rather than left to the cart, which returns silently for
       // an unsellable product. A scan gives no other feedback, so without this
       // the item just fails to appear and the gun looks broken.
-      if (!product.isSellable) {
+      if (!StockStore.instance.isProductSellable(product)) {
         showScanMessage(
-          product.isOutOfStock
+          StockStore.instance.isProductOutOfStock(product)
               ? '${product.name} is out of stock.'
               : '${product.name} is not currently on the menu.',
           isError: true,

@@ -223,6 +223,35 @@ abstract class ProductCache {
     int? locationId,
   });
 
+  /// Reads cached quantities from the centralized `stocks` store, keyed by
+  /// `'<productId>:<variationId ?? 0>'`.
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  });
+
+  /// Authoritatively replaces the cached `stocks` rows for `(businessId, locationId)`.
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  });
+
+  /// Upserts specific product/variation rows in the `stocks` store without
+  /// touching product catalog rows or JSON payloads.
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  });
+
+  /// Applies stock quantity deltas (positive = deduct) strictly to the `stocks` store.
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  });
+
   /// Empties the store, for every business and location.
   Future<void> clear();
 }
@@ -235,6 +264,10 @@ abstract class ProductCache {
 /// survive a restart, which turns a cold start back into a download.
 class InMemoryProductCache implements ProductCache {
   final Map<String, CachedCatalog> _byScope = {};
+  final Map<String, Map<String, int>> _stocksByScope = {};
+
+  static String _stockScopeKey(int productId, int? variationId) =>
+      '$productId:${(variationId != null && variationId > 0) ? variationId : 0}';
 
   static int _effectiveLocationId(int? locationId) {
     if (locationId != null && locationId >= 0) return locationId;
@@ -312,6 +345,7 @@ class InMemoryProductCache implements ProductCache {
     final key = _scopeKey(businessId, locationId);
     final before = _byScope.length;
     _byScope.removeWhere((k, _) => k != key);
+    _stocksByScope.removeWhere((k, _) => k != key);
     return _byScope.length < before;
   }
 
@@ -325,13 +359,27 @@ class InMemoryProductCache implements ProductCache {
     List<ModifierModel> modifiers = const [],
     List<ModifierSetModel> modifierSets = const [],
   }) async {
-    _byScope[_scopeKey(businessId, locationId)] = CachedCatalog(
+    final key = _scopeKey(businessId, locationId);
+    _byScope[key] = CachedCatalog(
       products: List<ProductModel>.unmodifiable(products),
       categories: List<CategoryModel>.unmodifiable(categories),
       modifiers: List<ModifierModel>.unmodifiable(modifiers),
       modifierSets: List<ModifierSetModel>.unmodifiable(modifierSets),
       syncedAt: syncedAt,
     );
+    final seededStocks = <String, int>{};
+    for (final p in products) {
+      if (p.id <= 0) continue;
+      if (p.stock != null) {
+        seededStocks[_stockScopeKey(p.id, null)] = p.stock!;
+      }
+      for (final v in p.variations) {
+        if (v.id > 0 && v.stock != null) {
+          seededStocks[_stockScopeKey(p.id, v.id)] = v.stock!;
+        }
+      }
+    }
+    _stocksByScope[key] = seededStocks;
   }
 
   @override
@@ -670,5 +718,62 @@ class InMemoryProductCache implements ProductCache {
   }
 
   @override
-  Future<void> clear() async => _byScope.clear();
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  }) async {
+    final map = _stocksByScope[_scopeKey(businessId, locationId)];
+    if (map == null) return const {};
+    return Map<String, int>.from(map);
+  }
+
+  @override
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  }) async {
+    _stocksByScope[_scopeKey(businessId, locationId)] =
+        Map<String, int>.from(qtyByScopeKey);
+  }
+
+  @override
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  }) async {
+    final map = _stocksByScope.putIfAbsent(
+      _scopeKey(businessId, locationId),
+      () => <String, int>{},
+    );
+    for (final e in entries) {
+      if (e.productId <= 0) continue;
+      map[_stockScopeKey(e.productId, e.variationId)] = e.stock;
+    }
+  }
+
+  @override
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  }) async {
+    if (deltaByScopeKey.isEmpty) return;
+    final map = _stocksByScope.putIfAbsent(
+      _scopeKey(businessId, locationId),
+      () => <String, int>{},
+    );
+    for (final entry in deltaByScopeKey.entries) {
+      if (entry.value == 0) continue;
+      final cur = map[entry.key] ?? 0;
+      map[entry.key] = (cur - entry.value).clamp(0, 9999999);
+    }
+  }
+
+  @override
+  Future<void> clear() async {
+    _byScope.clear();
+    _stocksByScope.clear();
+  }
 }
