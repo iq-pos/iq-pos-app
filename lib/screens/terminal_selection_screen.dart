@@ -21,6 +21,7 @@ import '../widgets/app_dropdown.dart';
 import '../widgets/cash_float/open_shift_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/license_expired_dialog.dart';
+import '../widgets/offline_mode_dialog.dart';
 
 /// Sits between sign-in and the POS: the cashier says which station this
 /// device is before any order can be rung up.
@@ -51,6 +52,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
   bool _isLoadingTerminals = false;
   bool _isSelecting = false;
   String? _error;
+  String? _offlineFallbackNotice;
   String? _startupNotice;
   int? _pendingId;
   int _loadGeneration = 0;
@@ -62,6 +64,58 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     _load();
   }
 
+  Future<({
+    List<LocationModel> locations,
+    LocationModel? initialLocation,
+    List<TerminalModel> cachedTerminals,
+  })> _loadCachedLocationsAndTerminals(UserModel? user) async {
+    final bizId = user?.businessId;
+    final storedLoc = await LocationService.instance.loadStoredLocation() ??
+        await LocationService.instance.loadSavedLocation(businessId: bizId);
+    final cachedTerm = await TerminalService.instance.getSavedTerminal(
+      businessId: bizId,
+    );
+    final allCached = await TerminalService.instance.getCachedTerminals(
+      businessId: bizId,
+    );
+
+    final locById = <int, LocationModel>{};
+    for (final loc in user?.allowedLocations ?? const <LocationModel>[]) {
+      if (loc.isActive && loc.id > 0) locById[loc.id] = loc;
+    }
+    if (storedLoc != null && storedLoc.id > 0) {
+      locById.putIfAbsent(storedLoc.id, () => storedLoc);
+    }
+    for (final t in [?cachedTerm, ...allCached]) {
+      final tLocId = t.locationId;
+      if (tLocId != null && tLocId > 0) {
+        locById.putIfAbsent(
+          tLocId,
+          () => LocationModel(
+            id: tLocId,
+            businessId: t.businessId,
+            name: t.locationName ?? 'Location #$tLocId',
+            locationCode: t.locationCode ?? '',
+          ),
+        );
+      }
+    }
+
+    final locs = locById.values.toList();
+    final preferredLocId = cachedTerm?.locationId ?? storedLoc?.id;
+    final initialLoc = LocationService.instance.pickInitialLocation(
+          locs,
+          preferredLocationId: preferredLocId,
+        ) ??
+        storedLoc;
+
+    return (
+      locations: locs,
+      initialLocation: initialLoc,
+      cachedTerminals: allCached,
+    );
+  }
+
   Future<void> _load() async {
     final gen = ++_loadGeneration;
     setState(() {
@@ -69,51 +123,51 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       _isLoadingTerminals = false;
       _noAuthorizedLocations = false;
       _error = null;
+      _offlineFallbackNotice = null;
     });
 
     final user = await AuthService.instance.getStoredUser();
-    if (AppModeController.instance.isOfflineMode) {
-      final storedLoc = await LocationService.instance.loadStoredLocation();
-      final cachedTerm = await TerminalService.instance.loadStoredTerminal();
-      final locs = <LocationModel>[
-        ...?user?.allowedLocations.where((l) => l.isActive),
-        if (storedLoc != null &&
-            (user?.allowedLocations.every((l) => l.id != storedLoc.id) ??
-                true))
-          storedLoc,
-      ];
-      final initialLoc =
-          LocationService.instance.pickInitialLocation(locs) ?? storedLoc;
-      final terms = <TerminalModel>[
-        if (cachedTerm != null &&
-            (initialLoc == null ||
-                cachedTerm.locationId == null ||
-                cachedTerm.locationId == initialLoc.id))
-          cachedTerm,
-      ];
-      if (!mounted || gen != _loadGeneration) return;
-      setState(() {
-        _user = user;
-        _locationsSupported = locs.isNotEmpty;
-        _locations = locs;
-        _selectedLocation = initialLoc;
-        _isLoading = false;
-        _isLoadingTerminals = false;
-        _terminals = terms;
-        _error = terms.isEmpty
-            ? 'No cached terminal available for Offline Mode. Connect to the internet once in Online Mode.'
-            : null;
-      });
-      return;
-    }
+    final savedTerm = await TerminalService.instance.getSavedTerminal(
+      businessId: user?.businessId,
+    );
 
+    // Always attempt the locations API regardless of Online / Offline Mode.
     final locResult = await LocationService.instance.fetchActiveLocations(
       businessId: user?.businessId,
+      bypassOfflineGuard: true,
     );
 
     if (!mounted || gen != _loadGeneration) return;
 
     if (locResult.unauthorized) {
+      final cached = await _loadCachedLocationsAndTerminals(user);
+      if (!mounted || gen != _loadGeneration) return;
+      if (AppModeController.instance.isOfflineMode &&
+          cached.cachedTerminals.isNotEmpty) {
+        var terms = cached.cachedTerminals.where((t) {
+          if (cached.initialLocation == null ||
+              cached.initialLocation!.id <= 0) {
+            return true;
+          }
+          return t.locationId == null ||
+              t.locationId == cached.initialLocation!.id;
+        }).toList();
+        if (terms.isEmpty) terms = cached.cachedTerminals;
+        setState(() {
+          _user = user;
+          _locationsSupported = cached.locations.isNotEmpty;
+          _locations = cached.locations;
+          _selectedLocation = cached.initialLocation;
+          _isLoading = false;
+          _isLoadingTerminals = false;
+          _terminals = terms;
+          _error = null;
+          _offlineFallbackNotice =
+              'Could not verify live locations. Showing locally cached terminals.';
+        });
+        return;
+      }
+
       setState(() {
         _user = user;
         _isLoading = false;
@@ -126,12 +180,21 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       return;
     }
 
-    final initialLoc = LocationService.instance.pickInitialLocation(
-      locResult.locations,
-      serverDefaultId: locResult.defaultLocationId,
-    );
+    List<LocationModel> resolvedLocs = locResult.locations;
+    bool resolvedSupported = locResult.supported;
+    LocationModel? initialLoc;
 
-    if (locResult.supported && locResult.locations.isEmpty) {
+    if (locResult.success && locResult.locations.isNotEmpty) {
+      initialLoc = LocationService.instance.pickInitialLocation(
+        locResult.locations,
+        preferredLocationId: AppModeController.instance.isOfflineMode
+            ? savedTerm?.locationId
+            : null,
+        serverDefaultId: locResult.defaultLocationId,
+      );
+    } else if (locResult.supported &&
+        locResult.success &&
+        locResult.locations.isEmpty) {
       setState(() {
         _user = user;
         _locationsSupported = true;
@@ -142,12 +205,27 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
         _isLoading = false;
       });
       return;
+    } else {
+      // Network error or legacy server without /api/locations: fall back to cached locations.
+      final cached = await _loadCachedLocationsAndTerminals(user);
+      if (!mounted || gen != _loadGeneration) return;
+      if (cached.locations.isNotEmpty) {
+        resolvedLocs = cached.locations;
+        resolvedSupported = true;
+        initialLoc = cached.initialLocation;
+      } else {
+        initialLoc = LocationService.instance.pickInitialLocation(
+          locResult.locations,
+          preferredLocationId: savedTerm?.locationId,
+          serverDefaultId: locResult.defaultLocationId,
+        );
+      }
     }
 
     setState(() {
       _user = user;
-      _locationsSupported = locResult.supported;
-      _locations = locResult.locations;
+      _locationsSupported = resolvedSupported;
+      _locations = resolvedLocs;
       _selectedLocation = initialLoc;
       _isLoading = false;
       _isLoadingTerminals = true;
@@ -157,41 +235,47 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
   }
 
   Future<void> _fetchTerminalsForSelectedLocation({required int gen}) async {
-    if (AppModeController.instance.isOfflineMode) {
-      final cachedTerm = await TerminalService.instance.loadStoredTerminal();
-      final locId = _selectedLocation?.id;
-      final terms = <TerminalModel>[
-        if (cachedTerm != null &&
-            (locId == null ||
-                locId <= 0 ||
-                cachedTerm.locationId == null ||
-                cachedTerm.locationId == locId))
-          cachedTerm,
-      ];
-      if (!mounted || gen != _loadGeneration) return;
+    // Always attempt the terminals API regardless of Online / Offline Mode.
+    final result = await TerminalService.instance.fetchTerminals(
+      locationId: _selectedLocation?.id,
+      bypassOfflineGuard: true,
+    );
+
+    if (!mounted || gen != _loadGeneration) return;
+    if (result['success'] == true) {
       setState(() {
         _isLoadingTerminals = false;
-        _terminals = terms;
-        _error = terms.isEmpty
-            ? 'No cached terminal available for this location in Offline Mode.'
-            : null;
+        _terminals = (result['terminals'] as List).cast<TerminalModel>();
+        _error = null;
+        _offlineFallbackNotice = null;
       });
       return;
     }
 
-    final result = await TerminalService.instance.fetchTerminals(
+    // API failed: fall back to locally cached terminals so the page stays usable.
+    var cachedTerms = await TerminalService.instance.getCachedTerminals(
+      businessId: _user?.businessId,
       locationId: _selectedLocation?.id,
     );
+    if (cachedTerms.isEmpty) {
+      cachedTerms = await TerminalService.instance.getCachedTerminals(
+        businessId: _user?.businessId,
+      );
+    }
 
     if (!mounted || gen != _loadGeneration) return;
     setState(() {
       _isLoadingTerminals = false;
-      if (result['success'] == true) {
-        _terminals = (result['terminals'] as List).cast<TerminalModel>();
+      if (cachedTerms.isNotEmpty) {
+        _terminals = cachedTerms;
         _error = null;
+        _offlineFallbackNotice =
+            'Could not reach the server. Showing locally cached terminals.';
       } else {
         _terminals = [];
-        _error = result['message'] as String?;
+        _offlineFallbackNotice = null;
+        _error = result['message'] as String? ??
+            'No cached terminal available for Offline Mode. Connect to the internet once in Online Mode.';
       }
     });
   }
@@ -287,6 +371,10 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
           await BusinessDetailsSqlite.instance.getBusinessDetails(
             resolvedBizId,
             locationId: effectiveLocation.id,
+          ) ??
+          await BusinessDetailsSqlite.instance.getBusinessDetails(
+            resolvedBizId,
+            locationId: 0,
           );
       final locExpDate =
           localLocDetails?.expirationDate ?? effectiveLocation.expirationDate;
@@ -421,13 +509,26 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
             ),
           ),
           SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                _buildFixedHeader(context),
-                Expanded(
-                  child: _buildScrollableTerminalArea(context),
+                Column(
+                  children: [
+                    _buildFixedHeader(context),
+                    Expanded(
+                      child: _buildScrollableTerminalArea(context),
+                    ),
+                    _buildFixedFooter(),
+                  ],
                 ),
-                _buildFixedFooter(),
+                Positioned(
+                  top: 10,
+                  right: 16,
+                  child: PosModeSwitchPill(
+                    showLabel: MediaQuery.sizeOf(context).width >= 520,
+                    onSwitchedToOffline: _load,
+                    onSwitchedToOnline: _load,
+                  ),
+                ),
               ],
             ),
           ),
@@ -666,17 +767,68 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       },
     );
 
-    if (_startupNotice == null) {
+    if (_startupNotice == null && _offlineFallbackNotice == null) {
       return terminalGrid;
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildStartupNoticeBanner(_startupNotice!),
-        const SizedBox(height: 16),
+        if (_startupNotice != null) ...[
+          _buildStartupNoticeBanner(_startupNotice!),
+          const SizedBox(height: 16),
+        ],
+        if (_offlineFallbackNotice != null) ...[
+          _buildOfflineFallbackBanner(_offlineFallbackNotice!),
+          const SizedBox(height: 16),
+        ],
         terminalGrid,
       ],
+    );
+  }
+
+  Widget _buildOfflineFallbackBanner(String notice) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.wifi_off_rounded, color: Color(0xFFD97706), size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              notice,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            key: const Key('terminal_selection_try_again_btn'),
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(
+              'Try Again',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF92400E),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

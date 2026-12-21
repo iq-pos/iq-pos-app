@@ -31,10 +31,15 @@ class AppHeader extends StatefulWidget {
 
   final ValueChanged<PosSection> onSectionSelected;
 
+  /// Invoked after confirming a switch from Online Mode to Offline Mode so
+  /// the shell can reinitialize and navigate directly to the Dashboard.
+  final VoidCallback? onSwitchedToOffline;
+
   const AppHeader({
     super.key,
     required this.activeSection,
     required this.onSectionSelected,
+    this.onSwitchedToOffline,
   });
 
   /// Fixed height of the bar, so callers can reserve space for it.
@@ -646,64 +651,13 @@ class _AppHeaderState extends State<AppHeader> {
   // ── Online / Offline Mode Switch Pill ─────────────────────
 
   Widget _buildModeSwitchPill({required bool showLabel}) {
-    return ValueListenableBuilder<PosConnectionMode>(
-      valueListenable: AppModeController.instance.modeNotifier,
-      builder: (context, mode, _) {
-        final isOffline = mode == PosConnectionMode.offline;
-        final isSyncing = mode == PosConnectionMode.syncing;
-        final bg = isOffline
-            ? const Color(0xFFFFFBEB)
-            : (isSyncing ? const Color(0xFFEFF6FF) : AppConstants.posGreenLight);
-        final border = isOffline
-            ? const Color(0xFFFDE68A)
-            : (isSyncing ? const Color(0xFFBFDBFE) : AppConstants.posGreenBorder);
-        final fg = isOffline
-            ? const Color(0xFFB45309)
-            : (isSyncing ? const Color(0xFF1D4ED8) : AppConstants.posGreenDark);
-        final label = isOffline
-            ? 'Offline Mode'
-            : (isSyncing ? 'Syncing...' : 'Online Mode');
-        final icon = isOffline
-            ? Icons.cloud_off_rounded
-            : (isSyncing ? Icons.sync_rounded : Icons.cloud_done_rounded);
-
-        return ValueListenableBuilder<int>(
-          valueListenable: AppModeController.instance.pendingQueueCount,
-          builder: (context, pending, _) {
-            final queueTotal = pending +
-                AppModeController.instance.failedQueueCount.value +
-                AppModeController.instance.omittedConflictCount.value;
-            final fullLabel = queueTotal > 0 && showLabel
-                ? '$label ($queueTotal)'
-                : label;
-
-            return Tooltip(
-              message: 'Switch POS Online / Offline Mode',
-              child: InkWell(
-                onTap: isSyncing
-                    ? null
-                    : () => showSwitchPosModeDialog(
-                          context,
-                          onOpenOfflineHistory: () => widget.onSectionSelected(
-                            PosSection.offlineSalesHistory,
-                          ),
-                        ),
-                borderRadius: BorderRadius.circular(12),
-                child: _headerPill(
-                  icon: icon,
-                  label: fullLabel,
-                  showLabel: showLabel,
-                  background: bg,
-                  border: border,
-                  iconColor: fg,
-                  textColor: fg,
-                  trailing: Icons.swap_horiz_rounded,
-                ),
-              ),
-            );
-          },
-        );
-      },
+    return PosModeSwitchPill(
+      showLabel: showLabel,
+      onOpenOfflineHistory: () => widget.onSectionSelected(
+        PosSection.offlineSalesHistory,
+      ),
+      onSwitchedToOffline: widget.onSwitchedToOffline ??
+          () => widget.onSectionSelected(PosSection.dashboard),
     );
   }
 

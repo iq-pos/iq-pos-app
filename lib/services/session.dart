@@ -95,7 +95,7 @@ Future<void> leaveTerminalSession() async {
 /// Clears every in-memory and runtime binding (auto-printers, scanner,
 /// lookup caches, in-memory catalog/floors, notifications, socket, terminal,
 /// cash shift state, printer group cache) without touching stored credentials.
-Future<void> resetRuntimeServices() async {
+Future<void> resetRuntimeServices({bool preserveTerminal = false}) async {
   // Auto-print services first: they are the only ones that put ink on paper,
   // so they must stop before anything else has a chance to deliver one more
   // event.
@@ -119,33 +119,95 @@ Future<void> resetRuntimeServices() async {
   await NotificationCenter.instance.stop();
   TodayReportBackgroundService.instance.reset();
   await SocketService.instance.disconnect();
-  await TerminalService.instance.clearTerminal();
-  CashFloatService.instance.isOpen.value = false;
-  CashFloatService.instance.currentShift.value = null;
+  if (!preserveTerminal) {
+    await TerminalService.instance.clearTerminal();
+    CashFloatService.instance.isOpen.value = false;
+    CashFloatService.instance.currentShift.value = null;
+  }
   PrinterService.instance.clearSessionCache();
 }
 
 /// Starts background/local services bound to an authenticated POS terminal
 /// without triggering automatic Product API or Product Image API network syncs.
 Future<void> startActiveTerminalServices() async {
-  // Connect now so the terminal joins its business room for live events.
-  await SocketService.instance.connect();
-  KitchenAutoPrint.instance.start();
-  // Companion service: silently prints customer receipts for Sub-terminal
-  // orders on the Primary Terminal. Checks PrintGate.allowed internally.
-  ReceiptAutoPrint.instance.start();
-  unawaited(NotificationCenter.instance.start());
-
-  // Pre-load the floor plan, product catalogue, and local label settings from SQLite / local storage,
-  // while syncing latest floor/table statuses once at launch/terminal entry.
   if (!AppModeController.instance.isOfflineMode) {
+    // Connect now so the terminal joins its business room for live events.
+    await SocketService.instance.connect();
+    KitchenAutoPrint.instance.start();
+    // Companion service: silently prints customer receipts for Sub-terminal
+    // orders on the Primary Terminal. Checks PrintGate.allowed internally.
+    ReceiptAutoPrint.instance.start();
+    unawaited(NotificationCenter.instance.start());
     unawaited(FloorPlanState.instance.syncTableStatusesOnLaunch());
   } else {
+    // Strict Mode-Based Execution: stop online-only listeners in Offline Mode
+    // and hydrate local cash register state directly from SQLite.
+    await KitchenAutoPrint.instance.stop();
+    ReceiptAutoPrint.instance.stop();
+    await NotificationCenter.instance.stop();
+    await SocketService.instance.disconnect();
     unawaited(FloorPlanState.instance.ensureLoaded());
+    await CashFloatService.instance.checkStatus();
   }
+
   unawaited(ProductCatalog.instance.ensureLoaded());
   unawaited(SettingsService.instance.getLabelPrintingSettings());
   unawaited(SettingsService.instance.getBarcodeLabelPrintingSettings());
+}
+
+/// Transitions the running POS from Online Mode to Offline Mode in place
+/// without restarting the app or clearing saved user/terminal/location data.
+Future<void> switchToOfflineModeAndReinitialize() async {
+  final user = await AuthService.instance.getStoredUser();
+  final currentTerminal =
+      TerminalService.instance.current ??
+      await TerminalService.instance.loadStoredTerminal();
+  final currentLocation =
+      LocationService.instance.current ??
+      await LocationService.instance.loadStoredLocation();
+
+  // Guarantee the active terminal and branch stay permanently cached locally.
+  if (currentTerminal != null) {
+    await TerminalService.instance.persistTerminalSnapshot(
+      currentTerminal,
+      location: currentLocation,
+    );
+  }
+
+  // Persist the active online cash register shift BEFORE flipping offline so
+  // Dine-In and Quick Sale remain usable without a false Cash Register popup.
+  await CashFloatService.instance.persistActiveShiftForOffline();
+
+  await AppModeController.instance.setOfflineMode();
+
+  // Tear down online-only listeners while keeping user, terminal, and shift intact.
+  await KitchenAutoPrint.instance.stop();
+  ReceiptAutoPrint.instance.stop();
+  await NotificationCenter.instance.stop();
+  await SocketService.instance.disconnect();
+  ProductLookupService.instance.clearCache();
+
+  // Reinitialize local state for Offline Mode (zero HTTP requests).
+  final restoredTerminal = await TerminalService.instance.loadStoredTerminal();
+  final activeLocId =
+      LocationService.instance.currentLocationId ?? restoredTerminal?.locationId;
+  await CashFloatService.instance.checkStatus(
+    terminalId: restoredTerminal?.id,
+    locationId: activeLocId,
+  );
+  if (user != null && user.businessId.isNotEmpty) {
+    await BusinessModuleService.instance.initializeForSession(
+      user.businessId,
+      locationId: activeLocId,
+    );
+  }
+  unawaited(ProductCatalog.instance.ensureLoaded());
+  unawaited(FloorPlanState.instance.ensureLoaded());
+  unawaited(
+    OrderSqlite.instance.refreshAppModeQueueCounts(
+      businessId: user?.businessId,
+    ),
+  );
 }
 
 /// Tears down everything a signed-in session owns while keeping previously
@@ -157,18 +219,29 @@ Future<void> signOut() async {
 
 /// Switches the POS application cleanly to [user] after login or session
 /// validation, clearing any lingering runtime state from a previous user first.
+///
+/// When [preserveTerminal] is true (used by Offline Sign-In), the previously
+/// saved terminal and branch remain bound so the app can resume directly into
+/// `/main` without redirecting to `/terminal`.
 Future<void> activateAuthenticatedUser({
   required UserModel user,
   required String token,
   Map<String, dynamic>? rawUserJson,
+  bool preserveTerminal = false,
 }) async {
-  await signOut();
+  await resetRuntimeServices(preserveTerminal: preserveTerminal);
+  await AuthService.instance.logout(preserveLocation: preserveTerminal);
   await AuthService.instance.activateSession(
     user: user,
     token: token,
     rawUserJson: rawUserJson,
   );
   if (user.businessId.isNotEmpty) {
-    await BusinessModuleService.instance.initializeForSession(user.businessId);
+    await BusinessModuleService.instance.initializeForSession(
+      user.businessId,
+      locationId: preserveTerminal
+          ? LocationService.instance.currentLocationId
+          : null,
+    );
   }
 }

@@ -6,8 +6,10 @@ import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/category_service.dart';
 import '../services/image_sync_service.dart';
+import '../services/location_service.dart';
 import '../services/product_service.dart';
 import 'product_cache.dart';
 import 'product_cache_unsupported.dart'
@@ -126,13 +128,24 @@ class ProductRepository {
     final read = await _guard(() async {
       await ImageSyncService.instance.initialize();
       await cache.open();
-      if (businessId.trim().isNotEmpty) {
-        final droppedOtherBusiness = await cache.retainOnly(businessId);
+      final activeLocId = businessId.trim().isNotEmpty
+          ? (LocationService.instance.currentLocationId ??
+              (await LocationService.instance.loadSavedLocation(
+                businessId: businessId,
+              ))?.id)
+          : null;
+      // Never purge cached SQLite products or images when reopening in Offline Mode.
+      if (businessId.trim().isNotEmpty &&
+          !AppModeController.instance.isOfflineMode) {
+        final droppedOtherBusiness = await cache.retainOnly(
+          businessId,
+          locationId: activeLocId,
+        );
         if (droppedOtherBusiness) {
           await ImageSyncService.instance.clearAllImages();
         }
       }
-      return cache.read(businessId);
+      return cache.read(businessId, locationId: activeLocId);
     }, 'read');
     return read ?? const CachedCatalog.empty();
   }

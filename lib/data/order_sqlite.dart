@@ -1717,7 +1717,7 @@ class OrderSqlite {
     await open();
     final db = _db;
     if (db == null) return null;
-    final clauses = <String>["status = 'Open'"];
+    final clauses = <String>["LOWER(status) = 'open'"];
     final args = <Object?>[];
     if (businessId != null && businessId.trim().isNotEmpty) {
       clauses.add('business_id = ?');
@@ -1742,6 +1742,100 @@ class OrderSqlite {
       return decoded;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Returns the most recently updated local cash shift row (Open or Closed)
+  /// for `(businessId, locationId)`, or `null` when no shift row exists locally.
+  Future<Map<String, dynamic>?> getLatestLocalCashShift({
+    String? businessId,
+    int? locationId,
+  }) async {
+    await open();
+    final db = _db;
+    if (db == null) return null;
+    final clauses = <String>[];
+    final args = <Object?>[];
+    if (businessId != null && businessId.trim().isNotEmpty) {
+      clauses.add('business_id = ?');
+      args.add(businessId.trim());
+    }
+    if (locationId != null && locationId > 0) {
+      clauses.add('(location_id = ? OR location_id = 0)');
+      args.add(locationId);
+    }
+    final rows = await db.query(
+      'cash_shifts_local',
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: clauses.isEmpty ? null : args,
+      orderBy: 'COALESCE(updated_at, opened_at) DESC, rowid DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    try {
+      final decoded = Map<String, dynamic>.from(
+        jsonDecode(rows.first['payload'] as String) as Map,
+      );
+      decoded['status'] = rows.first['status'];
+      decoded['client_shift_uuid'] = rows.first['client_shift_uuid'];
+      decoded['sync_status'] = rows.first['sync_status'];
+      return decoded;
+    } catch (_) {
+      return {'status': rows.first['status']?.toString() ?? 'Closed'};
+    }
+  }
+
+  /// Marks matching locally cached cash shift(s) as Closed so a shift closed
+  /// in Online Mode is not falsely reused as Open later in Offline Mode.
+  Future<void> closeLocalCashShift({
+    int? serverShiftId,
+    String? businessId,
+    int? locationId,
+  }) async {
+    await open();
+    final db = _db;
+    if (db == null) return;
+    final clauses = <String>["LOWER(status) = 'open'"];
+    final args = <Object?>[];
+    if (serverShiftId != null && serverShiftId > 0) {
+      clauses.add('server_shift_id = ?');
+      args.add(serverShiftId);
+    } else {
+      if (businessId != null && businessId.trim().isNotEmpty) {
+        clauses.add('business_id = ?');
+        args.add(businessId.trim());
+      }
+      if (locationId != null && locationId > 0) {
+        clauses.add('(location_id = ? OR location_id = 0)');
+        args.add(locationId);
+      }
+    }
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final rows = await db.query(
+      'cash_shifts_local',
+      where: clauses.join(' AND '),
+      whereArgs: args,
+    );
+    for (final row in rows) {
+      Map<String, dynamic>? decoded;
+      try {
+        decoded = Map<String, dynamic>.from(
+          jsonDecode(row['payload'] as String) as Map,
+        );
+        decoded['status'] = 'Closed';
+        decoded['closed_at'] = nowIso;
+      } catch (_) {}
+      await db.update(
+        'cash_shifts_local',
+        {
+          'status': 'Closed',
+          'closed_at': nowIso,
+          'updated_at': nowIso,
+          if (decoded != null) 'payload': jsonEncode(decoded),
+        },
+        where: 'client_shift_uuid = ?',
+        whereArgs: [row['client_shift_uuid']],
+      );
     }
   }
 

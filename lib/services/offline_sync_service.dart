@@ -12,9 +12,13 @@ import '../utils/api_error_helper.dart';
 import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'cash_float_service.dart';
+import 'kitchen_auto_print.dart';
+import 'notification_center.dart';
+import 'receipt_auto_print.dart';
 import 'settings_service.dart';
 import 'socket_service.dart';
 import 'stock_service.dart';
+import 'terminal_service.dart';
 import '../models/stock_record_model.dart';
 
 class OfflineSyncProgress {
@@ -953,6 +957,11 @@ class OfflineSyncService {
       final shouldSwitchOnline = switchModeOnSuccess && !transportLost;
       if (shouldSwitchOnline) {
         await AppModeController.instance.setOnlineMode();
+        if (TerminalService.instance.hasTerminal) {
+          KitchenAutoPrint.instance.start();
+          ReceiptAutoPrint.instance.start();
+          unawaited(NotificationCenter.instance.start());
+        }
         emitProgress(
           OfflineSyncProgress(
             stage: 'refresh',

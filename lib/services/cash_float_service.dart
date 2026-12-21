@@ -56,6 +56,7 @@ class CashFloatService {
   Timer? _shiftRefreshDebounce;
   bool _isShiftRefreshRunning = false;
   bool _shiftRefreshQueued = false;
+  Future<void>? _pendingShiftPersist;
 
   void _initSocketListeners() {
     _socketSub = SocketService.instance.onCashFloatEvent.listen((event) {
@@ -66,9 +67,19 @@ class CashFloatService {
       } else if (evType == 'closed') {
         _shiftRefreshDebounce?.cancel();
         _shiftRefreshQueued = false;
+        final closedShiftId = currentShift.value?.id;
         currentShift.value = null;
         isOpen.value = false;
         SettingsService.instance.setLocalShiftId(null);
+        unawaited(() async {
+          final bizId = await _resolveBusinessId();
+          final locId = await AuthService.instance.getLocationId();
+          await OrderSqlite.instance.closeLocalCashShift(
+            serverShiftId: closedShiftId,
+            businessId: bizId,
+            locationId: locId,
+          );
+        }());
       }
     });
 
@@ -188,13 +199,22 @@ class CashFloatService {
         if (status.isOpen && status.activeShift?.id != null && status.activeShift!.id > 0) {
           unawaited(SettingsService.instance.setLocalShiftId(status.activeShift!.id));
           final resolvedLocId = locationId ?? await AuthService.instance.getLocationId() ?? 0;
-          unawaited(OrderSqlite.instance.saveLocalCashShift({
+          final persist = OrderSqlite.instance.saveLocalCashShift({
             ...status.activeShift!.toJson(),
+            if (bizId.isNotEmpty) 'business_id': bizId,
             'location_id': resolvedLocId,
             'sync_status': 'synced',
-          }));
+          });
+          _pendingShiftPersist = persist;
+          unawaited(persist);
         } else if (!status.isOpen) {
           unawaited(SettingsService.instance.setLocalShiftId(null));
+          unawaited(
+            OrderSqlite.instance.closeLocalCashShift(
+              businessId: bizId,
+              locationId: locationId,
+            ),
+          );
         }
         return status;
       }
@@ -255,11 +275,14 @@ class CashFloatService {
         final shift = CashShiftModel.fromJson(Map<String, dynamic>.from(decoded['shift'] as Map));
         currentShift.value = shift;
         isOpen.value = true;
-        unawaited(OrderSqlite.instance.saveLocalCashShift({
+        final persist = OrderSqlite.instance.saveLocalCashShift({
           ...shift.toJson(),
+          if (bizId.isNotEmpty) 'business_id': bizId,
           'location_id': locId ?? 0,
           'sync_status': 'synced',
-        }));
+        });
+        _pendingShiftPersist = persist;
+        unawaited(persist);
         return CurrentShiftResult(
           requestSucceeded: true,
           isOpen: true,
@@ -268,8 +291,16 @@ class CashFloatService {
       }
 
       if (decoded['isOpen'] == false) {
+        final closedShiftId = currentShift.value?.id;
         currentShift.value = null;
         isOpen.value = false;
+        unawaited(
+          OrderSqlite.instance.closeLocalCashShift(
+            serverShiftId: closedShiftId,
+            businessId: bizId,
+            locationId: locId,
+          ),
+        );
         return const CurrentShiftResult(
           requestSucceeded: true,
           isOpen: false,
@@ -541,11 +572,19 @@ class CashFloatService {
           }
         }
 
+        final closedShiftId = active?.id ?? AppConstants.parseInt(data['shift']?['id']);
         currentShift.value = null;
         isOpen.value = false;
         try {
           await SettingsService.instance.setLocalShiftId(null);
         } catch (_) {}
+        unawaited(
+          OrderSqlite.instance.closeLocalCashShift(
+            serverShiftId: closedShiftId > 0 ? closedShiftId : null,
+            businessId: bizId,
+            locationId: locId,
+          ),
+        );
         return {
           'success': true,
           'message': data['message'],
@@ -816,6 +855,67 @@ class CashFloatService {
 
   // ── Offline Mode Cash Register Helpers ─────────────────────────────────
 
+  /// Persists the active online cash register shift into local SQLite before
+  /// switching from Online Mode to Offline Mode so Dine-In and Quick Sale keep
+  /// operating seamlessly without triggering a spurious Cash Register popup.
+  Future<void> persistActiveShiftForOffline() async {
+    final pending = _pendingShiftPersist;
+    if (pending != null) {
+      try {
+        await pending.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    if (!isOpen.value) return;
+    final bizId = await _resolveBusinessId();
+    final locId = await AuthService.instance.getLocationId() ?? 0;
+    final active = currentShift.value;
+    if (active != null && active.isOpen) {
+      await OrderSqlite.instance.saveLocalCashShift({
+        ...active.toJson(),
+        if (bizId.isNotEmpty) 'business_id': bizId,
+        'location_id': locId,
+        'sync_status': 'synced',
+      });
+      return;
+    }
+
+    final existing = await OrderSqlite.instance.getActiveLocalCashShift(
+      businessId: bizId,
+      locationId: locId > 0 ? locId : null,
+    );
+    if (existing != null) return;
+
+    final shiftId = await SettingsService.instance.getLastSyncedShiftId();
+    if (shiftId != null && shiftId > 0) {
+      final term = TerminalService.instance.current;
+      final user = await AuthService.instance.getStoredUser();
+      await OrderSqlite.instance.saveLocalCashShift({
+        'id': shiftId,
+        'shift_number': 'SHIFT-$shiftId',
+        'business_id': bizId,
+        'location_id': locId,
+        'terminal_id': term?.id ?? 0,
+        'terminal_name': term?.terminalName ?? 'Primary POS',
+        'terminal_type': term?.terminalType ?? 'Primary',
+        'opened_by_user_id': user?.id ?? 0,
+        'opened_by_username': user?.username ?? 'Staff',
+        'status': 'Open',
+        'opened_at': DateTime.now().toUtc().toIso8601String(),
+        'opening_float': 0.0,
+        'expected_cash': 0.0,
+        'sync_status': 'synced',
+      });
+    }
+  }
+
+  /// Checks Cash Register Open/Closed status directly from local SQLite
+  /// (`cash_shifts_local`) without making any API call. Updates [isOpen] and
+  /// [currentShift] to match the persisted local state.
+  Future<bool> validateOfflineCashRegisterFromSqlite() async {
+    final status = await _checkOfflineStatus();
+    return status.isOpen;
+  }
+
   Future<CashRegisterStatusModel> _checkOfflineStatus({
     int? terminalId,
     int? locationId,
@@ -839,13 +939,31 @@ class CashFloatService {
         );
       }
 
+      // When real SQLite is active, trust SQLite strictly: never resurrect a
+      // closed or missing shift from stale in-memory state.
+      if (OrderSqlite.instance.isPersistent) {
+        final latest = await OrderSqlite.instance.getLatestLocalCashShift(
+          businessId: bizId,
+          locationId: locId,
+        );
+        if (latest == null && TerminalService.instance.current?.isSub == true) {
+          isOpen.value = true;
+          return const CashRegisterStatusModel(
+            isOpen: true,
+            requestSucceeded: true,
+          );
+        }
+        isOpen.value = false;
+        currentShift.value = null;
+        return const CashRegisterStatusModel(
+          isOpen: false,
+          requestSucceeded: true,
+        );
+      }
+
+      // Non-persistent fallback (Web or widget tests with skipDbOpenForTest).
       final active = currentShift.value;
-      if (isOpen.value && active != null && active.status == 'Open') {
-        await OrderSqlite.instance.saveLocalCashShift({
-          ...active.toJson(),
-          'location_id': locId ?? 0,
-          'sync_status': 'synced',
-        });
+      if (isOpen.value && active != null && active.isOpen) {
         return CashRegisterStatusModel(
           isOpen: true,
           activeShift: active,
@@ -856,6 +974,14 @@ class CashFloatService {
       // In Sub-Terminal Offline Mode, Quick Sale runs locally on the device
       // without needing Primary's live online register status.
       if (TerminalService.instance.current?.isSub == true) {
+        isOpen.value = true;
+        return const CashRegisterStatusModel(
+          isOpen: true,
+          requestSucceeded: true,
+        );
+      }
+
+      if (isOpen.value) {
         return const CashRegisterStatusModel(
           isOpen: true,
           requestSucceeded: true,

@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../data/business_details_sqlite.dart';
 import '../data/user_sqlite.dart';
 import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
+import '../services/business_module_service.dart';
+import '../services/location_service.dart';
 import '../services/session.dart';
+import '../services/terminal_service.dart';
 import '../widgets/api_error_toaster.dart';
 import '../widgets/license_expired_dialog.dart';
+import '../widgets/offline_mode_dialog.dart';
 
 /// Displays previously authenticated users saved locally in SQLite so
 /// returning operators can switch accounts or launch directly into session
@@ -22,6 +27,9 @@ class UserSelectionScreen extends StatefulWidget {
 class _UserSelectionScreenState extends State<UserSelectionScreen> {
   List<StoredUserRecord> _users = [];
   bool _isLoading = true;
+  bool _isRefreshing = false;
+  String? _syncWarning;
+  int _loadGeneration = 0;
   int? _validatingUserId;
 
   @override
@@ -30,13 +38,75 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
     _loadUsers();
   }
 
-  Future<void> _loadUsers() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadUsers({bool refreshFromApi = true}) async {
+    final gen = ++_loadGeneration;
+    setState(() {
+      _isLoading = _users.isEmpty;
+      _syncWarning = null;
+    });
     final users = await UserSqlite.instance.getAllUsers();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGeneration) return;
     setState(() {
       _users = users;
       _isLoading = false;
+    });
+
+    if (refreshFromApi && users.isNotEmpty) {
+      await _refreshUsersFromApi(users, gen: gen);
+    }
+  }
+
+  /// Always attempts to validate/refresh locally cached users against the
+  /// backend API in both Online and Offline Modes without removing cached
+  /// entries if the network/server is unreachable.
+  Future<void> _refreshUsersFromApi(
+    List<StoredUserRecord> snapshot, {
+    required int gen,
+  }) async {
+    final candidates =
+        snapshot.where((r) => r.sessionToken.trim().isNotEmpty).toList();
+    if (candidates.isEmpty) return;
+
+    if (mounted && gen == _loadGeneration) {
+      setState(() => _isRefreshing = true);
+    }
+
+    var anyUpdated = false;
+    var hadNetworkFailure = false;
+
+    for (final record in candidates) {
+      if (!mounted || gen != _loadGeneration) return;
+      final res = await AuthService.instance.validateStoredUser(record);
+      if (!mounted || gen != _loadGeneration) return;
+
+      if (res.isValid &&
+          res.user != null &&
+          res.token != null &&
+          res.user!.id == record.user.id) {
+        // Refresh cached profile/module metadata without silently swapping an
+        // unselected user's stored session token before they actually sign in.
+        await UserSqlite.instance.upsertUser(
+          res.user!,
+          sessionToken: record.sessionToken.trim().isNotEmpty
+              ? record.sessionToken
+              : res.token!,
+          rawUserJson: res.rawUserJson,
+        );
+        anyUpdated = true;
+      } else if (res.isNetworkError) {
+        hadNetworkFailure = true;
+      }
+    }
+
+    final refreshedUsers =
+        anyUpdated ? await UserSqlite.instance.getAllUsers() : snapshot;
+    if (!mounted || gen != _loadGeneration) return;
+    setState(() {
+      _users = refreshedUsers;
+      _isRefreshing = false;
+      _syncWarning = hadNetworkFailure
+          ? 'Could not reach the server. Showing locally cached users.'
+          : null;
     });
   }
 
@@ -44,15 +114,20 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
     if (_validatingUserId != null) return;
     setState(() => _validatingUserId = record.user.id);
 
-    if (AppModeController.instance.isOfflineMode) {
-      await _selectUserOffline(record);
-      return;
-    }
-
+    // Always attempt the backend validation API regardless of Online / Offline Mode.
     final result = await AuthService.instance.validateStoredUser(record);
     if (!mounted) return;
 
     if (result.isValid && result.user != null && result.token != null) {
+      if (AppModeController.instance.isOfflineMode) {
+        await _activateAndRouteOffline(
+          user: result.user!,
+          token: result.token!,
+          rawUserJson: result.rawUserJson,
+          fallbackModuleConfig: record.moduleConfig,
+        );
+        return;
+      }
       await activateAuthenticatedUser(
         user: result.user!,
         token: result.token!,
@@ -85,9 +160,8 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
       return;
     }
 
-    setState(() => _validatingUserId = null);
-
     if (result.isLicenseExpired) {
+      setState(() => _validatingUserId = null);
       await LicenseExpiredDialog.show(
         context,
         response: result.responsePayload ??
@@ -101,6 +175,20 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
       );
       return;
     }
+
+    // API unreachable: fall back to locally cached Offline Sign-In when Offline Mode is active.
+    if (result.isNetworkError && AppModeController.instance.isOfflineMode) {
+      await _selectUserOffline(record);
+      return;
+    }
+
+    setState(() {
+      _validatingUserId = null;
+      if (result.isNetworkError) {
+        _syncWarning =
+            'Could not reach the server. Showing locally cached users.';
+      }
+    });
 
     if (result.isNetworkError ||
         ApiErrorToaster.showIfStandardFailure(
@@ -177,94 +265,84 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
         ? record.sessionToken
         : 'offline-session-${record.user.id}';
 
-    await activateAuthenticatedUser(
+    await _activateAndRouteOffline(
       user: record.user,
       token: tokenToUse,
+      fallbackModuleConfig: record.moduleConfig,
     );
+  }
+
+  Future<void> _activateAndRouteOffline({
+    required dynamic user,
+    required String token,
+    Map<String, dynamic>? rawUserJson,
+    dynamic fallbackModuleConfig,
+  }) async {
+    final savedTerminal = await TerminalService.instance.getSavedTerminal(
+      businessId: user.businessId as String,
+    );
+    final savedLocation = await LocationService.instance.loadSavedLocation(
+      businessId: user.businessId as String,
+    );
+
+    // Keep the previously saved terminal & location bound during Offline Sign-In
+    // so the user resumes straight into /main instead of hitting /terminal again.
+    await activateAuthenticatedUser(
+      user: user,
+      token: token,
+      rawUserJson: rawUserJson,
+      preserveTerminal: savedTerminal != null,
+    );
+
+    if (savedTerminal != null) {
+      await TerminalService.instance.selectTerminal(
+        savedTerminal,
+        location: (savedLocation != null &&
+                (savedTerminal.locationId == null ||
+                    savedLocation.id == savedTerminal.locationId))
+            ? savedLocation
+            : null,
+      );
+
+      final bizId = (user.businessId as String).trim();
+      if (bizId.isNotEmpty) {
+        final activeLocId = LocationService.instance.currentLocationId ??
+            savedTerminal.locationId ??
+            0;
+        final localConfig =
+            await BusinessDetailsSqlite.instance.getBusinessDetails(
+                  bizId,
+                  locationId: activeLocId,
+                ) ??
+                (activeLocId > 0
+                    ? await BusinessDetailsSqlite.instance.getBusinessDetails(
+                        bizId,
+                        locationId: 0,
+                      )
+                    : null) ??
+                fallbackModuleConfig;
+        if (localConfig != null) {
+          BusinessModuleService.instance.configNotifier.value = localConfig;
+        }
+      }
+
+      await AuthService.instance.markCurrentUserActive();
+      await startActiveTerminalServices();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/main', (_) => false);
+      return;
+    }
+
     if (!mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/terminal', (_) => false);
   }
 
   Future<bool> _promptOfflinePasswordDialog(StoredUserRecord record) async {
-    final ctrl = TextEditingController();
-    var errorText = '';
-    var obscure = true;
-
     final verified = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            Future<void> submit() async {
-              final ok = await UserSqlite.instance.verifyOfflineCredential(
-                record.user.id,
-                ctrl.text,
-              );
-              if (!ctx.mounted) return;
-              if (ok) {
-                Navigator.of(ctx).pop(true);
-              } else {
-                setDialogState(() {
-                  errorText = 'Incorrect password for ${record.user.username}.';
-                });
-              }
-            }
-
-            return AlertDialog(
-              title: Text(
-                'Offline Sign In',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Enter password for ${record.user.username} to continue in Offline Mode.',
-                    style: GoogleFonts.inter(fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: ctrl,
-                    obscureText: obscure,
-                    autofocus: true,
-                    onSubmitted: (_) => submit(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      errorText: errorText.isEmpty ? null : errorText,
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscure ? Icons.visibility_off : Icons.visibility,
-                        ),
-                        onPressed: () =>
-                            setDialogState(() => obscure = !obscure),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.posGreen,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Unlock'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _OfflinePasswordDialog(record: record),
     );
-    ctrl.dispose();
     return verified == true;
   }
 
@@ -287,11 +365,25 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
             ),
           ),
           SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                _buildFixedHeader(context),
-                Expanded(child: _buildScrollableUserList(context)),
-                _buildFixedSignInFooter(),
+                Column(
+                  children: [
+                    _buildFixedHeader(context),
+                    Expanded(child: _buildScrollableUserList(context)),
+                    _buildFixedSignInFooter(),
+                  ],
+                ),
+                Positioned(
+                  top: 10,
+                  right: 16,
+                  child: PosModeSwitchPill(
+                    showLabel: MediaQuery.sizeOf(context).width >= 520,
+                    allowOnlineSwitchWithoutSession: true,
+                    onSwitchedToOffline: _loadUsers,
+                    onSwitchedToOnline: _loadUsers,
+                  ),
+                ),
               ],
             ),
           ),
@@ -392,40 +484,49 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
     }
 
     if (_users.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppConstants.posBorderMedium),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.person_outline_rounded,
-              size: 46,
-              color: AppConstants.posTextLight,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No saved users found',
-              style: GoogleFonts.inter(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppConstants.posTextDark,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Sign in below to add your POS account.',
-              style: GoogleFonts.inter(
-                fontSize: 13.5,
-                color: AppConstants.posTextMedium,
-              ),
-            ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_syncWarning != null) ...[
+            _buildSyncWarningBanner(_syncWarning!),
+            const SizedBox(height: 16),
           ],
-        ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppConstants.posBorderMedium),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.person_outline_rounded,
+                  size: 46,
+                  color: AppConstants.posTextLight,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No saved users found',
+                  style: GoogleFonts.inter(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sign in below to add your POS account.',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    color: AppConstants.posTextMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
     }
 
@@ -436,22 +537,89 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
             ? (constraints.maxWidth - 18) / 2
             : constraints.maxWidth;
 
-        return Wrap(
-          spacing: 18,
-          runSpacing: 18,
-          alignment: WrapAlignment.center,
-          children: _users
-              .map(
-                (record) => SizedBox(
-                  width: _users.length == 1 && wide
-                      ? (constraints.maxWidth * 0.62).clamp(320.0, 480.0)
-                      : cardWidth,
-                  child: _buildUserCard(record),
-                ),
-              )
-              .toList(),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_syncWarning != null) ...[
+              _buildSyncWarningBanner(_syncWarning!),
+              const SizedBox(height: 16),
+            ],
+            Wrap(
+              spacing: 18,
+              runSpacing: 18,
+              alignment: WrapAlignment.center,
+              children: _users
+                  .map(
+                    (record) => SizedBox(
+                      width: _users.length == 1 && wide
+                          ? (constraints.maxWidth * 0.62).clamp(320.0, 480.0)
+                          : cardWidth,
+                      child: _buildUserCard(record),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildSyncWarningBanner(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.wifi_off_rounded,
+            color: Color(0xFFD97706),
+            size: 19,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            key: const Key('user_selection_try_again_btn'),
+            onPressed: _isRefreshing ? null : _loadUsers,
+            icon: _isRefreshing
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF92400E),
+                    ),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(
+              'Try Again',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF92400E),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -662,6 +830,497 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OfflinePasswordDialog extends StatefulWidget {
+  final StoredUserRecord record;
+
+  const _OfflinePasswordDialog({required this.record});
+
+  @override
+  State<_OfflinePasswordDialog> createState() => _OfflinePasswordDialogState();
+}
+
+class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+  String _errorText = '';
+  bool _obscure = true;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final ok = await UserSqlite.instance.verifyOfflineCredential(
+      widget.record.user.id,
+      _ctrl.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _submitting = false;
+        _errorText = 'Incorrect password for ${widget.record.user.username}.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.record.user;
+    final role = user.role.trim().isEmpty ? 'Staff' : user.role.trim();
+    final isAdmin = role.toLowerCase() == 'admin';
+    final roleBg = isAdmin
+        ? AppConstants.posGreenLight
+        : const Color(0xFFEFF6FF);
+    final roleBorder = isAdmin
+        ? AppConstants.posGreenBorder
+        : const Color(0xFFBFDBFE);
+    final roleFg = isAdmin
+        ? AppConstants.posGreenDark
+        : const Color(0xFF1D4ED8);
+    final hasError = _errorText.isNotEmpty;
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Tinted banner header
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
+                decoration: const BoxDecoration(
+                  color: AppConstants.posGreenLight,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: AppConstants.posGreenBorder,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: AppConstants.posGreenBorder,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppConstants.posGreen.withValues(alpha: 0.14),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.lock_rounded,
+                        color: AppConstants.posGreenDark,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Offline Sign In',
+                            style: GoogleFonts.inter(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppConstants.posTextDark,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Verify your password to continue offline',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: AppConstants.posTextMedium,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppConstants.posTextMedium,
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Body
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Selected user summary card
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppConstants.posBorderMedium),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: isAdmin
+                                    ? const [
+                                        AppConstants.posGreen,
+                                        AppConstants.posGreenDark,
+                                      ]
+                                    : const [
+                                        Color(0xFF3B82F6),
+                                        Color(0xFF1D4ED8),
+                                      ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _initials(user.username),
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        user.username,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppConstants.posTextDark,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: roleBg,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: roleBorder),
+                                      ),
+                                      child: Text(
+                                        role,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: roleFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (user.email.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    user.email.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppConstants.posTextMedium,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Password',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: _ctrl,
+                      obscureText: _obscure,
+                      autofocus: true,
+                      enabled: !_submitting,
+                      onChanged: (_) {
+                        if (_errorText.isNotEmpty) {
+                          setState(() => _errorText = '');
+                        }
+                      },
+                      onSubmitted: (_) => _submit(),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppConstants.posTextDark,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Enter password for ${user.username}',
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: AppConstants.posTextLight,
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.key_rounded,
+                          size: 19,
+                          color: AppConstants.posTextMedium,
+                        ),
+                        suffixIcon: IconButton(
+                          tooltip: _obscure ? 'Show password' : 'Hide password',
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 19,
+                            color: AppConstants.posTextMedium,
+                          ),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: hasError
+                                ? AppConstants.posRed
+                                : AppConstants.posBorderMedium,
+                            width: hasError ? 1.4 : 1.0,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: hasError
+                                ? AppConstants.posRed
+                                : AppConstants.posGreen,
+                            width: 1.6,
+                          ),
+                        ),
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: AppConstants.posBorder,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasError) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppConstants.posRedLight,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              size: 16,
+                              color: AppConstants.posRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _errorText,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppConstants.posRed,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.offline_bolt_outlined,
+                            size: 14,
+                            color: AppConstants.posTextLight,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Uses your locally cached credential while offline.',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: AppConstants.posTextMedium,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Footer actions
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    top: BorderSide(color: AppConstants.posBorder, width: 1),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton(
+                          onPressed: _submitting
+                              ? null
+                              : () => Navigator.of(context).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppConstants.posTextDark,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: AppConstants.posBorderMedium,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          child: Text(
+                            'Cancel',
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: ElevatedButton.icon(
+                          onPressed: _submitting ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppConstants.posGreen,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor:
+                                AppConstants.posGreen.withValues(alpha: 0.6),
+                            disabledForegroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          icon: _submitting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.lock_open_rounded, size: 17),
+                          label: Text(
+                            'Unlock',
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

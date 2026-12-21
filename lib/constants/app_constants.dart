@@ -116,6 +116,13 @@ static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   /// the same login on the counter till and on a tablet is two terminals.
   static const String prefTerminal = 'selected_terminal';
 
+  /// Permanently cached terminal & branch bindings retained across logout,
+  /// session resets, and Online <-> Offline mode switches so Offline Mode can
+  /// reuse the previously selected terminal and show cached terminals.
+  static const String prefSavedTerminal = 'saved_terminal_persistent';
+  static const String prefCachedTerminals = 'cached_terminals_list';
+  static const String prefSavedLocation = 'saved_location_persistent';
+
 
   // ── Color Palette ────────────────────────────────
   static const Color backgroundDark = Color(0xFF0D1B2A);

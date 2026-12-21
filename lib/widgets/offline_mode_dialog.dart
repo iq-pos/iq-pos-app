@@ -3,13 +3,126 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../services/app_mode_controller.dart';
+import '../services/auth_service.dart';
 import '../services/offline_sync_service.dart';
+import '../services/session.dart';
+
+/// Shared Online / Offline Mode switch pill used in [AppHeader],
+/// [UserSelectionScreen], and [TerminalSelectionScreen].
+class PosModeSwitchPill extends StatelessWidget {
+  final bool showLabel;
+  final VoidCallback? onOpenOfflineHistory;
+  final VoidCallback? onSwitchedToOffline;
+  final VoidCallback? onSwitchedToOnline;
+  final bool allowOnlineSwitchWithoutSession;
+
+  const PosModeSwitchPill({
+    super.key,
+    this.showLabel = true,
+    this.onOpenOfflineHistory,
+    this.onSwitchedToOffline,
+    this.onSwitchedToOnline,
+    this.allowOnlineSwitchWithoutSession = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<PosConnectionMode>(
+      valueListenable: AppModeController.instance.modeNotifier,
+      builder: (context, mode, _) {
+        final isOffline = mode == PosConnectionMode.offline;
+        final isSyncing = mode == PosConnectionMode.syncing;
+        final bg = isOffline
+            ? const Color(0xFFFFFBEB)
+            : (isSyncing ? const Color(0xFFEFF6FF) : AppConstants.posGreenLight);
+        final border = isOffline
+            ? const Color(0xFFFDE68A)
+            : (isSyncing ? const Color(0xFFBFDBFE) : AppConstants.posGreenBorder);
+        final fg = isOffline
+            ? const Color(0xFFB45309)
+            : (isSyncing ? const Color(0xFF1D4ED8) : AppConstants.posGreenDark);
+        final label = isOffline
+            ? 'Offline Mode'
+            : (isSyncing ? 'Syncing...' : 'Online Mode');
+        final icon = isOffline
+            ? Icons.cloud_off_rounded
+            : (isSyncing ? Icons.sync_rounded : Icons.cloud_done_rounded);
+
+        return ValueListenableBuilder<int>(
+          valueListenable: AppModeController.instance.pendingQueueCount,
+          builder: (context, pending, _) {
+            final queueTotal = pending +
+                AppModeController.instance.failedQueueCount.value +
+                AppModeController.instance.omittedConflictCount.value;
+            final fullLabel = queueTotal > 0 && showLabel
+                ? '$label ($queueTotal)'
+                : label;
+
+            return Tooltip(
+              message: 'Switch POS Online / Offline Mode',
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  key: const Key('pos_mode_switch_pill'),
+                  onTap: isSyncing
+                      ? null
+                      : () => showSwitchPosModeDialog(
+                            context,
+                            onOpenOfflineHistory: onOpenOfflineHistory,
+                            onSwitchedToOffline: onSwitchedToOffline,
+                            onSwitchedToOnline: onSwitchedToOnline,
+                            allowOnlineSwitchWithoutSession:
+                                allowOnlineSwitchWithoutSession,
+                          ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 44,
+                    padding: EdgeInsets.symmetric(horizontal: showLabel ? 16 : 12),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 19, color: fg),
+                        if (showLabel) ...[
+                          const SizedBox(width: 9),
+                          Text(
+                            fullLabel,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.swap_horiz_rounded, size: 18, color: fg),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
 /// Opens the confirmation modal when clicking the Header Online / Offline Mode
 /// switch, handling explicit mode switching and Offline -> Online batch sync.
 Future<void> showSwitchPosModeDialog(
   BuildContext context, {
   VoidCallback? onOpenOfflineHistory,
+  VoidCallback? onSwitchedToOffline,
+  VoidCallback? onSwitchedToOnline,
+  bool allowOnlineSwitchWithoutSession = false,
 }) async {
   final isOffline = AppModeController.instance.isOfflineMode;
   final pendingCount = AppModeController.instance.pendingQueueCount.value;
@@ -32,9 +145,23 @@ Future<void> showSwitchPosModeDialog(
 
   if (chosenMode == null || !context.mounted) return;
 
+  final queuedTotal = pendingCount + failedCount + outOfStockCount;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    builder: (ctx) => _ConfirmModeSwitchDialog(
+      targetMode: chosenMode,
+      queuedTotal: queuedTotal,
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+
   if (chosenMode == PosConnectionMode.offline) {
-    await AppModeController.instance.setOfflineMode();
+    await switchToOfflineModeAndReinitialize();
     if (!context.mounted) return;
+    onSwitchedToOffline?.call();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -54,6 +181,30 @@ Future<void> showSwitchPosModeDialog(
   }
 
   if (chosenMode == PosConnectionMode.online) {
+    final loggedIn = await AuthService.instance.isLoggedIn();
+    if (!context.mounted) return;
+    if (allowOnlineSwitchWithoutSession && !loggedIn) {
+      await AppModeController.instance.setOnlineMode();
+      if (!context.mounted) return;
+      onSwitchedToOnline?.call();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Switched to Online Mode.',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: AppConstants.posGreen,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      return;
+    }
+
     final report = await showDialog<OfflineSyncReport>(
       context: context,
       barrierDismissible: false,
@@ -74,6 +225,8 @@ Future<void> showSwitchPosModeDialog(
       );
       return;
     }
+
+    onSwitchedToOnline?.call();
 
     if (report.omittedCount > 0 ||
         report.failedCount > 0 ||
@@ -1135,12 +1288,16 @@ class _ModeChoiceCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppConstants.posTextDark,
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.posTextDark,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1190,6 +1347,144 @@ class _ModeChoiceCard extends StatelessWidget {
   }
 }
 
+class _ConfirmModeSwitchDialog extends StatelessWidget {
+  final PosConnectionMode targetMode;
+  final int queuedTotal;
+
+  const _ConfirmModeSwitchDialog({
+    required this.targetMode,
+    required this.queuedTotal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final toOffline = targetMode == PosConnectionMode.offline;
+    final accent = toOffline ? const Color(0xFFD97706) : AppConstants.posGreen;
+    final headerBg =
+        toOffline ? const Color(0xFFFFFBEB) : AppConstants.posGreenLight;
+    final headerBorder =
+        toOffline ? const Color(0xFFFDE68A) : AppConstants.posGreenBorder;
+    final badgeBg =
+        toOffline ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7);
+
+    final title = toOffline
+        ? 'Switch to Offline Mode?'
+        : 'Switch to Online Mode?';
+    final subtitle = toOffline
+        ? 'Orders will be stored locally using your saved terminal'
+        : 'Local data will synchronize with the backend server';
+    final body = toOffline
+        ? 'Are you sure you want to switch from Online Mode to Offline Mode?\n\n'
+            'Your current user session and saved terminal will be kept automatically, '
+            'and you will be navigated directly to the Dashboard without restarting the app.'
+        : 'Are you sure you want to switch from Offline Mode to Online Mode?'
+            '${queuedTotal > 0 ? '\n\n$queuedTotal pending offline order(s) will be synchronized to the backend & KDS.' : '\n\nLive backend synchronization and real-time updates will resume.'}';
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DialogBannerHeader(
+              backgroundColor: headerBg,
+              borderColor: headerBorder,
+              badgeBackground: badgeBg,
+              icon: toOffline
+                  ? Icons.cloud_off_rounded
+                  : Icons.cloud_done_rounded,
+              accentColor: accent,
+              title: title,
+              subtitle: subtitle,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Text(
+                body,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  height: 1.48,
+                  color: AppConstants.posTextDark,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+                border: Border(
+                  top: BorderSide(color: AppConstants.posBorder, width: 1),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    key: const Key('confirm_mode_switch_cancel_btn'),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppConstants.posTextDark,
+                      side: const BorderSide(
+                        color: AppConstants.posBorderMedium,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    key: const Key('confirm_mode_switch_ok_btn'),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      toOffline ? 'Switch to Offline' : 'Switch to Online',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _OfflineSyncProgressDialog extends StatefulWidget {
   const _OfflineSyncProgressDialog();
 
@@ -1213,7 +1508,9 @@ class _OfflineSyncProgressDialogState
   @override
   void initState() {
     super.initState();
-    _startSync();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startSync();
+    });
   }
 
   Future<void> _startSync() async {

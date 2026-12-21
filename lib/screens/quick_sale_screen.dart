@@ -2538,6 +2538,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     // Show only a loader while the pending order API request is processing.
     // Once the response is received, display the pending order confirmation details.
     if (mode == 'pending') {
+      if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+        return;
+      }
+      if (!mounted) return;
       final rejectedRes = await showQuickSalePendingOrderDialog(
         context: context,
         initialGrandTotal: _grandTotal,
@@ -2596,6 +2600,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       }
       return;
     }
+
+    if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+      return;
+    }
+    if (!mounted) return;
 
     // 5.2 Quick Sale – Complete Order and Payment Selection
     // When the user clicks Complete Order:

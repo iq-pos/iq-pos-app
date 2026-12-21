@@ -69,12 +69,18 @@ class TerminalService {
     bool subOnly = false,
     bool includeInactive = false,
     int? locationId,
+    bool bypassOfflineGuard = false,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      final cur = _current;
-      final localTerminals = <TerminalModel>[
-        if (cur != null && (!subOnly || cur.isSub)) cur,
-      ];
+    if (!bypassOfflineGuard && AppModeController.instance.isOfflineMode) {
+      final bizId = await AuthService.instance.getBusinessId();
+      final effectiveLocId = (locationId != null && locationId > 0)
+          ? locationId
+          : LocationService.instance.currentLocationId;
+      final localTerminals = await getCachedTerminals(
+        businessId: bizId,
+        locationId: effectiveLocId,
+        subOnly: subOnly,
+      );
       return {
         'success': true,
         'offline': true,
@@ -134,6 +140,19 @@ class TerminalService {
           return t.locationId == null || t.locationId == effectiveLocId;
         }).toList();
 
+        if (!includeInactive) {
+          final cacheBizId = (bizId != null && bizId.isNotEmpty)
+              ? bizId
+              : (terminals.isNotEmpty ? terminals.first.businessId : '');
+          if (cacheBizId.isNotEmpty) {
+            await _cacheTerminalsList(
+              terminals,
+              businessId: cacheBizId,
+              locationId: effectiveLocId,
+            );
+          }
+        }
+
         return {
           'success': true,
           'terminals': terminals,
@@ -146,16 +165,16 @@ class TerminalService {
           'unauthorized': response.statusCode == 401 || response.statusCode == 403,
         };
       } catch (e) {
-      // If server is unreachable, return locally cached terminal only when it matches requested location
-      final localTerminals = <TerminalModel>[];
-      final cur = _current;
-      if (cur != null &&
-          (locationId == null ||
-              locationId <= 0 ||
-              cur.locationId == null ||
-              cur.locationId == locationId)) {
-        localTerminals.add(cur);
-      }
+      // If server is unreachable, return all locally cached terminals matching business & location
+      final bizId = await AuthService.instance.getBusinessId();
+      final effectiveLocId = (locationId != null && locationId > 0)
+          ? locationId
+          : LocationService.instance.currentLocationId;
+      final localTerminals = await getCachedTerminals(
+        businessId: bizId,
+        locationId: effectiveLocId,
+        subOnly: subOnly,
+      );
       return ApiErrorHelper.fromException(
         e,
         extra: {'terminals': localTerminals},
@@ -198,7 +217,10 @@ class TerminalService {
 
     if (_current != null && _current!.id == terminalId) {
       _current = _current!.copyWith(printReceipt: printReceipt);
-      await prefs.setString(AppConstants.prefTerminal, _current!.toJsonString());
+      final encoded = _current!.toJsonString();
+      await prefs.setString(AppConstants.prefTerminal, encoded);
+      await prefs.setString(AppConstants.prefSavedTerminal, encoded);
+      await _upsertCachedTerminal(_current!);
     }
   }
 
@@ -230,7 +252,182 @@ class TerminalService {
 
   // ── Persistence ───────────────────────────────────
 
-  /// Commits the active terminal (and atomically persists its [location] context).
+  Future<void> _cacheTerminalsList(
+    List<TerminalModel> fetched, {
+    required String businessId,
+    int? locationId,
+  }) async {
+    final targetBiz = businessId.trim();
+    if (targetBiz.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = await _readRawCachedTerminals(prefs);
+      final kept = existing.where((t) {
+        if (t.businessId.trim() != targetBiz) return true;
+        if (locationId != null && locationId > 0) {
+          return t.locationId != locationId;
+        }
+        return false;
+      }).toList();
+
+      final byId = <String, TerminalModel>{
+        for (final t in kept) '${t.businessId.trim()}:${t.id}': t,
+        for (final t in fetched)
+          '${(t.businessId.trim().isNotEmpty ? t.businessId.trim() : targetBiz)}:${t.id}':
+              t.businessId.trim().isNotEmpty
+                  ? t
+                  : t.copyWith(businessId: targetBiz),
+      };
+      await prefs.setString(
+        AppConstants.prefCachedTerminals,
+        jsonEncode(byId.values.map((t) => t.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _upsertCachedTerminal(TerminalModel terminal) async {
+    if (terminal.id <= 0) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = await _readRawCachedTerminals(prefs);
+      final targetBiz = terminal.businessId.trim();
+      final byId = <String, TerminalModel>{
+        for (final t in existing) '${t.businessId.trim()}:${t.id}': t,
+        '$targetBiz:${terminal.id}': terminal,
+      };
+      await prefs.setString(
+        AppConstants.prefCachedTerminals,
+        jsonEncode(byId.values.map((t) => t.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<List<TerminalModel>> _readRawCachedTerminals(
+    SharedPreferences prefs,
+  ) async {
+    final raw = prefs.getString(AppConstants.prefCachedTerminals);
+    if (raw == null || raw.isEmpty) return <TerminalModel>[];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return <TerminalModel>[];
+      return decoded
+          .whereType<Map>()
+          .map((e) => TerminalModel.fromJson(Map<String, dynamic>.from(e)))
+          .where((t) => t.id > 0)
+          .toList();
+    } catch (_) {
+      return <TerminalModel>[];
+    }
+  }
+
+  /// Returns the permanently persisted terminal for this device (falling back
+  /// from active `prefTerminal` to `prefSavedTerminal`), scoped to [businessId]
+  /// when provided.
+  Future<TerminalModel?> getSavedTerminal({String? businessId}) async {
+    final targetBiz = businessId?.trim() ?? '';
+    final prefs = await SharedPreferences.getInstance();
+    final localMap = await getLocalPrintReceiptMap();
+
+    TerminalModel? tryParse(String key) {
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return null;
+      try {
+        final parsed = TerminalModel.fromJsonString(raw);
+        if (parsed.id <= 0) return null;
+        if (targetBiz.isNotEmpty &&
+            parsed.businessId.trim().isNotEmpty &&
+            parsed.businessId.trim() != targetBiz) {
+          return null;
+        }
+        final effectivePrintReceipt =
+            localMap[parsed.id] ?? parsed.printReceipt;
+        return parsed.copyWith(printReceipt: effectivePrintReceipt);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return tryParse(AppConstants.prefTerminal) ??
+        tryParse(AppConstants.prefSavedTerminal);
+  }
+
+  /// Returns all locally cached active terminals for [businessId] (optionally
+  /// filtered by [locationId] and [subOnly]). Always includes the permanently
+  /// saved terminal when it matches the filter.
+  Future<List<TerminalModel>> getCachedTerminals({
+    String? businessId,
+    int? locationId,
+    bool subOnly = false,
+  }) async {
+    final targetBiz = businessId?.trim() ?? '';
+    final prefs = await SharedPreferences.getInstance();
+    final localMap = await getLocalPrintReceiptMap();
+    final rawList = await _readRawCachedTerminals(prefs);
+    final saved = await getSavedTerminal(businessId: businessId);
+
+    final byId = <int, TerminalModel>{};
+    bool matches(TerminalModel t) {
+      if (!t.isActive) return false;
+      if (subOnly && !t.isSub) return false;
+      if (targetBiz.isNotEmpty &&
+          t.businessId.trim().isNotEmpty &&
+          t.businessId.trim() != targetBiz) {
+        return false;
+      }
+      if (locationId != null &&
+          locationId > 0 &&
+          t.locationId != null &&
+          t.locationId != locationId) {
+        return false;
+      }
+      return true;
+    }
+
+    for (final t in rawList) {
+      if (matches(t)) {
+        final pr = localMap[t.id] ?? t.printReceipt;
+        byId[t.id] = t.copyWith(printReceipt: pr);
+      }
+    }
+
+    final cur = _current;
+    if (cur != null && matches(cur)) {
+      final pr = localMap[cur.id] ?? cur.printReceipt;
+      byId[cur.id] = cur.copyWith(printReceipt: pr);
+    }
+
+    if (saved != null && matches(saved) && !byId.containsKey(saved.id)) {
+      byId[saved.id] = saved;
+    }
+
+    final out = byId.values.toList();
+    out.sort((a, b) {
+      if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
+      return a.id.compareTo(b.id);
+    });
+    return out;
+  }
+
+  /// Ensures [terminal] (and its [location]) are persisted permanently in local
+  /// storage without altering any other session state.
+  Future<void> persistTerminalSnapshot(
+    TerminalModel terminal, {
+    LocationModel? location,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = terminal.toJsonString();
+    await prefs.setString(AppConstants.prefSavedTerminal, encoded);
+    await _upsertCachedTerminal(terminal);
+    if (location != null && location.id > 0) {
+      await prefs.setString(
+        AppConstants.prefSavedLocation,
+        location.toJsonString(),
+      );
+    }
+  }
+
+  /// Commits the active terminal (and atomically persists its [location] context
+  /// plus a permanent offline-safe copy so Offline Mode can reuse it).
   Future<void> selectTerminal(
     TerminalModel terminal, {
     LocationModel? location,
@@ -259,16 +456,51 @@ class TerminalService {
       await LocationService.instance.saveLocation(resolvedLoc);
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(AppConstants.prefTerminal, _current!.toJsonString());
+    final encoded = _current!.toJsonString();
+    await prefs.setString(AppConstants.prefTerminal, encoded);
+    await prefs.setString(AppConstants.prefSavedTerminal, encoded);
+    await _upsertCachedTerminal(_current!);
   }
 
   /// Restores the stored terminal into [current] alongside its location context.
-  /// Call once at startup, before anything reads [canPrint] or syncs branch data.
+  /// In Offline Mode, automatically falls back to the permanently saved terminal
+  /// when the active session key was cleared (e.g. after logout or navigation).
   Future<TerminalModel?> loadStoredTerminal() async {
     await LocationService.instance.loadStoredLocation();
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(AppConstants.prefTerminal);
     if (raw == null || raw.isEmpty) {
+      if (AppModeController.instance.isOfflineMode) {
+        final bizId = await AuthService.instance.getBusinessId();
+        final saved = await getSavedTerminal(businessId: bizId);
+        if (saved != null) {
+          _current = saved;
+          await prefs.setString(
+            AppConstants.prefTerminal,
+            saved.toJsonString(),
+          );
+          if (!LocationService.instance.hasLocation &&
+              saved.locationId != null &&
+              saved.locationId! > 0) {
+            final savedLoc =
+                await LocationService.instance.loadSavedLocation(
+              businessId: saved.businessId,
+            );
+            await LocationService.instance.saveLocation(
+              (savedLoc != null && savedLoc.id == saved.locationId)
+                  ? savedLoc
+                  : LocationModel(
+                      id: saved.locationId!,
+                      businessId: saved.businessId,
+                      name: saved.locationName ??
+                          'Location #${saved.locationId}',
+                      locationCode: saved.locationCode ?? '',
+                    ),
+            );
+          }
+          return _current;
+        }
+      }
       _current = null;
       return null;
     }
@@ -279,6 +511,13 @@ class TerminalService {
       final effectivePrintReceipt =
           localMap[parsed.id] ?? parsed.printReceipt;
       _current = parsed.copyWith(printReceipt: effectivePrintReceipt);
+
+      // Ensure legacy sessions upgrade seamlessly into the permanent offline copy.
+      await prefs.setString(
+        AppConstants.prefSavedTerminal,
+        _current!.toJsonString(),
+      );
+      await _upsertCachedTerminal(_current!);
 
       // Keep LocationService consistent with the restored terminal if location prefs were absent
       if (!LocationService.instance.hasLocation &&
@@ -302,13 +541,22 @@ class TerminalService {
     return _current;
   }
 
-  Future<void> clearTerminal() async {
+  /// Clears the active terminal selection while preserving the permanent
+  /// offline terminal cache (`prefSavedTerminal`, `prefCachedTerminals`, and
+  /// `prefSavedLocation`) unless [clearPersistent] is explicitly true.
+  Future<void> clearTerminal({bool clearPersistent = false}) async {
     _current = null;
-    _localPrintReceiptMap = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConstants.prefTerminal);
-    await prefs.remove(_prefTerminalPrintReceiptMap);
-    await LocationService.instance.clearLocation();
+    if (clearPersistent) {
+      _localPrintReceiptMap = null;
+      await prefs.remove(_prefTerminalPrintReceiptMap);
+      await prefs.remove(AppConstants.prefSavedTerminal);
+      await prefs.remove(AppConstants.prefCachedTerminals);
+    }
+    await LocationService.instance.clearLocation(
+      clearPersistent: clearPersistent,
+    );
   }
 
   /// Toggles the `print_receipt` flag for a terminal locally and best-effort on the server.

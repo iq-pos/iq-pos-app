@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../data/business_details_sqlite.dart';
 import '../models/business_module_config.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 
@@ -111,20 +112,43 @@ class BusinessModuleService {
 
     final effectiveLocId =
         locationId ?? LocationService.instance.currentLocationId ?? 0;
-    // Step 1 & 2: Check SQLite first
-    final localConfig = await BusinessDetailsSqlite.instance.getBusinessDetails(
-      businessId,
-      locationId: effectiveLocId,
-    );
+    // Step 1 & 2: Check SQLite first (fall back to location_id = 0 when a branch-specific row isn't cached yet)
+    final localConfig =
+        await BusinessDetailsSqlite.instance.getBusinessDetails(
+          businessId,
+          locationId: effectiveLocId,
+        ) ??
+        (effectiveLocId > 0
+            ? await BusinessDetailsSqlite.instance.getBusinessDetails(
+                businessId,
+                locationId: 0,
+              )
+            : null);
 
     if (localConfig != null) {
       configNotifier.value = localConfig;
       // Trigger background update if online to keep SQLite synced with latest Admin changes.
       // When offline or if the API fails, SQLite and configNotifier remain untouched.
-      unawaited(
-        _fetchAndSaveFromApi(businessId, locationIdOverride: locationId),
-      );
+      if (!AppModeController.instance.isOfflineMode) {
+        unawaited(
+          _fetchAndSaveFromApi(businessId, locationIdOverride: locationId),
+        );
+      }
       return localConfig;
+    }
+
+    // Strict Mode-Based Execution: skip backend calls in Offline Mode.
+    if (AppModeController.instance.isOfflineMode) {
+      if (configNotifier.value.businessId == businessId &&
+          configNotifier.value.locationId == effectiveLocId) {
+        return configNotifier.value;
+      }
+      final defaultConfig = BusinessModuleConfig.defaultForBusiness(
+        businessId,
+        locationId: effectiveLocId,
+      );
+      configNotifier.value = defaultConfig;
+      return defaultConfig;
     }
 
     // Step 3: No local SQLite details available; fetch from API and save to SQLite
@@ -187,6 +211,7 @@ class BusinessModuleService {
     String businessId, {
     int? locationIdOverride,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return null;
     final trimmedBizId = businessId.trim();
     final activeLocId =
         locationIdOverride ?? LocationService.instance.currentLocationId;

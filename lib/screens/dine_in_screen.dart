@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -348,6 +349,7 @@ class _DineInScreenState extends State<DineInScreen>
   FloorModel? _selectedFloor;
   List<TableModel> _tables = [];
   bool _isFloorPlanView = false;
+  final ScrollController _floorPlanScrollCtrl = ScrollController();
 
   // Currently open cart table (null = showing table grid)
   TableModel? _cartTable;
@@ -486,6 +488,7 @@ class _DineInScreenState extends State<DineInScreen>
     _tableSub?.cancel();
     _reconnectedSub?.cancel();
     _searchCtrl.dispose();
+    _floorPlanScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -2564,6 +2567,12 @@ class _DineInScreenState extends State<DineInScreen>
     if (!_revalidateTableCoupon(cartState)) return;
 
     // Call GET /api/products/sync-status before Kitchen In (validates both sync & cash register)
+    if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+      return;
+    }
+    if (!mounted) return;
+
+    // Call GET /api/products/sync-status before Kitchen In
     final syncResult = await checkProductSyncBeforeProceeding(
       context,
       actionTitle: 'Kitchen In',
@@ -2945,6 +2954,11 @@ class _DineInScreenState extends State<DineInScreen>
     final table = _cartTable!;
     final cartState = _stateFor(table.id);
     if (!_revalidateTableCoupon(cartState)) return;
+
+    if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+      return;
+    }
+    if (!mounted) return;
 
     // Call GET /api/products/sync-status before Complete Order
     final syncResult = await checkProductSyncBeforeProceeding(
@@ -3780,47 +3794,48 @@ class _DineInScreenState extends State<DineInScreen>
     final occupiedCount = _tables.where((t) => t.hasActiveOrder).length;
     final reservedCount = _tables.where((t) => t.isReserved).length;
 
-    final double canvasHeight = floor.canvasHeight > 0 ? floor.canvasHeight.toDouble() : 800.0;
+    final double canvasWidth =
+        floor.canvasWidth > 0 ? floor.canvasWidth.toDouble() : 1200.0;
 
-    // Build the table stack
-    Widget buildTableStack(double effectiveWidth, double effectiveHeight) {
-      return Container(
-        width: effectiveWidth,
-        height: effectiveHeight,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Stack(
-          children: [
-            for (var i = 0; i < _tables.length; i++)
-              () {
-                final table = _tables[i];
-                final allAtZero = _tables.length > 1 &&
-                    _tables.every((t) => t.positionX == 0.0 && t.positionY == 0.0);
-                double left = table.positionX;
-                double top = table.positionY;
-                if (allAtZero || (left == 0.0 && top == 0.0 && i > 0)) {
-                  final col = i % 5;
-                  final row = i ~/ 5;
-                  final w = table.width > 0 ? table.width : (table.shape.toLowerCase() == 'rectangle' ? 140.0 : 100.0);
-                  final h = table.height > 0 ? table.height : (table.shape.toLowerCase() == 'rectangle' ? 90.0 : 100.0);
-                  left = 40.0 + col * (w + 30.0);
-                  top = 40.0 + row * (h + 30.0);
-                }
-                return Positioned(
-                  left: left,
-                  top: top,
-                  width: table.width,
-                  height: table.height,
-                  child: _buildFloorPlanTableWidget(table),
-                );
-              }(),
-          ],
+    // Resolve table geometry once (including fallback grid when coords are 0,0)
+    // so both bounds calculation and rendering stay perfectly aligned.
+    final bool allAtZero = _tables.length > 1 &&
+        _tables.every((t) => t.positionX == 0.0 && t.positionY == 0.0);
+    final resolvedTables = <_ResolvedFloorTable>[];
+    double maxTableRight = 0.0;
+    double maxTableBottom = 0.0;
+    for (var i = 0; i < _tables.length; i++) {
+      final table = _tables[i];
+      final bool isRect = table.shape.toLowerCase() == 'rectangle';
+      final double w =
+          table.width > 0 ? table.width : (isRect ? 140.0 : 100.0);
+      final double h =
+          table.height > 0 ? table.height : (isRect ? 90.0 : 100.0);
+      double left = table.positionX;
+      double top = table.positionY;
+      if (allAtZero || (left == 0.0 && top == 0.0 && i > 0)) {
+        final col = i % 5;
+        final row = i ~/ 5;
+        left = 40.0 + col * (w + 30.0);
+        top = 40.0 + row * (h + 30.0);
+      }
+      resolvedTables.add(
+        _ResolvedFloorTable(
+          table: table,
+          left: left,
+          top: top,
+          width: w,
+          height: h,
         ),
       );
+      maxTableRight = math.max(maxTableRight, left + w);
+      maxTableBottom = math.max(maxTableBottom, top + h);
     }
+
+    const double rightPadding = 24.0;
+    const double bottomPadding = 40.0;
+    final double logicalWidth = math.max(canvasWidth, maxTableRight + rightPadding);
+    final double logicalHeight = math.max(maxTableBottom + bottomPadding, 1.0);
 
     return Container(
       width: double.infinity,
@@ -3830,34 +3845,37 @@ class _DineInScreenState extends State<DineInScreen>
         children: [
           // Header + Status Legend
           Container(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppConstants.posBorder)),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppConstants.posGreenLight,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.architecture_rounded,
-                          size: 20,
-                          color: AppConstants.posGreenDark,
-                        ),
+            child: LayoutBuilder(
+              builder: (_, headerConstraints) {
+                final titleBlock = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppConstants.posGreenLight,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      const SizedBox(width: 12),
-                      Column(
+                      child: const Icon(
+                        Icons.architecture_rounded,
+                        size: 20,
+                        color: AppConstants.posGreenDark,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Floor Plan — ${floor.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -3867,6 +3885,8 @@ class _DineInScreenState extends State<DineInScreen>
                           const SizedBox(height: 2),
                           Text(
                             '${_tables.length} tables  •  $availableCount available${occupiedCount > 0 ? '  •  $occupiedCount occupied' : ''}${reservedCount > 0 ? '  •  $reservedCount reserved' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: AppConstants.posTextMedium,
@@ -3874,100 +3894,198 @@ class _DineInScreenState extends State<DineInScreen>
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                // Legend
-                _legendDot(const Color(0xFF10B981), 'Available ($availableCount)'),
-                const SizedBox(width: 14),
-                _legendDot(const Color(0xFF2563EB), 'Reserved ($reservedCount)'),
-                const SizedBox(width: 14),
-                _legendDot(const Color(0xFFF97316), 'Occupied ($occupiedCount)'),
-                const SizedBox(width: 16),
-                InkWell(
-                  onTap: () async {
-                    setState(() => _isFloorPlanView = false);
-                    await SettingsService.instance.setDineInTableView(SettingsService.kDineInViewGrid);
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppConstants.posBorderMedium),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.grid_view_rounded, size: 14, color: AppConstants.posTextDark),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Table Grid',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppConstants.posTextDark,
+                  ],
+                );
+
+                final legendAndToggle = Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _legendDot(
+                      const Color(0xFF10B981),
+                      'Available ($availableCount)',
+                    ),
+                    _legendDot(
+                      const Color(0xFF2563EB),
+                      'Reserved ($reservedCount)',
+                    ),
+                    _legendDot(
+                      const Color(0xFFF97316),
+                      'Occupied ($occupiedCount)',
+                    ),
+                    InkWell(
+                      onTap: () async {
+                        setState(() => _isFloorPlanView = false);
+                        await SettingsService.instance.setDineInTableView(
+                          SettingsService.kDineInViewGrid,
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppConstants.posBorderMedium,
                           ),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.grid_view_rounded,
+                              size: 14,
+                              color: AppConstants.posTextDark,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Table Grid',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppConstants.posTextDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+
+                if (headerConstraints.maxWidth < 760) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      titleBlock,
+                      const SizedBox(height: 10),
+                      legendAndToggle,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: titleBlock),
+                    const SizedBox(width: 14),
+                    legendAndToggle,
+                  ],
+                );
+              },
             ),
           ),
 
-          // Canvas Workspace — Fixed Mode
+          // Canvas Workspace — Full-width proportional layout with vertical scroll
+          // matching Floor Plan Editor Mode on both Windows and Android.
           Expanded(
-            child: _tables.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.table_restaurant_outlined,
-                          size: 48,
-                          color: AppConstants.posTextLight,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(16),
+              ),
+              child: Container(
+                width: double.infinity,
+                color: Colors.white,
+                child: _tables.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.table_restaurant_outlined,
+                              size: 48,
+                              color: AppConstants.posTextLight,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No tables on ${floor.name}',
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppConstants.posTextMedium,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No tables on ${floor.name}',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppConstants.posTextMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : ClipRect(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final availableWidth = constraints.maxWidth;
-                        final maxBottom = _tables.fold<double>(0.0, (prev, t) {
-                          final tBottom = t.positionY + t.height;
-                          return tBottom > prev ? tBottom : prev;
-                        });
-                        final effectiveHeight = (maxBottom + 60.0).clamp(
-                          constraints.maxHeight,
-                          canvasHeight + 200.0,
-                        );
-                        return SingleChildScrollView(
-                          scrollDirection: Axis.vertical,
-                          child: buildTableStack(availableWidth, effectiveHeight),
-                        );
-                      },
-                    ),
-                  ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final double viewportWidth = constraints.maxWidth.isFinite &&
+                                  constraints.maxWidth > 0
+                              ? constraints.maxWidth
+                              : logicalWidth;
+                          final double viewportHeight = constraints.maxHeight.isFinite &&
+                                  constraints.maxHeight > 0
+                              ? constraints.maxHeight
+                              : logicalHeight;
+
+                          // Scale uniformly to fill the entire available width
+                          // with no empty left/right margins on Windows or Android.
+                          final double scale =
+                              logicalWidth > 0 ? (viewportWidth / logicalWidth) : 1.0;
+                          final double renderHeight = math.max(
+                            viewportHeight,
+                            logicalHeight * scale,
+                          );
+
+                          return Scrollbar(
+                            controller: _floorPlanScrollCtrl,
+                            thumbVisibility: true,
+                            interactive: true,
+                            child: SingleChildScrollView(
+                              key: const Key('dine_in_floor_plan_vertical_scroll'),
+                              controller: _floorPlanScrollCtrl,
+                              scrollDirection: Axis.vertical,
+                              child: Container(
+                                key: const Key('dine_in_floor_plan_canvas'),
+                                width: viewportWidth,
+                                height: renderHeight,
+                                color: Colors.white,
+                                child: Stack(
+                                  children: [
+                                    // Proportional grid matching Floor Plan Mode
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: _FloorPlanGridPainter(
+                                          gridSize: math.max(4.0, 20.0 * scale),
+                                        ),
+                                      ),
+                                    ),
+                                    for (final r in resolvedTables)
+                                      Positioned(
+                                        key: ValueKey(
+                                          'dine_in_fp_table_${r.table.id}',
+                                        ),
+                                        left: r.left * scale,
+                                        top: r.top * scale,
+                                        width: r.width * scale,
+                                        height: r.height * scale,
+                                        child: _buildFloorPlanTableWidget(
+                                          r.table,
+                                          scale: scale,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFloorPlanTableWidget(TableModel table) {
+  Widget _buildFloorPlanTableWidget(TableModel table, {double scale = 1.0}) {
     final bool isCircle = table.shape.toLowerCase() == 'circle';
     final isInKitchen = table.isInKitchen;
     final isReserved = table.isReserved;
@@ -3978,7 +4096,23 @@ class _DineInScreenState extends State<DineInScreen>
 
     final Color statusBg = isInKitchen
         ? const Color(0xFFFFF7ED)
-        : (isReserved ? const Color(0xFFF8FAFC) : Colors.white);
+        : (isReserved ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDF4));
+
+    final Color pillBg = isInKitchen
+        ? const Color(0xFFFFEDD5)
+        : (isReserved ? const Color(0xFFDBEAFE) : const Color(0xFFDCFCE7));
+
+    final Color pillFg = isInKitchen
+        ? const Color(0xFFC2410C)
+        : (isReserved ? const Color(0xFF1D4ED8) : const Color(0xFF15803D));
+
+    final String statusLabel = isInKitchen
+        ? 'Occupied'
+        : (isReserved ? 'Reserved' : 'Available');
+
+    final double radius = (12.0 * scale).clamp(6.0, 14.0);
+    final double borderW = (2.0 * scale).clamp(1.2, 2.5);
+    final double labelScale = scale > 1.0 ? math.min(scale, 1.25) : 1.0;
 
     return Material(
       color: Colors.transparent,
@@ -3987,28 +4121,34 @@ class _DineInScreenState extends State<DineInScreen>
         onLongPress: () => _showTableActionDialog(table),
         customBorder: isCircle
             ? const CircleBorder()
-            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius),
+              ),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
+          padding: EdgeInsets.symmetric(
+            horizontal: (6.0 * scale).clamp(3.0, 10.0),
+            vertical: (4.0 * scale).clamp(2.0, 8.0),
+          ),
           decoration: BoxDecoration(
             color: statusBg,
             shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: isCircle ? null : BorderRadius.circular(12),
+            borderRadius: isCircle ? null : BorderRadius.circular(radius),
             border: Border.all(
               color: statusColor,
-              width: 2.0,
+              width: borderW,
             ),
             boxShadow: [
               BoxShadow(
-                color: statusColor.withValues(alpha: 0.16),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
+                color: statusColor.withValues(alpha: 0.14),
+                blurRadius: (8.0 * scale).clamp(3.0, 10.0),
+                offset: Offset(0, (3.0 * scale).clamp(1.0, 3.0)),
               ),
             ],
           ),
           child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -4019,9 +4159,10 @@ class _DineInScreenState extends State<DineInScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 14,
+                      fontSize: 13.5 * labelScale,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
+                      height: 1.15,
                     ),
                   ),
                   if (_openingTableId == table.id) ...[
@@ -4034,15 +4175,24 @@ class _DineInScreenState extends State<DineInScreen>
                         color: statusColor,
                       ),
                     ),
-                  ] else if (table.pax > 0) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      '${table.pax} Pax',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: statusColor,
+                  ] else ...[
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 7 * labelScale,
+                        vertical: 1.5 * labelScale,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        table.pax > 0 ? '$statusLabel • ${table.pax}' : statusLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5 * labelScale,
+                          fontWeight: FontWeight.w700,
+                          color: pillFg,
+                        ),
                       ),
                     ),
                   ],
@@ -6027,6 +6177,48 @@ class _FloorRefreshButtonState extends State<_FloorRefreshButton>
       },
     );
   }
+}
+
+class _ResolvedFloorTable {
+  final TableModel table;
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+
+  const _ResolvedFloorTable({
+    required this.table,
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+  });
+}
+
+/// Subtle proportional grid painter matching Floor Plan Editor Mode.
+class _FloorPlanGridPainter extends CustomPainter {
+  final double gridSize;
+
+  const _FloorPlanGridPainter({this.gridSize = 20.0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = const Color(0xFFF1F5F9)
+      ..strokeWidth = 1.0;
+
+    for (double x = 0; x <= size.width; x += gridSize) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
+    }
+
+    for (double y = 0; y <= size.height; y += gridSize) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FloorPlanGridPainter oldDelegate) =>
+      oldDelegate.gridSize != gridSize;
 }
 
 

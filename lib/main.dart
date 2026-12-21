@@ -80,7 +80,9 @@ Future<void> validateRestoredTerminalContext() async {
 
   final bizId = user.businessId.trim();
   if (bizId.isEmpty || savedTerminal.businessId.trim() != bizId) {
-    await TerminalService.instance.clearTerminal();
+    await TerminalService.instance.clearTerminal(
+      clearPersistent: !AppModeController.instance.isOfflineMode,
+    );
     TerminalService.instance.setStartupNotice(
       'Saved terminal did not match the signed-in business. Please choose a location and terminal.',
     );
@@ -98,7 +100,7 @@ Future<void> validateRestoredTerminalContext() async {
   );
 
   if (locRes.unauthorized) {
-    await TerminalService.instance.clearTerminal();
+    await TerminalService.instance.clearTerminal(clearPersistent: true);
     TerminalService.instance.setStartupNotice(
       locRes.message ??
           'Your branch access changed. Please select an authorized location and terminal.',
@@ -130,7 +132,7 @@ Future<void> validateRestoredTerminalContext() async {
   }
 
   if (matchedLoc == null) {
-    await TerminalService.instance.clearTerminal();
+    await TerminalService.instance.clearTerminal(clearPersistent: true);
     TerminalService.instance.setStartupNotice(
       locRes.locations.isEmpty
           ? 'No active branches are assigned to your account.'
@@ -166,7 +168,7 @@ Future<void> validateRestoredTerminalContext() async {
     if (matchedTerminal == null ||
         (matchedTerminal.locationId != null &&
             matchedTerminal.locationId != matchedLoc.id)) {
-      await TerminalService.instance.clearTerminal();
+      await TerminalService.instance.clearTerminal(clearPersistent: true);
       TerminalService.instance.setStartupNotice(
         'Terminal "${savedTerminal.terminalName}" is no longer active in ${matchedLoc.name}. Please choose a terminal.',
       );

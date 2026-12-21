@@ -342,10 +342,22 @@ class InMemoryProductCache implements ProductCache {
 
   @override
   Future<bool> retainOnly(String businessId, {int? locationId}) async {
-    final key = _scopeKey(businessId, locationId);
+    final biz = businessId.trim();
+    final explicitOrActiveLocId = (locationId != null && locationId >= 0)
+        ? locationId
+        : LocationService.instance.currentLocationId;
+    final filterByLoc =
+        explicitOrActiveLocId != null && explicitOrActiveLocId > 0;
     final before = _byScope.length;
-    _byScope.removeWhere((k, _) => k != key);
-    _stocksByScope.removeWhere((k, _) => k != key);
+    if (filterByLoc) {
+      final key = _scopeKey(biz, explicitOrActiveLocId);
+      _byScope.removeWhere((k, _) => k != key);
+      _stocksByScope.removeWhere((k, _) => k != key);
+    } else {
+      final prefix = '$biz:';
+      _byScope.removeWhere((k, _) => !k.startsWith(prefix));
+      _stocksByScope.removeWhere((k, _) => !k.startsWith(prefix));
+    }
     return _byScope.length < before;
   }
 

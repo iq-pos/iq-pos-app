@@ -62,6 +62,10 @@ class _MainScreenState extends State<MainScreen> {
   /// False → grid view  (icon only,    72 px wide)
   bool _isListView = true;
 
+  /// Incremented when switching Online -> Offline so DashboardScreen
+  /// reinitializes cleanly even if it is already selected.
+  int _modeRevision = 0;
+
   UserModel? _currentUser;
 
   @override
@@ -160,6 +164,17 @@ class _MainScreenState extends State<MainScreen> {
       unawaited(TodayReportBackgroundService.instance.clearAfterViewing());
     }
     setState(() => _selectedSection = section);
+  }
+
+  void _handleSwitchedToOffline() {
+    if (!mounted) return;
+    if (_selectedSection == PosSection.reports) {
+      unawaited(TodayReportBackgroundService.instance.clearAfterViewing());
+    }
+    setState(() {
+      _modeRevision++;
+      _selectedSection = PosSection.dashboard;
+    });
   }
 
   Future<void> _handleViewGeneratedTodayReport() async {
@@ -267,7 +282,10 @@ class _MainScreenState extends State<MainScreen> {
     switch (_selectedSection) {
       case PosSection.dashboard:
         // "New Order" on the dashboard jumps straight to Quick Sale.
-        return DashboardScreen(onNewOrder: () => _selectSection(PosSection.quickSale));
+        return DashboardScreen(
+          key: ValueKey('dashboard_$_modeRevision'),
+          onNewOrder: () => _selectSection(PosSection.quickSale),
+        );
       case PosSection.dineIn:
         // Both ordering screens are header-free — the sidebar is collapsed
         // from its own toggle rather than from inside the screen.
@@ -370,6 +388,7 @@ class _MainScreenState extends State<MainScreen> {
               AppHeader(
                 activeSection: _selectedSection,
                 onSectionSelected: _selectSection,
+                onSwitchedToOffline: _handleSwitchedToOffline,
               ),
               Expanded(
                 child: Row(
