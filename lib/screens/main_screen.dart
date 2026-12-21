@@ -6,6 +6,7 @@ import '../constants/app_constants.dart';
 import '../constants/pos_sections.dart';
 import '../models/user_model.dart';
 import '../models/business_module_config.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/business_module_service.dart';
@@ -18,6 +19,7 @@ import '../widgets/app_header.dart';
 import '../widgets/cash_float/close_shift_dialog.dart';
 import '../widgets/cash_float/drawer_status_pill.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
+import '../widgets/offline_module_restricted_card.dart';
 import '../widgets/sidebar_widget.dart';
 import '../widgets/today_report_notification_banner.dart';
 import '../screens/barcode_scanner_screen.dart';
@@ -278,7 +280,18 @@ class _MainScreenState extends State<MainScreen> {
     }).toList();
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(PosConnectionMode connectionMode) {
+    if (connectionMode == PosConnectionMode.offline &&
+        kOfflineRestrictedSections.contains(_selectedSection)) {
+      return OfflineModuleRestrictedCard(
+        moduleName: OfflineModuleRestrictedCard.labelForSection(_selectedSection),
+        moduleIcon: _selectedSection.icon,
+        onOpenOfflineHistory: () =>
+            _selectSection(PosSection.offlineSalesHistory),
+        onOpenQuickSale: () => _selectSection(PosSection.quickSale),
+      );
+    }
+
     switch (_selectedSection) {
       case PosSection.dashboard:
         // "New Order" on the dashboard jumps straight to Quick Sale.
@@ -306,7 +319,12 @@ class _MainScreenState extends State<MainScreen> {
       case PosSection.delivery:
         return DeliveryScreen(onMenuToggle: _toggleSidebar);
       case PosSection.viewOrders:
-        return ViewOrdersScreen(onMenuToggle: _toggleSidebar);
+        return ViewOrdersScreen(
+          onMenuToggle: _toggleSidebar,
+          onOpenOfflineHistory: () =>
+              _selectSection(PosSection.offlineSalesHistory),
+          onOpenQuickSale: () => _selectSection(PosSection.quickSale),
+        );
       case PosSection.salesHistory:
         return SalesHistoryScreen(
           onMenuToggle: _toggleSidebar,
@@ -423,7 +441,13 @@ class _MainScreenState extends State<MainScreen> {
                               );
                             },
                           ),
-                          Expanded(child: _buildContent()),
+                          Expanded(
+                            child: ValueListenableBuilder<PosConnectionMode>(
+                              valueListenable:
+                                  AppModeController.instance.modeNotifier,
+                              builder: (_, mode, _) => _buildContent(mode),
+                            ),
+                          ),
                         ],
                       ),
                     ),

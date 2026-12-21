@@ -621,9 +621,17 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      // Switched in place to Offline Mode, terminal & shift preserved, navigated to Dashboard!
+      // Switched in place to Offline Mode, terminal & shift preserved, navigated to Dashboard
+      // which now displays the Offline Mode restriction card.
       expect(AppModeController.instance.isOfflineMode, isTrue);
-      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.byKey(const Key('offline_module_restricted_view')), findsOneWidget);
+      expect(
+        find.text(
+          'The POS is currently offline. Please switch to Online Mode to access this module.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(DashboardScreen), findsNothing);
       expect(find.byType(QuickSaleScreen), findsNothing);
       expect(TerminalService.instance.current?.id, 201);
       expect(CashFloatService.instance.isOpen.value, isTrue);
@@ -647,6 +655,8 @@ void main() {
       expect(AppModeController.instance.isOnlineMode, isTrue);
       expect(TerminalService.instance.current?.id, 201);
       expect(find.byType(MainScreen), findsOneWidget);
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.byKey(const Key('offline_module_restricted_view')), findsNothing);
 
       // Keep MainScreen clean for teardown (avoid pending timers).
       await tester.pumpWidget(const SizedBox.shrink());

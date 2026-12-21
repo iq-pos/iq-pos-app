@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../constants/pos_sections.dart';
 import '../models/business_module_config.dart';
+import '../services/app_mode_controller.dart';
 import '../services/business_module_service.dart';
+import '../widgets/offline_module_restricted_card.dart';
 import '../widgets/smooth_sliding_toggle.dart';
 import 'kitchen_in_screen.dart';
 import 'kitchen_in_t_screen.dart';
@@ -22,10 +25,14 @@ enum ViewOrdersTab {
 /// under a common header with dedicated tabs, KDS Mode, ODS Mode, and Refresh buttons.
 class ViewOrdersScreen extends StatefulWidget {
   final VoidCallback? onMenuToggle;
+  final VoidCallback? onOpenOfflineHistory;
+  final VoidCallback? onOpenQuickSale;
 
   const ViewOrdersScreen({
     super.key,
     this.onMenuToggle,
+    this.onOpenOfflineHistory,
+    this.onOpenQuickSale,
   });
 
   @override
@@ -119,25 +126,45 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                 isSmartOrdering: isSmartOrdering,
               ),
               Expanded(
-                child: IndexedStack(
-                  index: _selectedTab.index,
-                  children: [
-                    KitchenInScreen(
-                      key: _kitchenInKey,
-                      onMenuToggle: widget.onMenuToggle,
-                      showTopBar: false,
-                    ),
-                    KitchenInTScreen(
-                      key: _kitchenInTKey,
-                      onMenuToggle: widget.onMenuToggle,
-                      showTopBar: false,
-                    ),
-                    SmartOrderingScreen(
-                      key: _smartOrderingKey,
-                      onMenuToggle: widget.onMenuToggle,
-                      showTopBar: false,
-                    ),
-                  ],
+                child: ValueListenableBuilder<PosConnectionMode>(
+                  valueListenable: AppModeController.instance.modeNotifier,
+                  builder: (_, mode, _) {
+                    if (mode == PosConnectionMode.offline) {
+                      final activeSection = switch (_selectedTab) {
+                        ViewOrdersTab.kitchenIn => PosSection.kitchenIn,
+                        ViewOrdersTab.kitchenInT => PosSection.kitchenInT,
+                        ViewOrdersTab.smartOrdering => PosSection.smartOrdering,
+                      };
+                      return OfflineModuleRestrictedCard(
+                        moduleName: OfflineModuleRestrictedCard.labelForSection(
+                          activeSection,
+                        ),
+                        moduleIcon: activeSection.icon,
+                        onOpenOfflineHistory: widget.onOpenOfflineHistory,
+                        onOpenQuickSale: widget.onOpenQuickSale,
+                      );
+                    }
+                    return IndexedStack(
+                      index: _selectedTab.index,
+                      children: [
+                        KitchenInScreen(
+                          key: _kitchenInKey,
+                          onMenuToggle: widget.onMenuToggle,
+                          showTopBar: false,
+                        ),
+                        KitchenInTScreen(
+                          key: _kitchenInTKey,
+                          onMenuToggle: widget.onMenuToggle,
+                          showTopBar: false,
+                        ),
+                        SmartOrderingScreen(
+                          key: _smartOrderingKey,
+                          onMenuToggle: widget.onMenuToggle,
+                          showTopBar: false,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
