@@ -27,16 +27,22 @@ class OrderReceiptDisplaySettings {
   final bool showUserRole;
   final bool showCustomerName;
   final bool showProductWithModifier;
+  final bool showProductTaxInSummary;
+  final bool productWiseTaxPrint;
 
   const OrderReceiptDisplaySettings({
     this.showUserName = false,
     this.showUserRole = false,
     this.showCustomerName = false,
     this.showProductWithModifier = false,
+    this.showProductTaxInSummary = false,
+    this.productWiseTaxPrint = false,
   });
 
   /// User Role can only appear alongside User Name.
   bool get effectiveShowUserRole => showUserName && showUserRole;
+  bool get effectiveShowProductTaxInSummary =>
+      showProductTaxInSummary || productWiseTaxPrint;
 }
 
 /// Local terminal configuration for thermal product labels (`30×50 mm` /
@@ -171,6 +177,10 @@ class SettingsService {
       'configured_receipt_show_customer_name';
   static const String prefReceiptShowProductWithModifierKey =
       'configured_receipt_show_product_with_modifier';
+  static const String prefReceiptShowProductTaxInSummaryKey =
+      'configured_receipt_show_product_tax_in_summary';
+  static const String prefReceiptProductWiseTaxPrintKey =
+      'configured_receipt_product_wise_tax_print';
 
   // ── Label Printing & Barcode Label Printing Configuration Keys (Local Only) ─
   static const String prefLabelShowModifiersKey =
@@ -229,6 +239,13 @@ class SettingsService {
       'configured_direct_close_ticket';
   static const String prefSyncedDirectCloseTicketKey =
       'synced_direct_close_ticket';
+  static const String prefAutoSwitchOnlineEnabledKey =
+      'offline_auto_switch_online_enabled';
+  static const String prefAutoSwitchOnlineIntervalSecondsKey =
+      'offline_auto_switch_online_interval_seconds';
+  static const int defaultAutoSwitchOnlineIntervalSeconds = 30;
+  static const int minAutoSwitchOnlineIntervalSeconds = 10;
+  static const int maxAutoSwitchOnlineIntervalSeconds = 300;
 
   int _cachedPointsValue = defaultPointsValue;
   double _cachedPointsMinOrderAmount = defaultPointsMinOrderAmount;
@@ -238,6 +255,9 @@ class SettingsService {
   bool _cachedSalesCommissionEnabled = false;
   int _cachedKdsSyncWindowMinutes = 15;
   bool _cachedDirectCloseTicket = true;
+  bool _cachedAutoSwitchOnlineEnabled = false;
+  int _cachedAutoSwitchOnlineIntervalSeconds =
+      defaultAutoSwitchOnlineIntervalSeconds;
   int get cachedPointsValue => _cachedPointsValue;
   double get cachedPointsMinOrderAmount => _cachedPointsMinOrderAmount;
   double get cachedPointsRedeemAmount => _cachedPointsRedeemAmount;
@@ -246,6 +266,9 @@ class SettingsService {
   bool get cachedSalesCommissionEnabled => _cachedSalesCommissionEnabled;
   int get cachedKdsSyncWindowMinutes => _cachedKdsSyncWindowMinutes;
   bool get cachedDirectCloseTicket => _cachedDirectCloseTicket;
+  bool get cachedAutoSwitchOnlineEnabled => _cachedAutoSwitchOnlineEnabled;
+  int get cachedAutoSwitchOnlineIntervalSeconds =>
+      _cachedAutoSwitchOnlineIntervalSeconds;
 
   // ── SQLite DB for local persistent settings ───────────────────────
   static Database? _sqliteDb;
@@ -1228,6 +1251,92 @@ class SettingsService {
         ).timeout(const Duration(seconds: 5));
       } catch (_) {}
     }
+    return true;
+  }
+
+  /// Gets whether automatic Offline -> Online mode switching is enabled (default false).
+  Future<bool> getAutoSwitchOnlineEnabled() async {
+    final sqliteVal = await _getSqliteValue(prefAutoSwitchOnlineEnabledKey);
+    if (sqliteVal != null) {
+      final parsed = sqliteVal.trim().toLowerCase() == 'true' ||
+          sqliteVal.trim() == '1';
+      _cachedAutoSwitchOnlineEnabled = parsed;
+      return parsed;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getBool(prefAutoSwitchOnlineEnabledKey);
+      if (val != null) {
+        _cachedAutoSwitchOnlineEnabled = val;
+        return val;
+      }
+    } catch (_) {}
+    _cachedAutoSwitchOnlineEnabled = false;
+    return false;
+  }
+
+  /// Persists whether automatic Offline -> Online mode switching is enabled locally.
+  Future<bool> setAutoSwitchOnlineEnabled(bool enabled) async {
+    _cachedAutoSwitchOnlineEnabled = enabled;
+    await _setSqliteValue(
+      prefAutoSwitchOnlineEnabledKey,
+      enabled ? 'true' : 'false',
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(prefAutoSwitchOnlineEnabledKey, enabled);
+    } catch (_) {}
+    return true;
+  }
+
+  /// Gets the automatic Offline -> Online health-check interval in seconds
+  /// (clamped to `10..300`, default `30`).
+  Future<int> getAutoSwitchOnlineIntervalSeconds() async {
+    final sqliteVal =
+        await _getSqliteValue(prefAutoSwitchOnlineIntervalSecondsKey);
+    if (sqliteVal != null) {
+      final parsed = int.tryParse(sqliteVal.trim());
+      if (parsed != null) {
+        final safe = parsed.clamp(
+          minAutoSwitchOnlineIntervalSeconds,
+          maxAutoSwitchOnlineIntervalSeconds,
+        );
+        _cachedAutoSwitchOnlineIntervalSeconds = safe;
+        return safe;
+      }
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getInt(prefAutoSwitchOnlineIntervalSecondsKey);
+      if (val != null) {
+        final safe = val.clamp(
+          minAutoSwitchOnlineIntervalSeconds,
+          maxAutoSwitchOnlineIntervalSeconds,
+        );
+        _cachedAutoSwitchOnlineIntervalSeconds = safe;
+        return safe;
+      }
+    } catch (_) {}
+    _cachedAutoSwitchOnlineIntervalSeconds =
+        defaultAutoSwitchOnlineIntervalSeconds;
+    return defaultAutoSwitchOnlineIntervalSeconds;
+  }
+
+  /// Persists the automatic Offline -> Online check interval in seconds locally.
+  Future<bool> setAutoSwitchOnlineIntervalSeconds(int seconds) async {
+    final safe = seconds.clamp(
+      minAutoSwitchOnlineIntervalSeconds,
+      maxAutoSwitchOnlineIntervalSeconds,
+    );
+    _cachedAutoSwitchOnlineIntervalSeconds = safe;
+    await _setSqliteValue(
+      prefAutoSwitchOnlineIntervalSecondsKey,
+      safe.toString(),
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(prefAutoSwitchOnlineIntervalSecondsKey, safe);
+    } catch (_) {}
     return true;
   }
 
@@ -3917,11 +4026,21 @@ class SettingsService {
       'receipt_show_product_with_modifier',
       prefReceiptShowProductWithModifierKey,
     );
+    final showProductTaxInSummary = await _readLocalBool(
+      'receipt_show_product_tax_in_summary',
+      prefReceiptShowProductTaxInSummaryKey,
+    );
+    final productWiseTaxPrint = await _readLocalBool(
+      'receipt_product_wise_tax_print',
+      prefReceiptProductWiseTaxPrintKey,
+    );
     return OrderReceiptDisplaySettings(
       showUserName: showUserName,
       showUserRole: showUserName && rawShowRole,
       showCustomerName: showCustomerName,
       showProductWithModifier: showProductWithModifier,
+      showProductTaxInSummary: showProductTaxInSummary,
+      productWiseTaxPrint: productWiseTaxPrint,
     );
   }
 
@@ -3931,6 +4050,8 @@ class SettingsService {
     required bool showUserRole,
     required bool showCustomerName,
     bool? showProductWithModifier,
+    bool? showProductTaxInSummary,
+    bool? productWiseTaxPrint,
   }) async {
     final effectiveRole = showUserName && showUserRole;
     SharedPreferences? prefs;
@@ -3962,6 +4083,22 @@ class SettingsService {
         'receipt_show_product_with_modifier',
         prefReceiptShowProductWithModifierKey,
         showProductWithModifier,
+      );
+    }
+    if (showProductTaxInSummary != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_show_product_tax_in_summary',
+        prefReceiptShowProductTaxInSummaryKey,
+        showProductTaxInSummary,
+      );
+    }
+    if (productWiseTaxPrint != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_product_wise_tax_print',
+        prefReceiptProductWiseTaxPrintKey,
+        productWiseTaxPrint,
       );
     }
     syncRevision.value++;

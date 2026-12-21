@@ -23,6 +23,7 @@ import 'services/business_module_service.dart';
 import 'services/license_reminder_service.dart';
 import 'services/location_service.dart';
 import 'services/image_sync_service.dart';
+import 'services/offline_sync_service.dart';
 import 'services/session.dart';
 import 'services/startup_license_service.dart';
 import 'services/terminal_service.dart';
@@ -34,6 +35,7 @@ void main() async {
   // so cached product images load directly from Android storage with zero network calls.
   await ImageSyncService.instance.initialize();
   await AppModeController.instance.init();
+  unawaited(OfflineSyncService.instance.configureAutoSwitchOnline());
   unawaited(OrderSqlite.instance.refreshAppModeQueueCounts());
 
   // Automatically detect and initialize supported built-in printers (SUNMI, iMin, PAX)

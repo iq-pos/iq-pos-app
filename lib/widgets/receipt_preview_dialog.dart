@@ -279,6 +279,8 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
         showCustomerDetailsOnReceipt: _receiptDisplay.showCustomerName,
         receiptUserName: _loggedInUserName,
         receiptUserRole: _loggedInUserRole,
+        showProductTaxInSummary: _receiptDisplay.showProductTaxInSummary,
+        productWiseTaxPrint: _receiptDisplay.productWiseTaxPrint,
       );
 
       final result = await PrinterService.instance.printReceipt(receipt);
@@ -363,6 +365,8 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
             showCustomerDetailsOnReceipt: _receiptDisplay.showCustomerName,
             receiptUserName: _loggedInUserName,
             receiptUserRole: _loggedInUserRole,
+            showProductTaxInSummary: _receiptDisplay.showProductTaxInSummary,
+            productWiseTaxPrint: _receiptDisplay.productWiseTaxPrint,
           );
     final previewUserLine =
         previewReceiptData != null ? formatReceiptUserLine(previewReceiptData) : null;
@@ -735,6 +739,11 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                         ],
                         for (final m in item.selectedModifiers)
                           _subLine(m.name),
+                        if (_receiptDisplay.productWiseTaxPrint &&
+                            item.shouldShowProductTax)
+                          _subLine(
+                            'Product Tax – ${formatCurrency(item.productTaxAmount)}',
+                          ),
                       ],
 
                       _sep(),
@@ -742,17 +751,16 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                       if (!order.hasCoupon) ...[
                         _totalRow('Subtotal', formatCurrency(order.subtotal)),
 
-                        if (taxVal > 0 || order.hasProductWiseTax)
-                          if (order.hasDetailedTaxBreakdown)
-                            for (final t in order.taxBreakdown)
-                              _totalRow(t.displayLabel, '+ ${formatCurrency(t.taxAmount)}')
-                          else
-                            _totalRow(
-                              order.taxPercentage != null && order.taxPercentage != 0
-                                  ? 'Tax (${jsNumberToString(order.taxPercentage!)}%)'
-                                  : 'Tax',
-                              '+ ${formatCurrency(taxVal)}',
-                            ),
+                        for (final row in order.summaryTaxDisplayRows(
+                          consolidateProductTax:
+                              _receiptDisplay.effectiveShowProductTaxInSummary,
+                          fallbackTaxLabel: order.taxPercentage != null &&
+                                  order.taxPercentage != 0
+                              ? 'Tax (${jsNumberToString(order.taxPercentage!)}%)'
+                              : 'Tax',
+                          fallbackItems: items,
+                        ))
+                          _totalRow(row.label, '+ ${formatCurrency(row.amount)}'),
 
                         if (discVal > 0)
                           _totalRow('Discount', '− ${formatCurrency(discVal)}'),
@@ -1088,12 +1096,12 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
       for (final c in beforeCoupons) buildCouponEntryRow(c),
       if ((discVal > 0 || beforeCoupons.isNotEmpty) && order.subtotal != null)
         _totalRow('Taxable Subtotal', formatCurrency(taxableSubtotal)),
-      if (taxVal > 0 || order.hasProductWiseTax)
-        if (order.hasDetailedTaxBreakdown)
-          for (final t in order.taxBreakdown)
-            _totalRow(t.displayLabel, '+ ${formatCurrency(t.taxAmount)}')
-        else
-          _totalRow(taxLabel, '+ ${formatCurrency(taxVal)}'),
+      for (final row in order.summaryTaxDisplayRows(
+        consolidateProductTax: _receiptDisplay.effectiveShowProductTaxInSummary,
+        fallbackTaxLabel: taxLabel,
+        fallbackItems: _items,
+      ))
+        _totalRow(row.label, '+ ${formatCurrency(row.amount)}'),
       if (afterCoupons.isNotEmpty) ...[
         if (order.subtotal != null)
           _totalRow('Total Incl. GST', formatCurrency(totalInclGst)),

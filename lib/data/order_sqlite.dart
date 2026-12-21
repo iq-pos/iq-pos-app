@@ -1057,15 +1057,26 @@ class OrderSqlite {
     await open();
     final db = _db;
     if (db == null) {
-      int p = 0, f = 0, o = 0;
+      int p = 0, f = 0, o = 0, oos = 0;
       for (final m in _memoryOrders.values) {
         if (businessId != null && businessId.isNotEmpty && (m['business_id']?.toString() ?? '') != businessId) continue;
         final st = m['sync_status']?.toString() ?? 'synced';
         if (st == 'pending' || st == 'syncing') p++;
         if (st == 'failed') f++;
-        if (st == 'omitted_table_occupied' || st == 'omitted_subterminal_modified') o++;
+        if (st == 'out_of_stock') oos++;
+        if (st == 'omitted_table_occupied' ||
+            st == 'omitted_subterminal_modified' ||
+            st == 'omitted_order_closed') {
+          o++;
+        }
       }
-      return {'pending': p, 'failed': f, 'omitted': o, 'total': p + f};
+      return {
+        'pending': p,
+        'failed': f,
+        'out_of_stock': oos,
+        'omitted': o,
+        'total': p + f + oos,
+      };
     }
 
     final hasBiz = businessId != null && businessId.trim().isNotEmpty;
@@ -1075,14 +1086,22 @@ class OrderSqlite {
       SELECT
         SUM(CASE WHEN sync_status IN ('pending', 'syncing') THEN 1 ELSE 0 END) AS pending_cnt,
         SUM(CASE WHEN sync_status = 'failed' THEN 1 ELSE 0 END) AS failed_cnt,
-        SUM(CASE WHEN sync_status IN ('omitted_table_occupied', 'omitted_subterminal_modified') THEN 1 ELSE 0 END) AS omitted_cnt
+        SUM(CASE WHEN sync_status = 'out_of_stock' THEN 1 ELSE 0 END) AS out_of_stock_cnt,
+        SUM(CASE WHEN sync_status IN ('omitted_table_occupied', 'omitted_subterminal_modified', 'omitted_order_closed') THEN 1 ELSE 0 END) AS omitted_cnt
       FROM orders
       $whereSql
     ''', args);
     final pending = (rows.first['pending_cnt'] as num?)?.toInt() ?? 0;
     final failed = (rows.first['failed_cnt'] as num?)?.toInt() ?? 0;
+    final outOfStock = (rows.first['out_of_stock_cnt'] as num?)?.toInt() ?? 0;
     final omitted = (rows.first['omitted_cnt'] as num?)?.toInt() ?? 0;
-    return {'pending': pending, 'failed': failed, 'omitted': omitted, 'total': pending + failed};
+    return {
+      'pending': pending,
+      'failed': failed,
+      'out_of_stock': outOfStock,
+      'omitted': omitted,
+      'total': pending + failed + outOfStock,
+    };
   }
 
   Future<Map<String, int>> refreshAppModeQueueCounts({String? businessId}) async {
@@ -1091,6 +1110,7 @@ class OrderSqlite {
       pending: counts['pending'] ?? 0,
       omitted: counts['omitted'] ?? 0,
       failed: counts['failed'] ?? 0,
+      outOfStock: counts['out_of_stock'] ?? 0,
     );
     return counts;
   }
@@ -1160,7 +1180,7 @@ class OrderSqlite {
     return out;
   }
 
-  /// Marks specific orders as syncing / failed / omitted_table_occupied without deleting them.
+  /// Marks specific orders as syncing / failed / out_of_stock / omitted without deleting them.
   Future<void> updateOrderSyncOutcome({
     required String clientOrderUuid,
     required String syncStatus,
@@ -1168,6 +1188,7 @@ class OrderSqlite {
     String? serverOrderNumber,
     String? syncError,
     String? businessId,
+    Map<String, dynamic>? payloadPatch,
   }) async {
     await open();
     final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -1176,12 +1197,48 @@ class OrderSqlite {
         entry.value['sync_status'] = syncStatus;
         if (serverOrderId != null) entry.value['server_order_id'] = serverOrderId;
         if (syncError != null) entry.value['sync_error'] = syncError;
+        if (payloadPatch != null) {
+          payloadPatch.forEach((k, v) {
+            if (v == null) {
+              entry.value.remove(k);
+            } else {
+              entry.value[k] = v;
+            }
+          });
+        }
       }
     }
 
     final db = _db;
     if (db != null) {
       await db.transaction((txn) async {
+        String? updatedOrderPayload;
+        if (payloadPatch != null) {
+          final existingRows = await txn.query(
+            'orders',
+            columns: ['payload'],
+            where: 'client_order_uuid = ?',
+            whereArgs: [clientOrderUuid],
+            limit: 1,
+          );
+          if (existingRows.isNotEmpty && existingRows.first['payload'] != null) {
+            try {
+              final pMap = Map<String, dynamic>.from(
+                jsonDecode(existingRows.first['payload'] as String) as Map,
+              );
+              pMap['sync_status'] = syncStatus;
+              if (syncError != null) pMap['sync_error'] = syncError;
+              payloadPatch.forEach((k, v) {
+                if (v == null) {
+                  pMap.remove(k);
+                } else {
+                  pMap[k] = v;
+                }
+              });
+              updatedOrderPayload = jsonEncode(pMap);
+            } catch (_) {}
+          }
+        }
         await txn.update(
           'orders',
           {
@@ -1189,6 +1246,7 @@ class OrderSqlite {
             if (serverOrderId != null) 'server_order_id': serverOrderId,
             if (serverOrderNumber != null) 'order_number': serverOrderNumber,
             'sync_error': syncError,
+            if (updatedOrderPayload != null) 'payload': updatedOrderPayload,
             'updated_at': nowIso,
           },
           where: 'client_order_uuid = ?',
@@ -1210,6 +1268,137 @@ class OrderSqlite {
             'sync_status': syncStatus,
             if (serverOrderId != null) 'server_order_id': serverOrderId,
             if (serverOrderNumber != null) 'order_number': serverOrderNumber,
+            'updated_at': nowIso,
+          },
+          where: 'client_order_uuid = ?',
+          whereArgs: [clientOrderUuid],
+        );
+      });
+    }
+    await refreshAppModeQueueCounts(businessId: businessId);
+  }
+
+  /// Persists an updated Out-of-Stock order after the user removes unavailable items and
+  /// recalculates totals, resetting it to `pending` for retry synchronization.
+  Future<void> updateOfflineOrderAfterItemRemoval({
+    required String clientOrderUuid,
+    required Map<String, dynamic> updatedOrder,
+    String? businessId,
+  }) async {
+    await open();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final cleanOrder = Map<String, dynamic>.from(updatedOrder);
+    cleanOrder['client_order_uuid'] = clientOrderUuid;
+    cleanOrder['sync_status'] = 'pending';
+    cleanOrder.remove('sync_error');
+    cleanOrder.remove('insufficient_items');
+    cleanOrder['updated_at'] = nowIso;
+
+    for (final entry in _memoryOrders.entries) {
+      if (entry.value['client_order_uuid']?.toString() == clientOrderUuid) {
+        _memoryOrders[entry.key] = Map<String, dynamic>.from(cleanOrder);
+      }
+    }
+
+    final db = _db;
+    if (db != null) {
+      await db.transaction((txn) async {
+        final existingQueueRows = await txn.query(
+          'offline_sync_queue',
+          columns: ['payload'],
+          where: 'client_uuid = ?',
+          whereArgs: [clientOrderUuid],
+          limit: 1,
+        );
+        final queueMap = existingQueueRows.isNotEmpty &&
+                existingQueueRows.first['payload'] != null
+            ? Map<String, dynamic>.from(
+                jsonDecode(existingQueueRows.first['payload'] as String) as Map,
+              )
+            : Map<String, dynamic>.from(cleanOrder);
+        for (final k in const [
+          'items',
+          'offline_added_items',
+          'subtotal',
+          'discount_type',
+          'discount_value',
+          'discount_amount',
+          'coupons',
+          'applied_coupons',
+          'applied_coupon_id',
+          'applied_coupon_code',
+          'coupon_discount_amount',
+          'coupon_before_gst_amount',
+          'coupon_after_gst_amount',
+          'coupon_deduction_mode',
+          'remove_coupon',
+          'tax_percentage',
+          'tax_amount',
+          'tax_group_id',
+          'tax_group_name',
+          'tax_breakdown',
+          'product_based_tax_enabled',
+          'round_off_enabled',
+          'round_off_type',
+          'round_off_value',
+          'original_amount',
+          'round_off_amount',
+          'payable_amount',
+          'grand_total',
+          'total_amount',
+          'payments',
+          'split_payments',
+        ]) {
+          if (cleanOrder.containsKey(k)) {
+            queueMap[k] = cleanOrder[k];
+          } else {
+            queueMap.remove(k);
+          }
+        }
+        queueMap['sync_status'] = 'pending';
+        queueMap.remove('sync_error');
+        queueMap.remove('insufficient_items');
+        queueMap['updated_at'] = nowIso;
+
+        final encodedOrder = jsonEncode(cleanOrder);
+        final encodedQueue = jsonEncode(queueMap);
+
+        await txn.update(
+          'orders',
+          {
+            'subtotal': AppConstants.parseDouble(cleanOrder['subtotal']),
+            'tax_amount': cleanOrder['tax_amount'] != null
+                ? AppConstants.parseDouble(cleanOrder['tax_amount'])
+                : null,
+            'grand_total': AppConstants.parseDouble(cleanOrder['grand_total']),
+            'offline_added_items': cleanOrder['offline_added_items'] != null
+                ? jsonEncode(cleanOrder['offline_added_items'])
+                : null,
+            'sync_status': 'pending',
+            'sync_error': null,
+            'payload': encodedOrder,
+            'updated_at': nowIso,
+          },
+          where: 'client_order_uuid = ?',
+          whereArgs: [clientOrderUuid],
+        );
+
+        await txn.update(
+          'offline_sync_queue',
+          {
+            'status': 'pending',
+            'last_error': null,
+            'payload': encodedQueue,
+          },
+          where: 'client_uuid = ?',
+          whereArgs: [clientOrderUuid],
+        );
+
+        await txn.update(
+          'kitchen_tickets',
+          {
+            'items_json': jsonEncode(cleanOrder['items'] ?? const []),
+            'sync_status': 'pending',
             'updated_at': nowIso,
           },
           where: 'client_order_uuid = ?',

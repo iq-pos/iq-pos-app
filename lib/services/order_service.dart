@@ -9,6 +9,7 @@ import '../state/product_catalog.dart';
 import '../state/stock_store.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/kitchen_delta.dart';
+import '../utils/order_pricing.dart';
 import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'cash_float_service.dart';
@@ -1066,7 +1067,13 @@ class OrderService {
           .timeout(const Duration(seconds: 15));
       final body = ApiErrorHelper.fromHttpResponse(response);
       if (body['success'] == true) {
-        await OrderSqlite.instance.updateOrderStatus(orderId, newStatus, pax: pax);
+        if (body['order'] is Map) {
+          await OrderSqlite.instance.saveOrderFromMap(
+            Map<String, dynamic>.from(body['order'] as Map),
+          );
+        } else {
+          await OrderSqlite.instance.updateOrderStatus(orderId, newStatus, pax: pax);
+        }
         if (body['updated_stocks'] != null) {
           await StockStore.instance.applyServerUpdatedStocks(
             body['updated_stocks'],
@@ -1353,21 +1360,90 @@ class OrderService {
   static String _canonicalItemKey(Map it) {
     final pid = AppConstants.parseInt(it['product_id']);
     final vid = AppConstants.parseInt(it['variation_id']);
-    final pName = (it['product_name'] ?? '').toString().trim().toLowerCase();
-    final price = AppConstants.parseDouble(it['price']).toStringAsFixed(2);
+    final qty = AppConstants.parseInt(it['quantity'], 1);
+    final rawPrice = AppConstants.parseDouble(it['price']);
+    final rawTotal = AppConstants.parseDouble(it['total']);
+    final effectivePrice = (rawPrice > 0 || rawTotal <= 0)
+        ? rawPrice
+        : (rawTotal / (qty > 0 ? qty : 1));
+    final price = effectivePrice.toStringAsFixed(2);
     final notes = (it['notes'] ?? '').toString().trim();
+
     final rawMods = it['modifiers'] is List ? (it['modifiers'] as List) : const [];
     final modSigs = rawMods
         .whereType<Map>()
         .map((m) {
-          final mid = m['modifier_id'] ?? m['id'] ?? '';
-          final mname = (m['modifier_name'] ?? m['name'] ?? '').toString().trim().toLowerCase();
-          final mq = AppConstants.parseInt(m['quantity'], 1);
-          return '$mid:$mname:${mq < 1 ? 1 : mq}';
+          final incPid = AppConstants.parseInt(
+            m['included_product_id'] ?? m['includedProductId'],
+          );
+          final incName = (m['included_product_name'] ??
+                  m['includedProductName'] ??
+                  '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final mid = AppConstants.parseInt(m['modifier_id'] ?? m['id']);
+          final mname = (m['modifier_name'] ?? m['name'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final mq = AppConstants.parseInt(
+            m['per_unit_quantity'] ?? m['quantity'],
+            1,
+          );
+          final mPrice = AppConstants.parseDouble(
+            m['unit_price'] ?? m['unitPrice'] ?? m['price'],
+          ).toStringAsFixed(2);
+          return '$incPid:$incName:$mid:$mname:${mq < 1 ? 1 : mq}:$mPrice';
         })
         .toList()
       ..sort();
-    return '$pid|$vid|$pName|$price|$notes|${modSigs.join(',')}';
+
+    final rawCombo = it['combo_selections'] is List
+        ? (it['combo_selections'] as List)
+        : (it['combo_items'] is List ? (it['combo_items'] as List) : const []);
+    final comboSigs = rawCombo
+        .whereType<Map>()
+        .map((c) {
+          final cid = AppConstants.parseInt(
+            c['included_product_id'] ?? c['product_id'] ?? c['id'],
+          );
+          final cname = (c['name'] ?? c['included_product_name'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          return cid > 0 ? '$cid' : cname;
+        })
+        .where((s) => s.isNotEmpty)
+        .toList()
+      ..sort();
+
+    // Fall back to sub-lines from product_name only when structured lists are empty.
+    var subSig = modSigs.join(',');
+    if (subSig.isEmpty) {
+      final lines = (it['product_name'] ?? '')
+          .toString()
+          .replaceAll('\r\n', '\n')
+          .replaceAll('\r', '\n')
+          .split('\n')
+          .skip(1)
+          .map((l) => l.trim().toLowerCase())
+          .where((l) => l.isNotEmpty)
+          .toList()
+        ..sort();
+      subSig = lines.join(',');
+    }
+
+    if (pid > 0) {
+      return '$pid|v:$vid|p:$price|n:$notes|m:$subSig|c:${comboSigs.join(',')}';
+    }
+    final firstLine = (it['product_name'] ?? '')
+        .toString()
+        .split('\n')
+        .first
+        .trim()
+        .toLowerCase();
+    return 'name:$firstLine|v:$vid|p:$price|n:$notes|m:$subSig|c:${comboSigs.join(',')}';
   }
 
   static Map<String, int> _trackedItemScopeQtyMap(dynamic itemsRaw) {
@@ -1404,6 +1480,329 @@ class OrderService {
       byScopeKey[key] = (byScopeKey[key] ?? 0) + qty;
     }
     return byScopeKey;
+  }
+
+  static List<Map<String, dynamic>> computeOfflineAddedItemsPublic(
+    dynamic baseItemsRaw,
+    List<Map<String, dynamic>> currentItems,
+  ) =>
+      _computeOfflineAddedItems(baseItemsRaw, currentItems);
+
+  /// Recalculates quantities, line totals, discounts, coupons, taxes (overall,
+  /// tax group, and product-based taxes), round-off, and grand total after
+  /// removing unavailable products from an affected offline order.
+  static Future<Map<String, dynamic>> recalculateOfflineOrder({
+    required Map<String, dynamic> order,
+    required List<Map<String, dynamic>> nextItems,
+  }) async {
+    double round2(double v) => double.parse(v.toStringAsFixed(2));
+    final updatedOrder = Map<String, dynamic>.from(order);
+    final sanitizedItems = <Map<String, dynamic>>[];
+    double subtotal = 0.0;
+    int totalQuantity = 0;
+
+    for (final raw in nextItems) {
+      final qty = AppConstants.parseInt(raw['quantity'], 1);
+      if (qty <= 0) continue;
+      final rawPrice = AppConstants.parseDouble(raw['price']);
+      final rawTotal = AppConstants.parseDouble(raw['total']);
+      final unitPrice = (rawPrice > 0 || rawTotal <= 0)
+          ? rawPrice
+          : round2(rawTotal / qty);
+      final lineSub = round2(unitPrice * qty);
+      subtotal = round2(subtotal + lineSub);
+      totalQuantity += qty;
+
+      final copy = Map<String, dynamic>.from(raw);
+      copy['quantity'] = qty;
+      copy['price'] = unitPrice;
+      copy['total'] = lineSub;
+      sanitizedItems.add(copy);
+    }
+
+    final discType =
+        (order['discount_type']?.toString() ?? 'none').trim().toLowerCase();
+    final discVal = AppConstants.parseDouble(order['discount_value']);
+    double? normDiscOverride;
+    if (discType == 'none' &&
+        AppConstants.parseDouble(order['discount_amount']) > 0 &&
+        AppConstants.parseDouble(order['subtotal']) > 0) {
+      final oldSub = AppConstants.parseDouble(order['subtotal']);
+      final oldDisc = AppConstants.parseDouble(order['discount_amount']);
+      normDiscOverride = round2((oldDisc * (subtotal / oldSub)).clamp(0.0, subtotal));
+    }
+    final normDiscOverrideToUse = normDiscOverride;
+    final settingsTaxPct = await SettingsService.instance.getTaxPercentage();
+    final taxPct = order['tax_percentage'] != null
+        ? AppConstants.parseDouble(order['tax_percentage'], settingsTaxPct)
+        : settingsTaxPct;
+
+    final rawTaxGroupId = order['tax_group_id'] != null
+        ? AppConstants.parseInt(order['tax_group_id'])
+        : 0;
+    TaxGroupModel? matchedTaxGroup;
+    if (rawTaxGroupId > 0) {
+      for (final g in SettingsService.instance.cachedTaxGroups) {
+        if (g.id == rawTaxGroupId) {
+          matchedTaxGroup = g;
+          break;
+        }
+      }
+      if (matchedTaxGroup == null) {
+        final orderTb = OrderTaxBreakdownItem.parseList(order['tax_breakdown']);
+        final groupTaxes = orderTb
+            .where((t) => t.taxSource != 'product_wise')
+            .map((t) => TaxItemModel(
+                  id: t.taxId ?? 0,
+                  name: t.name,
+                  percentage: t.percentage,
+                  status: 'Active',
+                ))
+            .toList();
+        if (groupTaxes.isNotEmpty) {
+          matchedTaxGroup = TaxGroupModel(
+            id: rawTaxGroupId,
+            name: order['tax_group_name']?.toString() ?? 'Tax Group',
+            status: 'Active',
+            taxes: groupTaxes,
+            totalPercentage: groupTaxes.fold(0.0, (s, t) => s + t.percentage),
+          );
+        }
+      }
+    }
+
+    final pTaxEnabled = order['product_based_tax_enabled'] == true ||
+        order['product_based_tax_enabled'] == 1 ||
+        SettingsService.instance.productBasedTaxEnabledSync ||
+        sanitizedItems.any(
+          (it) => ItemTaxBreakdown.tryParse(it['tax_breakdown'])?.source == 'product_wise',
+        );
+
+    final availTaxes = SettingsService.instance.cachedTaxes;
+    final availGroups = SettingsService.instance.cachedTaxGroups;
+
+    final pricingItems = <OrderPricingItem>[];
+    for (final it in sanitizedItems) {
+      final lineSub = AppConstants.parseDouble(it['total']);
+      final snap = ItemTaxBreakdown.tryParse(it['tax_breakdown']);
+      if (snap != null &&
+          snap.source == 'product_wise' &&
+          snap.productTaxEnabled) {
+        final totalRate = snap.productTaxPercentage ??
+            snap.taxes.fold<double>(0.0, (s, c) => s + c.percentage);
+        pricingItems.add(
+          OrderPricingItem(
+            productId: AppConstants.parseInt(it['product_id']) > 0
+                ? AppConstants.parseInt(it['product_id'])
+                : null,
+            lineSubtotal: lineSub,
+            productTaxEnabled: true,
+            productTaxType: snap.productTaxType,
+            productTaxId: snap.productTaxId,
+            productTaxGroupId: snap.productTaxGroupId,
+            productTaxName: snap.productTaxName,
+            productTaxPercentage: totalRate,
+            productTaxComponents: snap.taxes
+                .map(
+                  (t) => TaxItemModel(
+                    id: t.taxId ?? 0,
+                    name: t.name,
+                    percentage: t.percentage,
+                    status: 'Active',
+                  ),
+                )
+                .toList(),
+          ),
+        );
+      } else {
+        final pid = AppConstants.parseInt(it['product_id']);
+        final prod = pid > 0 ? ProductCatalog.instance.findById(pid) : null;
+        if (prod != null) {
+          pricingItems.add(
+            OrderPricingItem.fromProduct(
+              prod,
+              lineSubtotal: lineSub,
+              productBasedTaxEnabled: pTaxEnabled,
+              availableTaxes: availTaxes,
+              availableTaxGroups: availGroups,
+            ),
+          );
+        } else {
+          pricingItems.add(
+            OrderPricingItem(
+              productId: pid > 0 ? pid : null,
+              lineSubtotal: lineSub,
+            ),
+          );
+        }
+      }
+    }
+
+    // Re-evaluate coupons proportionally/locally against updated subtotal & quantity.
+    final rawCouponEntries = AppliedCouponEntry.listFromOrderMap({
+      ...order,
+      'applied_coupons': order['applied_coupons'] ?? order['coupons'],
+    });
+    final validCoupons = <AppliedCouponEntry>[];
+    if (rawCouponEntries.isNotEmpty && subtotal > 0) {
+      final bizId = order['business_id']?.toString().trim() ?? '';
+      final locId = order['location_id'] != null
+          ? AppConstants.parseInt(order['location_id'])
+          : 0;
+      final cachedRaw = (bizId.isNotEmpty && locId > 0)
+          ? await OrderSqlite.instance.getCachedCoupons(
+              businessId: bizId,
+              locationId: locId,
+            )
+          : const <Map<String, dynamic>>[];
+      final cachedByCode = <String, CouponModel>{};
+      final cachedById = <int, CouponModel>{};
+      for (final r in cachedRaw) {
+        final cm = CouponModel.fromJson(r);
+        if (cm.couponCode.isNotEmpty) {
+          cachedByCode[cm.couponCode.trim().toUpperCase()] = cm;
+        }
+        if (cm.id > 0) cachedById[cm.id] = cm;
+      }
+      for (final entry in rawCouponEntries) {
+        final couponObj = cachedById[entry.coupon.id] ??
+            cachedByCode[entry.coupon.couponCode.trim().toUpperCase()] ??
+            entry.coupon;
+        final val = OrderPricing.validateCouponLocally(
+          coupon: couponObj,
+          subtotal: subtotal,
+          totalQuantity: totalQuantity,
+          normalDiscountType: discType,
+          normalDiscountValue: discVal,
+          normalDiscountAmountOverride: normDiscOverrideToUse,
+          existingCoupons: validCoupons,
+          targetQuantity: entry.quantity,
+          taxPercentage: taxPct,
+          taxGroup: matchedTaxGroup,
+          items: pricingItems,
+          productBasedTaxEnabled: pTaxEnabled,
+        );
+        final cDisc = val.couponDiscountAmount ?? 0.0;
+        if (val.ok && cDisc > 0) {
+          final qty = entry.quantity < 1 ? 1 : entry.quantity;
+          final unitDisc = qty > 0
+              ? double.parse((cDisc / qty).toStringAsFixed(2))
+              : cDisc;
+          validCoupons.add(
+            AppliedCouponEntry(
+              coupon: couponObj,
+              quantity: qty,
+              unitDiscountAmountOverride: unitDisc,
+              actualDiscountAmountOverride: cDisc,
+            ),
+          );
+        }
+      }
+    }
+
+    final roEnabled =
+        order['round_off_enabled'] == 1 || order['round_off_enabled'] == true;
+    final roType = order['round_off_type']?.toString().isNotEmpty == true
+        ? order['round_off_type'].toString()
+        : 'Round Up';
+    final roVal = AppConstants.parseDouble(order['round_off_value']) > 0
+        ? AppConstants.parseDouble(order['round_off_value'])
+        : 0.05;
+
+    final pricing = OrderPricing.computeTotals(
+      subtotal: subtotal,
+      normalDiscountType: discType,
+      normalDiscountValue: discVal,
+      normalDiscountAmountOverride: normDiscOverrideToUse,
+      taxPercentage: taxPct,
+      taxGroup: matchedTaxGroup,
+      coupons: validCoupons,
+      roundOffEnabled: roEnabled,
+      roundOffType: roType,
+      roundOffValue: roVal,
+      items: pricingItems,
+      productBasedTaxEnabled: pTaxEnabled,
+    );
+
+    final refreshedItems = _attachItemTaxBreakdowns(
+      sanitizedItems,
+      pricing.itemTaxBreakdowns,
+    );
+
+    final serverOrdId = AppConstants.parseInt(
+      order['server_order_id'] ?? order['base_server_order_id'],
+    );
+    if (serverOrdId > 0) {
+      updatedOrder['offline_added_items'] = _computeOfflineAddedItems(
+        order['base_items'],
+        refreshedItems,
+      );
+    }
+
+    updatedOrder['items'] = refreshedItems;
+    updatedOrder['subtotal'] = pricing.subtotal;
+    updatedOrder['discount_type'] = discType;
+    updatedOrder['discount_value'] = discVal;
+    updatedOrder['discount_amount'] = pricing.normalDiscountAmount;
+    updatedOrder['tax_percentage'] = pricing.taxPercentage;
+    updatedOrder['tax_amount'] = pricing.taxAmount;
+    updatedOrder['tax_group_id'] = pricing.taxGroupId;
+    if (pricing.taxGroupName != null) {
+      updatedOrder['tax_group_name'] = pricing.taxGroupName;
+    } else {
+      updatedOrder.remove('tax_group_name');
+    }
+    updatedOrder['tax_breakdown'] =
+        pricing.taxBreakdown.map((t) => t.toJson()).toList();
+    updatedOrder['product_based_tax_enabled'] = pTaxEnabled;
+
+    if (validCoupons.isEmpty) {
+      updatedOrder.remove('applied_coupon_id');
+      updatedOrder.remove('applied_coupon_code');
+      updatedOrder.remove('coupon_id');
+      updatedOrder.remove('coupon_code');
+      updatedOrder['coupon_discount_amount'] = 0.0;
+      updatedOrder['coupon_before_gst_amount'] = 0.0;
+      updatedOrder['coupon_after_gst_amount'] = 0.0;
+      updatedOrder['coupons'] = const [];
+      updatedOrder['applied_coupons'] = const [];
+      if (rawCouponEntries.isNotEmpty) {
+        updatedOrder['remove_coupon'] = true;
+      }
+    } else {
+      final ser = validCoupons.map((c) => c.toOrderJson()).toList();
+      updatedOrder.remove('remove_coupon');
+      updatedOrder['coupons'] = ser;
+      updatedOrder['applied_coupons'] = ser;
+      updatedOrder['applied_coupon_id'] =
+          validCoupons.first.id > 0 ? validCoupons.first.id : null;
+      updatedOrder['applied_coupon_code'] = validCoupons.first.couponCode;
+      updatedOrder['coupon_discount_amount'] = pricing.couponDiscountAmount;
+      updatedOrder['coupon_before_gst_amount'] = pricing.beforeGstCouponDiscount;
+      updatedOrder['coupon_after_gst_amount'] = pricing.afterGstCouponDiscount;
+      updatedOrder['coupon_deduction_mode'] = pricing.deductionMode;
+    }
+
+    final finalPayable =
+        roEnabled ? pricing.payableAmount : pricing.grandTotal;
+    updatedOrder['original_amount'] = pricing.originalAmount;
+    updatedOrder['round_off_amount'] = pricing.roundOffAmount;
+    updatedOrder['payable_amount'] = finalPayable;
+    updatedOrder['grand_total'] = finalPayable;
+    updatedOrder['total_amount'] = finalPayable;
+
+    if (updatedOrder['payments'] is List &&
+        (updatedOrder['payments'] as List).length == 1 &&
+        (updatedOrder['order_status']?.toString() ?? '') == statusCompleted) {
+      updatedOrder['payments'] = [
+        {
+          'payment_method': updatedOrder['payment_method'] ?? 'Cash',
+          'amount': finalPayable,
+        }
+      ];
+    }
+
+    return updatedOrder;
   }
 
   static List<Map<String, dynamic>> _computeOfflineAddedItems(
@@ -1517,7 +1916,9 @@ class OrderService {
               1,
             )
           : 1;
-      final baseItems = existingActive?['base_items'];
+      final baseItems = existingActive != null && existingServerId != null && existingServerId > 0
+          ? (existingActive['base_items'] ?? existingActive['items'])
+          : existingActive?['base_items'];
       final offlineAddedItems = _computeOfflineAddedItems(baseItems, items);
       final orderNumber = existingActive != null &&
               (existingActive['order_number']?.toString().isNotEmpty ?? false)
@@ -1526,8 +1927,10 @@ class OrderService {
               businessId: resolvedBusinessId,
               terminalId: terminalId,
             );
-      final clientOrderUuid = existingActive != null &&
-              (existingActive['client_order_uuid']?.toString().isNotEmpty ?? false)
+      final isReusePendingUuid = existingActive != null &&
+          existingActive['sync_status']?.toString() == 'pending' &&
+          (existingActive['client_order_uuid']?.toString().trim().isNotEmpty ?? false);
+      final clientOrderUuid = isReusePendingUuid
           ? existingActive['client_order_uuid'].toString()
           : AppModeController.generateUuidV4();
       final offlineCreatedAt = existingActive?['offline_created_at']?.toString() ??
@@ -1561,6 +1964,7 @@ class OrderService {
         offlineKitchenStatus = 'Pending';
       }
 
+      final roCfg = await SettingsService.instance.getRoundOffSettings();
       final effectiveProductTaxEnabled = productBasedTaxEnabled ??
           SettingsService.instance.productBasedTaxEnabledSync;
       final itemsWithTax = _attachItemTaxBreakdowns(items, itemTaxBreakdowns);
@@ -1578,8 +1982,10 @@ class OrderService {
 
       final syncPayload = <String, dynamic>{
         'client_order_uuid': clientOrderUuid,
-        if (existingServerId != null && existingServerId > 0)
+        if (existingActive != null && existingServerId != null && existingServerId > 0) ...{
           'server_order_id': existingServerId,
+          'base_subtotal': existingActive['base_subtotal'] ?? existingActive['subtotal'],
+        },
         'base_revision_number': baseRev,
         'revision_number': baseRev,
         if (baseItems != null) 'base_items': baseItems,
@@ -1606,8 +2012,11 @@ class OrderService {
         'discount_amount': discountAmount,
         'tax_percentage': taxPercentage,
         'tax_amount': taxAmount,
-        if (taxGroupId != null && taxGroupId > 0) 'tax_group_id': taxGroupId,
+        'tax_group_id': (taxGroupId != null && taxGroupId > 0) ? taxGroupId : null,
         if (taxGroupName != null) 'tax_group_name': taxGroupName,
+        'round_off_enabled': roCfg.enabled ? 1 : 0,
+        if (roCfg.enabled) 'round_off_type': roCfg.type,
+        if (roCfg.enabled) 'round_off_value': roCfg.value,
         if (taxBreakdownJson.isNotEmpty) 'tax_breakdown': taxBreakdownJson,
         'grand_total': grandTotal,
         'total_amount': grandTotal,
@@ -1632,8 +2041,10 @@ class OrderService {
           'coupon_id': effectivePrimaryId,
         if (effectivePrimaryCode != null && effectivePrimaryCode.trim().isNotEmpty)
           'coupon_code': effectivePrimaryCode.trim().toUpperCase(),
-        if (effectiveCoupons != null)
+        if (effectiveCoupons != null) ...{
           'coupons': effectiveCoupons.map((c) => c.toOrderJson()).toList(),
+          'applied_coupons': effectiveCoupons.map((c) => c.toOrderJson()).toList(),
+        },
         'kitchen_sent_items': existingActive?['kitchen_sent_items'] ?? const <dynamic>[],
         'void_items': existingActive?['void_items'] ?? const <dynamic>[],
       };
@@ -1755,6 +2166,22 @@ class OrderService {
     }
 
     final updated = Map<String, dynamic>.from(existing);
+    final wasPendingSync = existing['sync_status']?.toString() == 'pending';
+    if (!wasPendingSync ||
+        (updated['client_order_uuid']?.toString().trim().isEmpty ?? true)) {
+      updated['client_order_uuid'] = AppModeController.generateUuidV4();
+    }
+    if ((updated['server_order_id'] == null ||
+            AppConstants.parseInt(updated['server_order_id']) <= 0) &&
+        orderId > 0) {
+      updated['server_order_id'] = orderId;
+    }
+    if (updated['server_order_id'] != null &&
+        AppConstants.parseInt(updated['server_order_id']) > 0) {
+      updated['base_items'] ??= existing['items'];
+      updated['base_subtotal'] ??= existing['base_subtotal'] ?? existing['subtotal'];
+      updated['base_revision_number'] ??= existing['revision_number'] ?? 1;
+    }
     updated['order_status'] = newStatus;
     if (pax != null && pax > 0) updated['pax'] = pax;
     if (paymentMethod != null && paymentMethod.trim().isNotEmpty) {
@@ -1779,8 +2206,13 @@ class OrderService {
     if (taxAmount != null) updated['tax_amount'] = taxAmount;
     if (taxGroupId != null && taxGroupId > 0) {
       updated['tax_group_id'] = taxGroupId;
+      if (taxGroupName != null) updated['tax_group_name'] = taxGroupName;
+    } else if (taxPercentage != null || taxBreakdown != null) {
+      updated['tax_group_id'] = null;
+      updated.remove('tax_group_name');
+    } else if (taxGroupName != null) {
+      updated['tax_group_name'] = taxGroupName;
     }
-    if (taxGroupName != null) updated['tax_group_name'] = taxGroupName;
     if (taxBreakdown != null) {
       updated['tax_breakdown'] = taxBreakdown.map((t) => t.toJson()).toList();
     }
@@ -1812,14 +2244,20 @@ class OrderService {
       updated.remove('applied_coupon_code');
       updated.remove('coupon_id');
       updated.remove('coupon_code');
+      updated.remove('coupon_discount_amount');
+      updated['remove_coupon'] = true;
       updated['coupons'] = const [];
+      updated['applied_coupons'] = const [];
     } else if (hasCouponsList && coupons.isNotEmpty) {
+      updated.remove('remove_coupon');
       updated['applied_coupon_id'] =
           coupons.first.id > 0 ? coupons.first.id : couponId;
       updated['applied_coupon_code'] = coupons.first.couponCode;
       updated['coupon_id'] = updated['applied_coupon_id'];
       updated['coupon_code'] = coupons.first.couponCode;
-      updated['coupons'] = coupons.map((c) => c.toOrderJson()).toList();
+      final serializedCoupons = coupons.map((c) => c.toOrderJson()).toList();
+      updated['coupons'] = serializedCoupons;
+      updated['applied_coupons'] = serializedCoupons;
     } else {
       if (couponId != null && couponId > 0) {
         updated['applied_coupon_id'] = couponId;
@@ -1843,6 +2281,22 @@ class OrderService {
     }
     if (updated['server_order_id'] == null && orderId > 0) {
       updated['server_order_id'] = orderId;
+    }
+    if (updated['server_order_id'] != null && updated['items'] is List) {
+      final itemMaps = (updated['items'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      updated['offline_added_items'] = _computeOfflineAddedItems(
+        updated['base_items'],
+        itemMaps,
+      );
+    }
+    final roCfgUpd = await SettingsService.instance.getRoundOffSettings();
+    updated['round_off_enabled'] ??= roCfgUpd.enabled ? 1 : 0;
+    if (roCfgUpd.enabled) {
+      updated['round_off_type'] ??= roCfgUpd.type;
+      updated['round_off_value'] ??= roCfgUpd.value;
     }
     updated['updated_at'] = DateTime.now().toUtc().toIso8601String();
     if (newStatus == statusCompleted) {

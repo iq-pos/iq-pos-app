@@ -13,6 +13,7 @@ import '../models/tax_model.dart';
 import '../services/business_module_service.dart';
 import '../services/floor_table_service.dart';
 import '../services/image_sync_service.dart';
+import '../services/offline_sync_service.dart';
 import '../services/printer_service.dart';
 import '../services/receipt_service.dart';
 import '../services/settings_service.dart';
@@ -40,7 +41,7 @@ class _CardFeedback {
   const _CardFeedback(this.message, {this.isError = false});
 }
 
-/// The 6 settings categories selectable from the right-side navigation section.
+/// The 7 settings categories selectable from the right-side navigation section.
 enum SettingsCategory {
   syncSettings,
   gridLayout,
@@ -48,6 +49,7 @@ enum SettingsCategory {
   floorTableManagement,
   smartOrdering,
   emailSettings,
+  offlineModeSettings,
 }
 
 class _SettingsNavOption {
@@ -108,6 +110,13 @@ const List<_SettingsNavOption> _kSettingsCategories = [
     title: 'Email Configuration',
     subtitle: 'Report recipient email & automated notifications',
     icon: Icons.mark_email_read_outlined,
+  ),
+  _SettingsNavOption(
+    category: SettingsCategory.offlineModeSettings,
+    index: 7,
+    title: 'Offline Mode Settings',
+    subtitle: 'Automatic switch back to Online Mode',
+    icon: Icons.cloud_sync_rounded,
   ),
 ];
 
@@ -275,6 +284,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   _CardFeedback? _pointsFeedback;
   String? _syncedPointsLabel;
 
+  // ── Offline Mode Settings ────────────────────────────────
+  bool _isLoadingOfflineMode = true;
+  bool _isSavingOfflineMode = false;
+  bool _savedAutoSwitchOnline = false;
+  bool _draftAutoSwitchOnline = false;
+  int _savedAutoSwitchIntervalSeconds =
+      SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
+  int _draftAutoSwitchIntervalSeconds =
+      SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
+  final TextEditingController _autoSwitchIntervalCtrl = TextEditingController(
+    text: '${SettingsService.defaultAutoSwitchOnlineIntervalSeconds}',
+  );
+  _CardFeedback? _offlineModeFeedback;
+
+  bool get _isOfflineModeDirty {
+    if (_draftAutoSwitchOnline != _savedAutoSwitchOnline) return true;
+    if (!_draftAutoSwitchOnline) return false;
+    final parsed = int.tryParse(_autoSwitchIntervalCtrl.text.trim());
+    if (parsed == null) return true;
+    return parsed != _savedAutoSwitchIntervalSeconds;
+  }
+
   bool get _isPointsDirty {
     final pv = int.tryParse(_pointsValueCtrl.text.trim());
     final minO = double.tryParse(_pointsMinOrderCtrl.text.trim());
@@ -301,10 +332,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savedReceiptShowUserRole = false;
   bool _savedReceiptShowCustomerName = false;
   bool _savedReceiptShowProductWithModifier = false;
+  bool _savedReceiptShowProductTaxInSummary = false;
+  bool _savedReceiptProductWiseTaxPrint = false;
   bool _draftReceiptShowUserName = false;
   bool _draftReceiptShowUserRole = false;
   bool _draftReceiptShowCustomerName = false;
   bool _draftReceiptShowProductWithModifier = false;
+  bool _draftReceiptShowProductTaxInSummary = false;
+  bool _draftReceiptProductWiseTaxPrint = false;
   _CardFeedback? _printReceiptFeedback;
 
   bool get _isPrintReceiptDirty =>
@@ -313,7 +348,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           (_savedReceiptShowUserName && _savedReceiptShowUserRole) ||
       _draftReceiptShowCustomerName != _savedReceiptShowCustomerName ||
       _draftReceiptShowProductWithModifier !=
-          _savedReceiptShowProductWithModifier;
+          _savedReceiptShowProductWithModifier ||
+      _draftReceiptShowProductTaxInSummary !=
+          _savedReceiptShowProductTaxInSummary ||
+      _draftReceiptProductWiseTaxPrint != _savedReceiptProductWiseTaxPrint;
 
   // Label Printing Settings (local terminal 30x50 mm label options)
   bool _isLoadingLabelPrinting = true;
@@ -357,6 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadRoundOffSettings();
     _loadPointsSettings();
     _loadQrOrderType();
+    _loadOfflineModeSettings();
   }
 
   void _onExternalSettingsSync() {
@@ -388,6 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _pointsValueCtrl.dispose();
     _pointsMinOrderCtrl.dispose();
     _pointsRedeemAmountCtrl.dispose();
+    _autoSwitchIntervalCtrl.dispose();
     super.dispose();
   }
 
@@ -646,10 +686,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _savedReceiptShowUserRole = cfg.effectiveShowUserRole;
       _savedReceiptShowCustomerName = cfg.showCustomerName;
       _savedReceiptShowProductWithModifier = cfg.showProductWithModifier;
+      _savedReceiptShowProductTaxInSummary = cfg.showProductTaxInSummary;
+      _savedReceiptProductWiseTaxPrint = cfg.productWiseTaxPrint;
       _draftReceiptShowUserName = cfg.showUserName;
       _draftReceiptShowUserRole = cfg.effectiveShowUserRole;
       _draftReceiptShowCustomerName = cfg.showCustomerName;
       _draftReceiptShowProductWithModifier = cfg.showProductWithModifier;
+      _draftReceiptShowProductTaxInSummary = cfg.showProductTaxInSummary;
+      _draftReceiptProductWiseTaxPrint = cfg.productWiseTaxPrint;
       _isLoadingPrintReceipt = false;
     });
   }
@@ -666,6 +710,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       showUserRole: effectiveRole,
       showCustomerName: _draftReceiptShowCustomerName,
       showProductWithModifier: _draftReceiptShowProductWithModifier,
+      showProductTaxInSummary: _draftReceiptShowProductTaxInSummary,
+      productWiseTaxPrint: _draftReceiptProductWiseTaxPrint,
     );
     if (!mounted) return;
 
@@ -677,6 +723,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _savedReceiptShowCustomerName = _draftReceiptShowCustomerName;
         _savedReceiptShowProductWithModifier =
             _draftReceiptShowProductWithModifier;
+        _savedReceiptShowProductTaxInSummary =
+            _draftReceiptShowProductTaxInSummary;
+        _savedReceiptProductWiseTaxPrint = _draftReceiptProductWiseTaxPrint;
         _draftReceiptShowUserRole = effectiveRole;
         _printReceiptFeedback = const _CardFeedback(
           'Print Receipt settings saved locally on this terminal.',
@@ -1858,6 +1907,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return _buildSyncSettingsCard();
         }
         return _buildEmailSettingsCard();
+      case SettingsCategory.offlineModeSettings:
+        return _buildOfflineModeSettingsCard();
     }
   }
 
@@ -2421,6 +2472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _loadSmartOrderingSettings();
               _loadEmailSettings();
               _loadRoundOffSettings();
+              _loadOfflineModeSettings();
             },
             icon: const Icon(Icons.refresh_rounded, color: Color(0xFF6B7280)),
             tooltip: 'Reload all sections',
@@ -3772,6 +3824,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: _draftReceiptShowProductWithModifier,
                   onChanged: (val) => setState(() {
                     _draftReceiptShowProductWithModifier = val;
+                    _printReceiptFeedback = null;
+                  }),
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                const SizedBox(height: 14),
+                Text(
+                  'Product Wise Tax Print',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posTextDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildReceiptToggleTile(
+                  switchKey: const Key(
+                    'receipt_setting_show_product_tax_in_summary_switch',
+                  ),
+                  title: 'Show Product Tax in Summary',
+                  subtitle: _draftReceiptShowProductTaxInSummary
+                      ? 'Enabled · Displays consolidated Product Based Tax as a single line in the receipt summary.'
+                      : (_draftReceiptProductWiseTaxPrint
+                          ? 'Active via Product-Wise Tax Print · Consolidated Product Based Tax will be shown in the summary.'
+                          : 'Disabled · Maintains the standard receipt tax breakdown format.'),
+                  value: _draftReceiptShowProductTaxInSummary,
+                  onChanged: (val) => setState(() {
+                    _draftReceiptShowProductTaxInSummary = val;
+                    _printReceiptFeedback = null;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                _buildReceiptToggleTile(
+                  switchKey: const Key(
+                    'receipt_setting_product_wise_tax_print_switch',
+                  ),
+                  title: 'Product-Wise Tax Print',
+                  subtitle: _draftReceiptProductWiseTaxPrint
+                      ? 'Enabled · Displays each product\'s applicable tax directly below the product and consolidated tax in the summary.'
+                      : 'Disabled · Individual per-product tax lines are hidden on Order Receipts.',
+                  value: _draftReceiptProductWiseTaxPrint,
+                  onChanged: (val) => setState(() {
+                    _draftReceiptProductWiseTaxPrint = val;
                     _printReceiptFeedback = null;
                   }),
                 ),
@@ -5446,6 +5541,253 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // ══════════════════════════════════════════════════
+  //  OFFLINE MODE SETTINGS CARD
+  // ══════════════════════════════════════════════════
+
+  Future<void> _loadOfflineModeSettings() async {
+    setState(() => _isLoadingOfflineMode = true);
+    final enabled = await SettingsService.instance.getAutoSwitchOnlineEnabled();
+    final interval =
+        await SettingsService.instance.getAutoSwitchOnlineIntervalSeconds();
+    if (!mounted) return;
+    setState(() {
+      _savedAutoSwitchOnline = enabled;
+      _draftAutoSwitchOnline = enabled;
+      _savedAutoSwitchIntervalSeconds = interval;
+      _draftAutoSwitchIntervalSeconds = interval;
+      _autoSwitchIntervalCtrl.text = '$interval';
+      _isLoadingOfflineMode = false;
+    });
+  }
+
+  Future<void> _saveOfflineModeSettings() async {
+    final enabled = _draftAutoSwitchOnline;
+    int interval = _savedAutoSwitchIntervalSeconds;
+
+    if (enabled) {
+      final raw = _autoSwitchIntervalCtrl.text.trim();
+      final parsed = int.tryParse(raw);
+      if (parsed == null ||
+          parsed < SettingsService.minAutoSwitchOnlineIntervalSeconds ||
+          parsed > SettingsService.maxAutoSwitchOnlineIntervalSeconds) {
+        setState(() {
+          _offlineModeFeedback = const _CardFeedback(
+            'Enter a valid check interval between 10 and 300 seconds.',
+            isError: true,
+          );
+        });
+        return;
+      }
+      interval = parsed;
+    }
+
+    setState(() {
+      _isSavingOfflineMode = true;
+      _offlineModeFeedback = null;
+    });
+
+    await SettingsService.instance.setAutoSwitchOnlineEnabled(enabled);
+    if (enabled) {
+      await SettingsService.instance
+          .setAutoSwitchOnlineIntervalSeconds(interval);
+    }
+    OfflineSyncService.instance.applyAutoSwitchConfig(
+      enabled: enabled,
+      intervalSeconds: interval,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isSavingOfflineMode = false;
+      _savedAutoSwitchOnline = enabled;
+      _savedAutoSwitchIntervalSeconds = interval;
+      _draftAutoSwitchIntervalSeconds = interval;
+      _autoSwitchIntervalCtrl.text = '$interval';
+      _offlineModeFeedback = _CardFeedback(
+        enabled
+            ? 'Offline Mode settings saved — Automatic Switch to Online Mode enabled (checks every ${interval}s).'
+            : 'Offline Mode settings saved — Automatic Switch to Online Mode is OFF (manual switching only).',
+      );
+    });
+  }
+
+  Widget _buildOfflineModeSettingsCard() {
+    return _configCard(
+      icon: Icons.cloud_sync_rounded,
+      title: 'Offline Mode Settings',
+      subtitle:
+          'Control whether the POS automatically checks connectivity and switches back to Online Mode.',
+      child: _isLoadingOfflineMode
+          ? _cardLoader()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _draftAutoSwitchOnline
+                        ? const Color(0xFFF0FDF4)
+                        : const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _draftAutoSwitchOnline
+                          ? const Color(0xFF86EFAC)
+                          : const Color(0xFFE5E7EB),
+                    ),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile.adaptive(
+                      key: const ValueKey('auto_switch_online_toggle'),
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppConstants.posGreen,
+                      activeTrackColor: AppConstants.posGreenLight,
+                      title: Text(
+                        'Automatic Switch to Online Mode',
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppConstants.posTextDark,
+                        ),
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          _draftAutoSwitchOnline
+                              ? 'Enabled: While in Offline Mode, the POS periodically checks server reachability, automatically syncs queued offline orders in safe batches, and switches back to Online Mode.'
+                              : 'Disabled: Automatic Online switching and background connectivity checks are completely turned off. Use the header switch to return to Online Mode manually.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: AppConstants.posTextMedium,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                      value: _draftAutoSwitchOnline,
+                      onChanged: (val) => setState(() {
+                        _draftAutoSwitchOnline = val;
+                        _offlineModeFeedback = null;
+                      }),
+                    ),
+                  ),
+                ),
+                if (_draftAutoSwitchOnline) ...[
+                  const SizedBox(height: 18),
+                  const Divider(color: Color(0xFFF3F4F6), height: 1),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Auto-Check Interval (Seconds)',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppConstants.posTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'How often the POS checks if the backend server is reachable while in Offline Mode (10–300 seconds).',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 140,
+                        child: TextField(
+                          key: const ValueKey('auto_switch_interval_input'),
+                          controller: _autoSwitchIntervalCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          onChanged: (val) {
+                            final parsed = int.tryParse(val.trim());
+                            setState(() {
+                              if (parsed != null) {
+                                _draftAutoSwitchIntervalSeconds = parsed;
+                              }
+                              _offlineModeFeedback = null;
+                            });
+                          },
+                          decoration: InputDecoration(
+                            isDense: true,
+                            suffixText: 'sec',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFD1D5DB)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppConstants.posGreen,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final sec in const [15, 30, 60, 120])
+                              ChoiceChip(
+                                label: Text('${sec}s'),
+                                selected:
+                                    _draftAutoSwitchIntervalSeconds == sec &&
+                                        _autoSwitchIntervalCtrl.text.trim() ==
+                                            '$sec',
+                                selectedColor: AppConstants.posGreen,
+                                backgroundColor: const Color(0xFFF3F4F6),
+                                labelStyle: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _draftAutoSwitchIntervalSeconds ==
+                                              sec &&
+                                          _autoSwitchIntervalCtrl.text.trim() ==
+                                              '$sec'
+                                      ? Colors.white
+                                      : AppConstants.posTextDark,
+                                ),
+                                onSelected: (_) => setState(() {
+                                  _draftAutoSwitchIntervalSeconds = sec;
+                                  _autoSwitchIntervalCtrl.text = '$sec';
+                                  _offlineModeFeedback = null;
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+      footer: _isLoadingOfflineMode
+          ? null
+          : _cardFooter(
+              isDirty: _isOfflineModeDirty,
+              isSaving: _isSavingOfflineMode,
+              onSave: _saveOfflineModeSettings,
+              feedback: _offlineModeFeedback,
+              label: 'Save Offline Settings',
+            ),
     );
   }
 
