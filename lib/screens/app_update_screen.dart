@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -739,7 +741,9 @@ class _AppUpdateScreenState extends State<AppUpdateScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          'Download complete. Launching Android APK installer.',
+          (!kIsWeb && Platform.isWindows)
+              ? 'Download complete. Launching Windows update installer.'
+              : 'Download complete. Launching Android APK installer.',
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: AppConstants.posTextMedium,
@@ -771,7 +775,9 @@ class _AppUpdateScreenState extends State<AppUpdateScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          'Confirm the Android installation prompt to update IQ Pos over your existing app without losing local data.',
+          (!kIsWeb && Platform.isWindows)
+              ? 'Complete the Windows installer to update IQ Pos over your existing installation without losing local data.'
+              : 'Confirm the Android installation prompt to update IQ Pos over your existing app without losing local data.',
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: AppConstants.posTextMedium,
@@ -817,7 +823,10 @@ class _AppUpdateScreenState extends State<AppUpdateScreen>
       AppUpdateErrorKind.noInternet => 'No Internet Connection',
       AppUpdateErrorKind.apiFailure => 'Update Check Failed',
       AppUpdateErrorKind.invalidReleaseInfo => 'Invalid Release Information',
-      AppUpdateErrorKind.noApkAsset => 'No APK Asset Found',
+      AppUpdateErrorKind.noApkAsset =>
+        (!kIsWeb && Platform.isWindows)
+            ? 'No Installer Asset Found'
+            : 'No APK Asset Found',
       AppUpdateErrorKind.downloadFailure => 'Download Failed',
       AppUpdateErrorKind.insufficientStorage => 'Insufficient Storage',
       AppUpdateErrorKind.installPermissionDenied =>
