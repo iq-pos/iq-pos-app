@@ -8,11 +8,15 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_frontend/constants/app_constants.dart';
+import 'package:flutter_frontend/models/business_module_config.dart';
 import 'package:flutter_frontend/models/location_model.dart';
 import 'package:flutter_frontend/models/user_model.dart';
 import 'package:flutter_frontend/screens/account_screen.dart';
+import 'package:flutter_frontend/screens/delivery_detail_screen.dart';
+import 'package:flutter_frontend/screens/delivery_screen.dart';
 import 'package:flutter_frontend/services/account_service.dart';
 import 'package:flutter_frontend/services/app_mode_controller.dart';
+import 'package:flutter_frontend/services/business_module_service.dart';
 import 'package:flutter_frontend/services/delivery_service.dart';
 import 'package:flutter_frontend/services/location_service.dart';
 import 'package:flutter_frontend/widgets/delivery_route_map_dialog.dart';
@@ -40,6 +44,8 @@ void main() {
       AppConstants.prefLocationId: 7,
     });
     await AppModeController.instance.setOnlineMode();
+    BusinessModuleService.instance.configNotifier.value =
+        BusinessModuleConfig.defaultForBusiness('500', locationId: 7);
     GoogleMapWebView.testBuilderOverride = (_) =>
         const Center(child: Text('MOCK_GOOGLE_MAP_WEBVIEW'));
   });
@@ -92,6 +98,11 @@ void main() {
         200,
       );
     });
+
+    BusinessModuleService.instance.configNotifier.value =
+        BusinessModuleConfig.defaultForBusiness('500', locationId: 7).copyWith(
+          moduleLocationMap: true,
+        );
 
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AccountScreen())));
     await tester.pumpAndSettle();
@@ -172,5 +183,121 @@ void main() {
 
     expect(find.textContaining('Account -> Add Location'), findsOneWidget);
     expect(find.text('MOCK_GOOGLE_MAP_WEBVIEW'), findsNothing);
+  });
+
+  testWidgets('AccountScreen hides Business Location card when module_location_map is OFF (default)', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await LocationService.instance.saveLocation(const LocationModel(
+      id: 7,
+      businessId: '500',
+      name: 'Main Kitchen',
+    ));
+
+    AccountService.instance.client = MockClient((req) async {
+      return http.Response(
+        jsonEncode({'success': true, 'user': _user.toJson()}),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AccountScreen())));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Business Location'), findsNothing);
+    expect(find.byKey(const Key('account_add_location_btn')), findsNothing);
+  });
+
+  testWidgets('DeliveryScreen hides View Location when module_location_map is OFF and shows when ON', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    DeliveryService.instance.client = MockClient((req) async {
+      if (req.url.path.contains('/api/delivery/partners')) {
+        return http.Response(jsonEncode({'success': true, 'partners': []}), 200);
+      }
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'orders': [
+            {
+              'id': 101,
+              'order_number': 'DEL-101',
+              'delivery_status': 'Pending',
+              'payment_status': 'Paid',
+              'payment_method': 'UPI',
+              'grand_total': 450,
+              'customer_name': 'Maya',
+              'customer_phone': '9876543210',
+              'delivery_address': '12 Anna Salai',
+              'items': [],
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: DeliveryScreen())));
+    await tester.pumpAndSettle();
+
+    expect(find.text('View Location'), findsNothing);
+
+    BusinessModuleService.instance.configNotifier.value =
+        BusinessModuleConfig.defaultForBusiness('500', locationId: 7).copyWith(
+          moduleLocationMap: true,
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.text('View Location'), findsOneWidget);
+  });
+
+  testWidgets('DeliveryDetailScreen hides View Location when module_location_map is OFF and shows when ON', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final order = <String, dynamic>{
+      'id': 102,
+      'order_number': 'DEL-102',
+      'delivery_status': 'Accepted',
+      'payment_status': 'Paid',
+      'payment_method': 'Cash',
+      'grand_total': 320,
+      'subtotal': 320,
+      'customer_name': 'Arjun',
+      'customer_phone': '9000000001',
+      'delivery_address': '45 MG Road',
+      'items': [],
+    };
+
+    DeliveryService.instance.client = MockClient((req) async {
+      return http.Response(jsonEncode({'success': true, 'order': order, 'partners': []}), 200);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeliveryDetailScreen(initialOrder: order),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('delivery_detail_view_location_btn')), findsNothing);
+
+    BusinessModuleService.instance.configNotifier.value =
+        BusinessModuleConfig.defaultForBusiness('500', locationId: 7).copyWith(
+          moduleLocationMap: true,
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('delivery_detail_view_location_btn')), findsOneWidget);
   });
 }

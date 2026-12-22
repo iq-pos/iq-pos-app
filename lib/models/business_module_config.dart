@@ -30,6 +30,7 @@ class BusinessModuleConfig {
   final bool moduleSmartOrdering;
   final bool moduleSalesCommission;
   final bool moduleProductTax;
+  final bool moduleLocationMap;
   final String? expirationDate;
   final int? licenseDaysRemaining;
   final bool isLicenseExpired;
@@ -59,6 +60,7 @@ class BusinessModuleConfig {
     this.moduleSmartOrdering = false,
     this.moduleSalesCommission = false,
     this.moduleProductTax = false,
+    this.moduleLocationMap = false,
     this.expirationDate,
     this.licenseDaysRemaining,
     this.isLicenseExpired = false,
@@ -76,6 +78,7 @@ class BusinessModuleConfig {
   bool get isSmartOrderingEnabled => moduleSmartOrdering;
   bool get isSalesCommissionEnabled => moduleSalesCommission;
   bool get isProductTaxEnabled => moduleProductTax;
+  bool get isLocationMapEnabled => moduleLocationMap;
 
   /// Default configuration for a business when no settings are yet cached.
   /// Quick Sale is enabled; all other 6 modules default to disabled.
@@ -121,6 +124,7 @@ class BusinessModuleConfig {
       moduleSmartOrdering: (map['module_smart_ordering'] as int? ?? 0) == 1,
       moduleSalesCommission: (map['module_sales_commission'] as int? ?? 0) == 1,
       moduleProductTax: (map['module_product_tax'] as int? ?? 0) == 1,
+      moduleLocationMap: (map['module_location_map'] as int? ?? 0) == 1,
       expirationDate: map['expiration_date']?.toString(),
       licenseDaysRemaining: (map['license_days_remaining'] as num?)?.toInt(),
       isLicenseExpired: (map['is_license_expired'] as int? ?? 0) == 1,
@@ -153,6 +157,7 @@ class BusinessModuleConfig {
     'module_smart_ordering': moduleSmartOrdering ? 1 : 0,
     'module_sales_commission': moduleSalesCommission ? 1 : 0,
     'module_product_tax': moduleProductTax ? 1 : 0,
+    'module_location_map': moduleLocationMap ? 1 : 0,
     'expiration_date': expirationDate,
     'license_days_remaining': licenseDaysRemaining,
     'is_license_expired': isLicenseExpired ? 1 : 0,
@@ -207,6 +212,7 @@ class BusinessModuleConfig {
       moduleSmartOrdering: toBool(eff?['module_smart_ordering'] ?? businessData['module_smart_ordering']),
       moduleSalesCommission: toBool(eff?['module_sales_commission'] ?? businessData['module_sales_commission']),
       moduleProductTax: toBool(eff?['module_product_tax'] ?? businessData['module_product_tax']),
+      moduleLocationMap: toBool(eff?['module_location_map'] ?? businessData['module_location_map']),
       expirationDate: expDate,
       licenseDaysRemaining: daysRem?.toInt(),
       isLicenseExpired: expired,
@@ -238,6 +244,7 @@ class BusinessModuleConfig {
     bool? moduleSmartOrdering,
     bool? moduleSalesCommission,
     bool? moduleProductTax,
+    bool? moduleLocationMap,
     String? expirationDate,
     int? licenseDaysRemaining,
     bool? isLicenseExpired,
@@ -267,6 +274,7 @@ class BusinessModuleConfig {
       moduleSmartOrdering: moduleSmartOrdering ?? this.moduleSmartOrdering,
       moduleSalesCommission: moduleSalesCommission ?? this.moduleSalesCommission,
       moduleProductTax: moduleProductTax ?? this.moduleProductTax,
+      moduleLocationMap: moduleLocationMap ?? this.moduleLocationMap,
       expirationDate: expirationDate ?? this.expirationDate,
       licenseDaysRemaining: licenseDaysRemaining ?? this.licenseDaysRemaining,
       isLicenseExpired: isLicenseExpired ?? this.isLicenseExpired,

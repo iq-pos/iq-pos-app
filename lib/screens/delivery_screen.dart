@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
+import '../models/business_module_config.dart';
+import '../services/business_module_service.dart';
 import '../services/delivery_service.dart';
 import '../widgets/delivery_dialogs.dart';
 import '../widgets/delivery_route_map_dialog.dart';
@@ -649,17 +651,25 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   icon: const Icon(Icons.visibility_outlined, size: 16),
                   label: Text('View', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () => DeliveryRouteMapDialog.show(context, order: ord),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1D4ED8),
-                    backgroundColor: const Color(0xFFEFF6FF),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    side: const BorderSide(color: Color(0xFFBFDBFE)),
-                  ),
-                  icon: const Icon(Icons.route_rounded, size: 16),
-                  label: Text('View Location', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                ValueListenableBuilder<BusinessModuleConfig>(
+                  valueListenable: BusinessModuleService.instance.configNotifier,
+                  builder: (context, cfg, _) {
+                    if (!cfg.isLocationMapEnabled) {
+                      return const SizedBox.shrink();
+                    }
+                    return OutlinedButton.icon(
+                      onPressed: () => DeliveryRouteMapDialog.show(context, order: ord),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF1D4ED8),
+                        backgroundColor: const Color(0xFFEFF6FF),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      ),
+                      icon: const Icon(Icons.route_rounded, size: 16),
+                      label: Text('View Location', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                    );
+                  },
                 ),
                 OutlinedButton.icon(
                   onPressed: _actionBusy ? null : () => _openAssignPartnerDialog(ord),

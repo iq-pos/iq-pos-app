@@ -39,6 +39,7 @@ class BusinessModuleService {
     'module_smart_ordering',
     'module_sales_commission',
     'module_product_tax',
+    'module_location_map',
   ];
 
   static bool _hasAnyModuleKey(Map<String, dynamic>? map) {
@@ -90,6 +91,9 @@ class BusinessModuleService {
 
   /// True if Business Allowed permission for Product-Based Tax is enabled.
   bool isProductTaxEnabled() => configNotifier.value.isProductTaxEnabled;
+
+  /// True if Location & Maps (Google Maps pins, route view, navigation) is enabled.
+  bool isLocationMapEnabled() => configNotifier.value.isLocationMapEnabled;
 
   // ── Login & Session Initialization Workflow ───────────────
 

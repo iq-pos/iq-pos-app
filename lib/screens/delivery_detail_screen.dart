@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
+import '../models/business_module_config.dart';
+import '../services/business_module_service.dart';
 import '../services/delivery_service.dart';
 import '../widgets/delivery_dialogs.dart';
 import '../widgets/delivery_route_map_dialog.dart';
@@ -543,33 +545,43 @@ class _DeliveryDetailScreenState extends State<DeliveryDetailScreen> {
                               height: 1.4,
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            key: const Key('delivery_detail_view_location_btn'),
-                            onPressed: () => DeliveryRouteMapDialog.show(
-                              context,
-                              order: _order,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF1D4ED8),
-                              backgroundColor: const Color(0xFFEFF6FF),
-                              side: const BorderSide(color: Color(0xFFBFDBFE)),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 9,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: const Icon(Icons.route_rounded, size: 16),
-                            label: Text(
-                              'View Location',
-                              style: GoogleFonts.inter(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          ValueListenableBuilder<BusinessModuleConfig>(
+                            valueListenable: BusinessModuleService.instance.configNotifier,
+                            builder: (context, cfg, _) {
+                              if (!cfg.isLocationMapEnabled) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: OutlinedButton.icon(
+                                  key: const Key('delivery_detail_view_location_btn'),
+                                  onPressed: () => DeliveryRouteMapDialog.show(
+                                    context,
+                                    order: _order,
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF1D4ED8),
+                                    backgroundColor: const Color(0xFFEFF6FF),
+                                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 9,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.route_rounded, size: 16),
+                                  label: Text(
+                                    'View Location',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
