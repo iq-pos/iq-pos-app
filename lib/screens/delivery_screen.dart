@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/delivery_service.dart';
 import '../widgets/delivery_dialogs.dart';
+import '../widgets/delivery_route_map_dialog.dart';
 import '../widgets/smooth_sliding_toggle.dart';
 import 'delivery_detail_screen.dart';
 
@@ -647,6 +648,18 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   ),
                   icon: const Icon(Icons.visibility_outlined, size: 16),
                   label: Text('View', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => DeliveryRouteMapDialog.show(context, order: ord),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1D4ED8),
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  ),
+                  icon: const Icon(Icons.route_rounded, size: 16),
+                  label: Text('View Location', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
                 ),
                 OutlinedButton.icon(
                   onPressed: _actionBusy ? null : () => _openAssignPartnerDialog(ord),

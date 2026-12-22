@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/delivery_service.dart';
 import '../widgets/delivery_dialogs.dart';
+import '../widgets/delivery_route_map_dialog.dart';
 
 /// Full two-column Delivery Details screen opened when clicking "View"
 /// on a delivery order card.
@@ -540,6 +541,34 @@ class _DeliveryDetailScreenState extends State<DeliveryDetailScreen> {
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF0F172A),
                               height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            key: const Key('delivery_detail_view_location_btn'),
+                            onPressed: () => DeliveryRouteMapDialog.show(
+                              context,
+                              order: _order,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF1D4ED8),
+                              backgroundColor: const Color(0xFFEFF6FF),
+                              side: const BorderSide(color: Color(0xFFBFDBFE)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(Icons.route_rounded, size: 16),
+                            label: Text(
+                              'View Location',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],

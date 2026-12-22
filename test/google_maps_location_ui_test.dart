@@ -1,0 +1,176 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:flutter_frontend/constants/app_constants.dart';
+import 'package:flutter_frontend/models/location_model.dart';
+import 'package:flutter_frontend/models/user_model.dart';
+import 'package:flutter_frontend/screens/account_screen.dart';
+import 'package:flutter_frontend/services/account_service.dart';
+import 'package:flutter_frontend/services/app_mode_controller.dart';
+import 'package:flutter_frontend/services/delivery_service.dart';
+import 'package:flutter_frontend/services/location_service.dart';
+import 'package:flutter_frontend/widgets/delivery_route_map_dialog.dart';
+import 'package:flutter_frontend/widgets/google_map_webview.dart';
+
+const _user = UserModel(
+  id: 10,
+  businessId: '500',
+  companyName: 'Map Test Kitchen',
+  username: 'admin_map',
+  email: 'admin@maptest.pos',
+  phone: '9876543210',
+  industry: 'Restaurant',
+  role: 'Admin',
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.prefToken: 'jwt-map',
+      AppConstants.prefUser: _user.toJsonString(),
+      AppConstants.prefLocationId: 7,
+    });
+    await AppModeController.instance.setOnlineMode();
+    GoogleMapWebView.testBuilderOverride = (_) =>
+        const Center(child: Text('MOCK_GOOGLE_MAP_WEBVIEW'));
+  });
+
+  tearDown(() async {
+    GoogleMapWebView.testBuilderOverride = null;
+    LocationService.instance.client = null;
+    DeliveryService.instance.client = http.Client();
+    AccountService.instance.client = http.Client();
+    await LocationService.instance.clearLocation(clearPersistent: true);
+  });
+
+  test('LocationModel parses and serializes coordinates and hasCoordinates', () {
+    final loc = LocationModel.fromJson({
+      'id': 7,
+      'business_id': '500',
+      'name': 'Main Kitchen',
+      'latitude': 13.0827,
+      'longitude': 80.2707,
+      'place_id': 'ChIJ123',
+      'formatted_address': 'Chennai, TN, India',
+    });
+    expect(loc.hasCoordinates, isTrue);
+    expect(loc.latitude, closeTo(13.0827, 0.0001));
+    expect(loc.longitude, closeTo(80.2707, 0.0001));
+    expect(loc.placeId, 'ChIJ123');
+    expect(loc.formattedAddress, 'Chennai, TN, India');
+
+    final roundTrip = LocationModel.fromJsonString(loc.toJsonString());
+    expect(roundTrip.hasCoordinates, isTrue);
+    expect(roundTrip.formattedAddress, 'Chennai, TN, India');
+  });
+
+  testWidgets('AccountScreen shows Add Location button and opens embedded map dialog', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final loc = const LocationModel(
+      id: 7,
+      businessId: '500',
+      name: 'Main Kitchen',
+    );
+    await LocationService.instance.saveLocation(loc);
+
+    AccountService.instance.client = MockClient((req) async {
+      return http.Response(
+        jsonEncode({'success': true, 'user': _user.toJson()}),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AccountScreen())));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Business Location'), findsOneWidget);
+    expect(find.text('Add Location'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('account_add_location_btn')));
+    await tester.tap(find.byKey(const Key('account_add_location_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Business Location'), findsOneWidget);
+    expect(find.text('MOCK_GOOGLE_MAP_WEBVIEW'), findsOneWidget);
+  });
+
+  testWidgets('DeliveryRouteMapDialog displays distance, ETA, and embedded route map', (tester) async {
+    DeliveryService.instance.client = MockClient((req) async {
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'order_id': 42,
+          'order_number': 'DEL-42001',
+          'distance_meters': 4200,
+          'distance_text': '4.2 km',
+          'duration_seconds': 840,
+          'duration_text': '14 mins',
+          'polyline': 'abc123',
+          'origin': {'latitude': 13.08, 'longitude': 80.27, 'label': 'Main Kitchen'},
+          'destination': {'latitude': 13.09, 'longitude': 80.29, 'label': 'Maya'},
+        }),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DeliveryRouteMapDialog(
+            orderId: 42,
+            orderNumber: 'DEL-42001',
+            customerName: 'Maya',
+            deliveryAddress: '12 Anna Salai',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delivery Route — DEL-42001'), findsOneWidget);
+    expect(find.text('4.2 km'), findsOneWidget);
+    expect(find.text('14 mins'), findsOneWidget);
+    expect(find.text('MOCK_GOOGLE_MAP_WEBVIEW'), findsOneWidget);
+  });
+
+  testWidgets('DeliveryRouteMapDialog shows helpful message when business coordinates are missing', (tester) async {
+    DeliveryService.instance.client = MockClient((req) async {
+      return http.Response(
+        jsonEncode({
+          'success': false,
+          'code': 'MISSING_BUSINESS_LOCATION',
+          'message': 'Business location coordinates are not set. Go to Account -> Add Location to save your restaurant location.',
+        }),
+        422,
+      );
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DeliveryRouteMapDialog(
+            orderId: 43,
+            orderNumber: 'DEL-42002',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Account -> Add Location'), findsOneWidget);
+    expect(find.text('MOCK_GOOGLE_MAP_WEBVIEW'), findsNothing);
+  });
+}

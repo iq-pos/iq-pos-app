@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../models/location_model.dart';
 import '../models/user_model.dart';
 import '../services/account_service.dart';
+import '../services/location_service.dart';
 import '../widgets/account_form.dart';
 import '../widgets/api_error_toaster.dart';
+import '../widgets/location_picker_dialog.dart';
 import 'change_password_screen.dart';
 
 /// The signed-in user's account page.
@@ -228,6 +231,8 @@ class _AccountScreenState extends State<AccountScreen> {
           _buildDetailsCard(),
           const SizedBox(height: 24),
           _buildSystemCard(),
+          const SizedBox(height: 24),
+          _buildBusinessLocationCard(),
           const SizedBox(height: 24),
           _buildSecurityCard(),
         ],
@@ -458,6 +463,142 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openAddLocation() async {
+    var activeLoc = LocationService.instance.current;
+    activeLoc ??= await LocationService.instance.loadStoredLocation();
+    if (!mounted) return;
+    if (activeLoc == null || activeLoc.id <= 0) {
+      setState(() {
+        _feedback = (
+          message: 'No active branch location is selected. Please select a branch terminal first.',
+          isError: true,
+        );
+      });
+      return;
+    }
+
+    final updated = await BusinessLocationPickerDialog.show(
+      context,
+      location: activeLoc,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _feedback = (
+          message: 'Business location saved successfully.',
+          isError: false,
+        );
+      });
+    }
+  }
+
+  Widget _buildBusinessLocationCard() {
+    return ValueListenableBuilder<LocationModel?>(
+      valueListenable: LocationService.instance.currentNotifier,
+      builder: (context, loc, _) {
+        final hasCoords = loc?.hasCoordinates == true;
+        final subtitleText = hasCoords
+            ? (loc!.formattedAddress?.trim().isNotEmpty == true
+                ? loc.formattedAddress!.trim()
+                : '${loc.latitude!.toStringAsFixed(6)}, ${loc.longitude!.toStringAsFixed(6)}')
+            : 'Set your restaurant map pin to display driving route, distance, and ETA in Food Delivery.';
+
+        return _card(
+          icon: Icons.location_on_rounded,
+          title: 'Business Location',
+          subtitle: 'Used for delivery route monitoring and ETA calculations.',
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: hasCoords ? AppConstants.posGreenLight : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: hasCoords
+                    ? AppConstants.posGreenBorder
+                    : AppConstants.posBorderMedium,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            hasCoords
+                                ? Icons.check_circle_rounded
+                                : Icons.add_location_alt_outlined,
+                            size: 16,
+                            color: hasCoords
+                                ? AppConstants.posGreenDark
+                                : AppConstants.posTextMedium,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              loc != null
+                                  ? '${loc.name} (Location #${loc.id})'
+                                  : 'No active branch selected',
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppConstants.posTextDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        subtitleText,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: AppConstants.posTextMedium,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                ElevatedButton.icon(
+                  key: const Key('account_add_location_btn'),
+                  onPressed: _openAddLocation,
+                  icon: Icon(
+                    hasCoords
+                        ? Icons.edit_location_alt_rounded
+                        : Icons.add_location_alt_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    hasCoords ? 'Update Location' : 'Add Location',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppConstants.posGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

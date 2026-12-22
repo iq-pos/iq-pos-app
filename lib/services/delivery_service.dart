@@ -135,6 +135,27 @@ class DeliveryService {
     throw Exception(body['message']?.toString() ?? 'Failed to update delivery status.');
   }
 
+  Future<Map<String, dynamic>> fetchDeliveryOrderRoute(
+    int orderId, {
+    bool refresh = false,
+  }) async {
+    final headers = await AuthService.instance.getAuthHeaders(isJson: true);
+    final locId = await AuthService.instance.getLocationId();
+    final q = <String>[
+      if (locId != null && locId > 0) 'location_id=$locId',
+      if (refresh) 'refresh=true',
+    ];
+    final qs = q.isEmpty ? '' : '?${q.join('&')}';
+    final uri = Uri.parse('${AppConstants.baseUrl}/api/delivery/orders/$orderId/route$qs');
+
+    final res = await client.get(uri, headers: headers).timeout(const Duration(seconds: 25));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return {
+      ...body,
+      '_statusCode': res.statusCode,
+    };
+  }
+
   Future<void> deleteDeliveryOrder(int orderId) async {
     final headers = await AuthService.instance.getAuthHeaders(isJson: true);
     final locId = await AuthService.instance.getLocationId();

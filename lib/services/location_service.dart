@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -335,6 +336,80 @@ class LocationService {
         isNetworkError: true,
         locations: fallback,
         message: ApiErrorHelper.fromException(e)['message']?.toString(),
+      );
+    }
+  }
+
+  /// Persists selected Google Maps coordinates for [locationId] on the backend
+  /// and refreshes the locally cached [LocationModel] when it matches active branch.
+  Future<({bool success, LocationModel? location, String message})>
+      updateLocationCoordinates({
+    required int locationId,
+    required double latitude,
+    required double longitude,
+    String? placeId,
+    String? formattedAddress,
+  }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return (
+        success: false,
+        location: null,
+        message: 'Cannot save business location while in Offline Mode.',
+      );
+    }
+
+    try {
+      final headers = await AuthService.instance.getAuthHeaders(
+        isJson: true,
+        includeLocationHeader: false,
+      );
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}${AppConstants.locationsEndpoint}/$locationId/coordinates',
+      );
+      final response = await _httpClient
+          .patch(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'latitude': latitude,
+              'longitude': longitude,
+              'place_id': placeId,
+              'formatted_address': formattedAddress,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true &&
+          body['location'] is Map) {
+        final updated = LocationModel.fromJson(
+          Map<String, dynamic>.from(body['location'] as Map),
+        );
+        if (_current?.id == updated.id || currentLocationId == updated.id) {
+          await saveLocation(updated);
+        }
+        return (
+          success: true,
+          location: updated,
+          message: body['message']?.toString() ??
+              'Business location saved successfully.',
+        );
+      }
+
+      return (
+        success: false,
+        location: null,
+        message: body['message']?.toString() ??
+            'Failed to save business location.',
+      );
+    } catch (e) {
+      return (
+        success: false,
+        location: null,
+        message: ApiErrorHelper.fromException(e)['message']?.toString() ??
+            'Failed to save business location.',
       );
     }
   }
