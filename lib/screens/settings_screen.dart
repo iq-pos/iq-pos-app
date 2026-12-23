@@ -139,6 +139,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final isDineIn = BusinessModuleService.instance.isDineInEnabled();
     final isEmail = BusinessModuleService.instance.isEmailConfigEnabled();
     final isSmartOrdering = BusinessModuleService.instance.isSmartOrderingEnabled();
+    final isOnlineMode = BusinessModuleService.instance.isOnlineModeEnabled();
 
     return _kSettingsCategories.where((opt) {
       if (opt.category == SettingsCategory.floorTableManagement && !isDineIn) {
@@ -148,6 +149,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return false;
       }
       if (opt.category == SettingsCategory.smartOrdering && !isSmartOrdering) {
+        return false;
+      }
+      if (opt.category == SettingsCategory.offlineModeSettings && !isOnlineMode) {
         return false;
       }
       return true;
@@ -1908,6 +1912,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
         return _buildEmailSettingsCard();
       case SettingsCategory.offlineModeSettings:
+        if (!BusinessModuleService.instance.isOnlineModeEnabled()) {
+          return _buildSyncSettingsCard();
+        }
         return _buildOfflineModeSettingsCard();
     }
   }

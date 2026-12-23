@@ -165,6 +165,13 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
           _offlineFallbackNotice =
               'Could not verify live locations. Showing locally cached terminals.';
         });
+        unawaited(
+          _syncModuleConfigForLocation(
+            businessId: user?.businessId,
+            locationId: cached.initialLocation?.id,
+            gen: gen,
+          ),
+        );
         return;
       }
 
@@ -231,7 +238,48 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       _isLoadingTerminals = true;
     });
 
+    unawaited(
+      _syncModuleConfigForLocation(
+        businessId: user?.businessId,
+        locationId: initialLoc?.id,
+        gen: gen,
+      ),
+    );
+
     await _fetchTerminalsForSelectedLocation(gen: gen);
+  }
+
+  Future<void> _syncModuleConfigForLocation({
+    required String? businessId,
+    required int? locationId,
+    required int gen,
+  }) async {
+    final bizId = (businessId ?? '').trim();
+    if (bizId.isEmpty) return;
+    final locId = locationId ?? 0;
+    final localConfig =
+        await BusinessDetailsSqlite.instance.getBusinessDetails(
+              bizId,
+              locationId: locId,
+            ) ??
+            (locId > 0
+                ? await BusinessDetailsSqlite.instance.getBusinessDetails(
+                    bizId,
+                    locationId: 0,
+                  )
+                : null);
+    if (!mounted || gen != _loadGeneration) return;
+    if (localConfig != null) {
+      BusinessModuleService.instance.configNotifier.value = localConfig;
+    }
+    if (!AppModeController.instance.isOfflineMode) {
+      unawaited(
+        BusinessModuleService.instance.refreshFromBackend(
+          bizId,
+          locationId: locationId,
+        ),
+      );
+    }
   }
 
   Future<void> _fetchTerminalsForSelectedLocation({required int gen}) async {
@@ -289,6 +337,13 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       _isLoadingTerminals = true;
       _error = null;
     });
+    unawaited(
+      _syncModuleConfigForLocation(
+        businessId: _user?.businessId,
+        locationId: nextLocation.id,
+        gen: gen,
+      ),
+    );
     await _fetchTerminalsForSelectedLocation(gen: gen);
   }
 
@@ -520,14 +575,22 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                     _buildFixedFooter(),
                   ],
                 ),
-                Positioned(
-                  top: 10,
-                  right: 16,
-                  child: PosModeSwitchPill(
-                    showLabel: MediaQuery.sizeOf(context).width >= 520,
-                    onSwitchedToOffline: _load,
-                    onSwitchedToOnline: _load,
-                  ),
+                ValueListenableBuilder<BusinessModuleConfig>(
+                  valueListenable: BusinessModuleService.instance.configNotifier,
+                  builder: (context, moduleConfig, _) {
+                    if (!moduleConfig.isOnlineModeEnabled) {
+                      return const SizedBox.shrink();
+                    }
+                    return Positioned(
+                      top: 10,
+                      right: 16,
+                      child: PosModeSwitchPill(
+                        showLabel: MediaQuery.sizeOf(context).width >= 520,
+                        onSwitchedToOffline: _load,
+                        onSwitchedToOnline: _load,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

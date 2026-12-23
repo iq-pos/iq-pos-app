@@ -40,6 +40,7 @@ class BusinessModuleService {
     'module_sales_commission',
     'module_product_tax',
     'module_location_map',
+    'module_online_mode',
   ];
 
   static bool _hasAnyModuleKey(Map<String, dynamic>? map) {
@@ -94,6 +95,9 @@ class BusinessModuleService {
 
   /// True if Location & Maps (Google Maps pins, route view, navigation) is enabled.
   bool isLocationMapEnabled() => configNotifier.value.isLocationMapEnabled;
+
+  /// True if the Online Mode module is enabled for the active business location.
+  bool isOnlineModeEnabled() => configNotifier.value.isOnlineModeEnabled;
 
   // ── Login & Session Initialization Workflow ───────────────
 

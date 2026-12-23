@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../data/business_details_sqlite.dart';
 import '../data/user_sqlite.dart';
+import '../models/business_module_config.dart';
 import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
@@ -51,8 +54,54 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
       _isLoading = false;
     });
 
+    unawaited(_syncModuleConfigForUsers(users, gen: gen));
+
     if (refreshFromApi && users.isNotEmpty) {
       await _refreshUsersFromApi(users, gen: gen);
+    }
+  }
+
+  Future<void> _syncModuleConfigForUsers(
+    List<StoredUserRecord> users, {
+    required int gen,
+  }) async {
+    if (users.isEmpty) return;
+    final preferred = users.firstWhere(
+      (r) => r.isActive,
+      orElse: () => users.first,
+    );
+    final bizId = preferred.user.businessId.trim();
+    if (bizId.isEmpty) return;
+    final savedTerm = await TerminalService.instance.getSavedTerminal(
+      businessId: bizId,
+    );
+    final savedLoc = await LocationService.instance.loadSavedLocation(
+      businessId: bizId,
+    );
+    final locId = savedTerm?.locationId ?? savedLoc?.id ?? 0;
+    final localConfig =
+        await BusinessDetailsSqlite.instance.getBusinessDetails(
+              bizId,
+              locationId: locId,
+            ) ??
+            (locId > 0
+                ? await BusinessDetailsSqlite.instance.getBusinessDetails(
+                    bizId,
+                    locationId: 0,
+                  )
+                : null) ??
+            preferred.moduleConfig;
+    if (!mounted || gen != _loadGeneration) return;
+    if (localConfig != null) {
+      BusinessModuleService.instance.configNotifier.value = localConfig;
+    }
+    if (!AppModeController.instance.isOfflineMode) {
+      unawaited(
+        BusinessModuleService.instance.refreshFromBackend(
+          bizId,
+          locationId: locId > 0 ? locId : null,
+        ),
+      );
     }
   }
 
@@ -374,15 +423,23 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                     _buildFixedSignInFooter(),
                   ],
                 ),
-                Positioned(
-                  top: 10,
-                  right: 16,
-                  child: PosModeSwitchPill(
-                    showLabel: MediaQuery.sizeOf(context).width >= 520,
-                    allowOnlineSwitchWithoutSession: true,
-                    onSwitchedToOffline: _loadUsers,
-                    onSwitchedToOnline: _loadUsers,
-                  ),
+                ValueListenableBuilder<BusinessModuleConfig>(
+                  valueListenable: BusinessModuleService.instance.configNotifier,
+                  builder: (context, moduleConfig, _) {
+                    if (!moduleConfig.isOnlineModeEnabled) {
+                      return const SizedBox.shrink();
+                    }
+                    return Positioned(
+                      top: 10,
+                      right: 16,
+                      child: PosModeSwitchPill(
+                        showLabel: MediaQuery.sizeOf(context).width >= 520,
+                        allowOnlineSwitchWithoutSession: true,
+                        onSwitchedToOffline: _loadUsers,
+                        onSwitchedToOnline: _loadUsers,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

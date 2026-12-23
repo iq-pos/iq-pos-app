@@ -180,8 +180,21 @@ class _AppHeaderState extends State<AppHeader> {
               ],
               _buildModeSwitchPill(showLabel: showLabels),
               SizedBox(width: gap),
-              RefreshProductsButton(showLabel: showLabels),
-              SizedBox(width: gap),
+              ValueListenableBuilder<BusinessModuleConfig>(
+                valueListenable: BusinessModuleService.instance.configNotifier,
+                builder: (context, moduleConfig, _) {
+                  if (!moduleConfig.isOnlineModeEnabled) {
+                    return const SizedBox.shrink();
+                  }
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RefreshProductsButton(showLabel: showLabels),
+                      SizedBox(width: gap),
+                    ],
+                  );
+                },
+              ),
               _buildSettingsMenu(showLabel: showLabels),
               SizedBox(width: gap),
               _buildLogoutButton(showLabel: showLabels),
