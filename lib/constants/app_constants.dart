@@ -19,9 +19,8 @@ class AppConstants {
   // }
   static const String baseUrl = 'https://admin.iqpos.in';
   // static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
-  /// Static fallback base URL used for Dynamic QR printing when no non-local URL is configured.
-  // static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
-static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
+  /// Default Smart Ordering web URL used for Table, Takeaway, Sign-Up, and Delivery QR codes.
+  static const String dynamicQrBaseUrl = 'https://iq-smart-order.vercel.app';
   
   static const String appUpdateLatestEndpoint = '/api/app-update/latest';
   static const String gitHubLatestReleaseApiUrl =

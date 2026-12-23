@@ -6,8 +6,11 @@ import '../constants/app_constants.dart';
 import '../models/business_module_config.dart';
 import '../services/business_module_service.dart';
 import '../services/delivery_service.dart';
+import '../services/location_service.dart';
+import '../services/settings_service.dart';
 import '../widgets/delivery_dialogs.dart';
 import '../widgets/delivery_route_map_dialog.dart';
+import '../widgets/smart_order_qr_dialog.dart';
 import '../widgets/smooth_sliding_toggle.dart';
 import 'delivery_detail_screen.dart';
 
@@ -90,6 +93,33 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
         }
       });
     }
+  }
+
+  Future<void> _showDeliveryQrDialog() async {
+    final bizId = await SettingsService.resolveCurrentBusinessId();
+    final locId = LocationService.instance.currentLocationId;
+    final baseUrl = await SettingsService.instance.getSmartOrderingBaseUrl();
+    final deliveryUrl = SettingsService.buildSmartOrderingUrl(
+      baseUrl: baseUrl,
+      mode: 'delivery=',
+      businessId: bizId,
+      locationId: locId,
+    );
+
+    if (!mounted) return;
+    SmartOrderQrDialog.show(
+      context: context,
+      title: 'Food Delivery · Smart Ordering QR',
+      subtitle: 'Scan to open the Food Delivery ordering website',
+      fetchQr: () => SettingsService.instance.getSmartOrderQR(mode: 'delivery', businessId: bizId),
+      defaultUrl: deliveryUrl,
+      forcedUrl: deliveryUrl,
+      placardTitle: 'FOOD DELIVERY',
+      placardSubtitle: 'Scan with your phone camera to order delivery',
+      placardType: 'SMART ORDERING DELIVERY PLACARD',
+      fileNamePrefix: 'food-delivery-qr',
+      infoText: 'Customers can scan this QR code to open the Food Delivery storefront directly for this branch.',
+    );
   }
 
   List<Map<String, dynamic>> get _filteredOrders {
@@ -891,6 +921,20 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   label: Text('Refresh', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
                 );
 
+                final printQrButton = OutlinedButton.icon(
+                  key: const Key('delivery_print_qr_btn'),
+                  onPressed: _showDeliveryQrDialog,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppConstants.posGreenDark,
+                    backgroundColor: AppConstants.posGreenLight,
+                    side: const BorderSide(color: AppConstants.posGreenBorder),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                  label: Text('Print QR', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                );
+
                 if (isCompact) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -900,6 +944,8 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           Expanded(child: titleGroup),
                           const SizedBox(width: 10),
                           refreshButton,
+                          const SizedBox(width: 8),
+                          printQrButton,
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -915,6 +961,8 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     searchField,
                     const SizedBox(width: 10),
                     refreshButton,
+                    const SizedBox(width: 8),
+                    printQrButton,
                   ],
                 );
               },

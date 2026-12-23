@@ -1605,12 +1605,33 @@ class SettingsService {
     return res['success'] == true;
   }
 
+  static const Set<String> _legacySmartOrderingHosts = {
+    'iq-smart-ordering.vercel.app',
+    'admin.iqpos.in',
+    'localhost',
+    '127.0.0.1',
+    '192.168.1.6',
+  };
+
+  /// Normalizes a Smart Ordering web base URL so empty, loopback, old Admin Panel,
+  /// or legacy `iq-smart-ordering.vercel.app` values resolve to [AppConstants.dynamicQrBaseUrl].
+  static String normalizeSmartOrderingBaseUrl(String? rawUrl) {
+    final trimmed = (rawUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    if (trimmed.isEmpty) return AppConstants.dynamicQrBaseUrl;
+    final uri = Uri.tryParse(trimmed);
+    final host = uri?.host.toLowerCase() ?? '';
+    if (host.isEmpty || _legacySmartOrderingHosts.contains(host)) {
+      return AppConstants.dynamicQrBaseUrl;
+    }
+    return trimmed;
+  }
+
   /// Get Smart Ordering base web URL from local data (SQLite/SharedPreferences)
   Future<String> getSmartOrderingBaseUrl() async {
     // 1. Try SQLite first
     final sqliteVal = await _getSqliteValue('smart_ordering_base_url');
     if (sqliteVal != null && sqliteVal.isNotEmpty) {
-      return sqliteVal;
+      return normalizeSmartOrderingBaseUrl(sqliteVal);
     }
 
     // 2. Try SharedPreferences
@@ -1618,7 +1639,7 @@ class SettingsService {
       final prefs = await SharedPreferences.getInstance();
       final val = prefs.getString('smart_ordering_base_url');
       if (val != null && val.isNotEmpty) {
-        return val;
+        return normalizeSmartOrderingBaseUrl(val);
       }
     } catch (_) {}
 
@@ -1626,17 +1647,8 @@ class SettingsService {
   }
 
   /// Resolves the Smart Ordering base URL used for Dynamic QR printing.
-  /// Returns static [AppConstants.dynamicQrBaseUrl] whenever unset or
-  /// pointing to a local loopback address (`localhost` / `127.0.0.1`).
   Future<String> getDynamicQrBaseUrl() async {
-    final configured = (await getSmartOrderingBaseUrl())
-        .trim()
-        .replaceAll(RegExp(r'/+$'), '');
-    final host = Uri.tryParse(configured)?.host.toLowerCase() ?? '';
-    if (configured.isEmpty || host == 'localhost' || host == '127.0.0.1') {
-      return AppConstants.dynamicQrBaseUrl;
-    }
-    return configured;
+    return normalizeSmartOrderingBaseUrl(await getSmartOrderingBaseUrl());
   }
 
   // ── Combined fetch from local data for Card 4 ───────────────────────────
@@ -2094,15 +2106,16 @@ class SettingsService {
     return '';
   }
 
-  /// Builds a complete Smart Ordering URL with dynamic business_id integration.
+  /// Builds a complete Smart Ordering URL with dynamic business_id (and optional location_id).
   static String buildSmartOrderingUrl({
-    String baseUrl = 'https://iq-smart-ordering.vercel.app',
+    String baseUrl = AppConstants.dynamicQrBaseUrl,
     String? mode,
     int? tableId,
     String? businessId,
+    int? locationId,
     String? token,
   }) {
-    final cleanBase = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final cleanBase = normalizeSmartOrderingBaseUrl(baseUrl);
     final params = <String>[];
     if (tableId != null) {
       params.add('tableId=$tableId');
@@ -2111,6 +2124,9 @@ class SettingsService {
     }
     if (businessId != null && businessId.trim().isNotEmpty) {
       params.add('business_id=${Uri.encodeComponent(businessId.trim())}');
+    }
+    if (locationId != null && locationId > 0) {
+      params.add('location_id=$locationId');
     }
     if (token != null && token.trim().isNotEmpty) {
       params.add('token=${Uri.encodeComponent(token.trim())}');

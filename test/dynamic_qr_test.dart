@@ -112,7 +112,7 @@ void main() {
       SettingsService.prefTaxKey: 5.0,
       SettingsService.prefShowProductImagesKey: false,
       SettingsService.prefShowPrintQrCartKey: true,
-      'smart_ordering_base_url': 'https://iq-smart-ordering.vercel.app',
+      'smart_ordering_base_url': 'https://iq-smart-order.vercel.app',
     });
     await TerminalService.instance.loadStoredTerminal();
 
@@ -136,22 +136,22 @@ void main() {
   group('Dynamic QR Separation & Token Generation Tests', () {
     test('Static buildSmartOrderingUrl remains unchanged while optional token param works', () {
       final staticUrl = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'https://iq-smart-ordering.vercel.app',
+        baseUrl: 'https://iq-smart-order.vercel.app',
         tableId: 13,
         businessId: '988',
       );
-      expect(staticUrl, equals('https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988'));
+      expect(staticUrl, equals('https://iq-smart-order.vercel.app/?tableId=13&business_id=988'));
       expect(staticUrl.contains('token='), isFalse);
 
       final dynamicUrl = SettingsService.buildSmartOrderingUrl(
-        baseUrl: 'https://iq-smart-ordering.vercel.app',
+        baseUrl: 'https://iq-smart-order.vercel.app',
         tableId: 13,
         businessId: '988',
         token: 'tok_abc_123',
       );
       expect(
         dynamicUrl,
-        equals('https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988&token=tok_abc_123'),
+        equals('https://iq-smart-order.vercel.app/?tableId=13&business_id=988&token=tok_abc_123'),
       );
     });
 
@@ -167,7 +167,7 @@ void main() {
               'success': true,
               'table_id': 13,
               'business_id': '988',
-              'qr_url': 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988',
+              'qr_url': 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988',
             }),
             200,
           );
@@ -183,7 +183,7 @@ void main() {
               'table_id': 13,
               'business_id': '988',
               'order_id': 5236,
-              'qr_url': 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988&token=$token',
+              'qr_url': 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988&token=$token',
             }),
             201,
           );
@@ -192,7 +192,7 @@ void main() {
       });
 
       final staticRes = await SettingsService.instance.getTableQR(13, businessId: '988');
-      expect(staticRes?['qr_url'], equals('https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988'));
+      expect(staticRes?['qr_url'], equals('https://iq-smart-order.vercel.app/?tableId=13&business_id=988'));
       expect(staticRes?['token'], isNull);
 
       final dyn1 = await SettingsService.instance.createDynamicTableQR(
@@ -218,7 +218,7 @@ void main() {
       ]));
     });
 
-    test('getDynamicQrBaseUrl and createDynamicTableQR use http://192.168.1.6:5173 when unset or localhost', () async {
+    test('getDynamicQrBaseUrl and createDynamicTableQR use https://iq-smart-order.vercel.app when unset or localhost', () async {
       // Explicit localhost setting falls back to static LAN Dynamic QR base URL
       SharedPreferences.setMockInitialValues({
         AppConstants.prefToken: 'tok-test',
@@ -230,14 +230,14 @@ void main() {
         equals(AppConstants.dynamicQrBaseUrl),
       );
 
-      // Unset storage also resolves to http://192.168.1.6:5173
+      // Unset storage also resolves to https://iq-smart-order.vercel.app
       SharedPreferences.setMockInitialValues({
         AppConstants.prefToken: 'tok-test',
         AppConstants.prefUser: _testUser.toJsonString(),
       });
       expect(
         await SettingsService.instance.getDynamicQrBaseUrl(),
-        equals('http://192.168.1.6:5173'),
+        equals('https://iq-smart-order.vercel.app'),
       );
 
       Map<String, dynamic>? capturedBody;
@@ -249,7 +249,7 @@ void main() {
               'success': true,
               'is_dynamic': true,
               'token': 'lan_tok_1',
-              'qr_url': 'http://192.168.1.6:5173/?tableId=13&business_id=988&token=lan_tok_1',
+              'qr_url': 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988&token=lan_tok_1',
             }),
             201,
           );
@@ -261,10 +261,10 @@ void main() {
         13,
         businessId: '988',
       );
-      expect(capturedBody?['base_url'], equals('http://192.168.1.6:5173'));
+      expect(capturedBody?['base_url'], equals('https://iq-smart-order.vercel.app'));
       expect(
         dyn?['qr_url'],
-        startsWith('http://192.168.1.6:5173/'),
+        startsWith('https://iq-smart-order.vercel.app/'),
       );
 
       // Explicit non-local domain in settings is preserved
@@ -290,7 +290,7 @@ void main() {
                 'success': false,
                 'message': 'Dynamic QR endpoint unavailable',
               },
-              defaultUrl: 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988',
+              defaultUrl: 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988',
               requireDynamicToken: true,
               placardTitle: 'Table 4',
               placardSubtitle: 'Floor: 1st Floor',
@@ -361,7 +361,7 @@ void main() {
               'floor_name': '1st Floor',
               'business_id': '988',
               'order_id': 5236,
-              'qr_url': 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988&token=$tok',
+              'qr_url': 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988&token=$tok',
             }),
             201,
           );
@@ -457,7 +457,7 @@ void main() {
     });
 
     test('Existing ESC/POS QR receipt layout encodes Dynamic QR URL without exposing token text', () async {
-      const dynUrl = 'https://iq-smart-ordering.vercel.app/?tableId=13&business_id=988&token=tok_layout_999';
+      const dynUrl = 'https://iq-smart-order.vercel.app/?tableId=13&business_id=988&token=tok_layout_999';
       final buffer = await buildQrPlacardBuffer(
         businessName: 'Test Diner',
         title: 'Table 4',

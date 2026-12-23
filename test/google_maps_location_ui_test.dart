@@ -21,6 +21,7 @@ import 'package:flutter_frontend/services/delivery_service.dart';
 import 'package:flutter_frontend/services/location_service.dart';
 import 'package:flutter_frontend/widgets/delivery_route_map_dialog.dart';
 import 'package:flutter_frontend/widgets/google_map_webview.dart';
+import 'package:flutter_frontend/widgets/smart_order_qr_dialog.dart';
 
 const _user = UserModel(
   id: 10,
@@ -299,5 +300,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('delivery_detail_view_location_btn')), findsOneWidget);
+  });
+
+  testWidgets('DeliveryScreen shows Print QR on the right side of Refresh with the new Smart Order delivery URL', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await LocationService.instance.saveLocation(const LocationModel(
+      id: 7,
+      businessId: '500',
+      name: 'Main Kitchen',
+    ));
+
+    DeliveryService.instance.client = MockClient((req) async {
+      if (req.url.path.contains('/api/delivery/partners')) {
+        return http.Response(jsonEncode({'success': true, 'partners': []}), 200);
+      }
+      return http.Response(jsonEncode({'success': true, 'orders': []}), 200);
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: DeliveryScreen())));
+    await tester.pumpAndSettle();
+
+    final refreshFinder = find.text('Refresh');
+    final printQrFinder = find.byKey(const Key('delivery_print_qr_btn'));
+    expect(refreshFinder, findsOneWidget);
+    expect(printQrFinder, findsOneWidget);
+    // Print QR must sit to the right of Refresh.
+    expect(
+      tester.getTopLeft(printQrFinder).dx,
+      greaterThan(tester.getTopLeft(refreshFinder).dx),
+    );
+
+    await tester.tap(printQrFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Food Delivery · Smart Ordering QR'), findsOneWidget);
+    final qrView = tester.widget<QrCodeView>(find.byType(QrCodeView));
+    expect(
+      qrView.data,
+      'https://iq-smart-order.vercel.app/?delivery=&business_id=500&location_id=7',
+    );
   });
 }
