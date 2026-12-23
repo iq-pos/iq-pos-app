@@ -300,4 +300,130 @@ void main() {
       expect(find.text('ODS-PAGE2-12'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'OdsScreen keeps Preparing items in Preparing, orders Ready by Mark-as-Ready sequence (not middle/last), and returns reopened Dine-In orders from Ready to front of Preparing',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final t101 = _ticket(
+        ticketId: 1,
+        orderId: 501,
+        number: 'ORD-101',
+        orderType: 'DineIn',
+        minutesAgo: 20,
+      );
+      final t102 = _ticket(
+        ticketId: 2,
+        orderId: 502,
+        number: 'ORD-102',
+        orderType: 'DineIn',
+        minutesAgo: 15,
+      );
+      final t103 = _ticket(
+        ticketId: 3,
+        orderId: 503,
+        number: 'ORD-103',
+        orderType: 'DineIn',
+        minutesAgo: 10,
+      );
+      final t104 = _ticket(
+        ticketId: 4,
+        orderId: 504,
+        number: 'ORD-104',
+        orderType: 'DineIn',
+        minutesAgo: 5,
+      );
+
+      OrderService.instance.client = MockClient((request) async {
+        if (request.url.path == '/api/kitchen-tickets') {
+          final status = request.url.queryParameters['status'];
+          if (status == 'KitchenIn') {
+            return _json({
+              'success': true,
+              'tickets': [t104, t103, t102, t101],
+              'page': 1,
+              'limit': 50,
+              'total': 4,
+              'has_more': false,
+            });
+          }
+          return _json({
+            'success': true,
+            'tickets': [],
+            'page': 1,
+            'limit': 50,
+            'total': 0,
+            'has_more': false,
+          });
+        }
+        if (request.url.path.endsWith('/ready')) {
+          final parts = request.url.path.split('/');
+          final id = int.tryParse(parts[parts.length - 2]) ?? 0;
+          return _json({
+            'success': true,
+            'ticket_id': id,
+            'kitchen_ticket_status': 'Ready',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        }
+        return _json({'success': true});
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(home: OdsScreen(initialTab: OdsModeTab.dineIn)),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially all 4 stay in Preparing (Ready 0).
+      expect(find.text('Preparing 4'), findsOneWidget);
+      expect(find.text('Ready 0'), findsOneWidget);
+
+      // Mark ORD-103 Ready first, then ORD-101 (older), then ORD-102 (middle age).
+      await tester.tap(find.text('ORD-103'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ORD-101'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ORD-102'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Preparing 1'), findsOneWidget);
+      expect(find.text('Ready 3'), findsOneWidget);
+
+      // ORD-104 (not marked Ready) stays in Preparing on the left half.
+      expect(tester.getTopLeft(find.text('ORD-104')).dx, lessThan(800));
+
+      // Inside Ready (right half), most recently marked Ready must appear first:
+      // [ORD-102, ORD-101, ORD-103] (NOT [ORD-103, ORD-102, ORD-101]!).
+      final dx102 = tester.getTopLeft(find.text('ORD-102')).dx;
+      final dx101 = tester.getTopLeft(find.text('ORD-101')).dx;
+      final dx103 = tester.getTopLeft(find.text('ORD-103')).dx;
+      expect(dx102, greaterThan(800));
+      expect(dx102, lessThan(dx101));
+      expect(dx101, lessThan(dx103));
+
+      // Additional products added to ORD-101 (already Ready) & Kitchen In triggered:
+      // backend emits kitchen_ticket_updated with KitchenIn and newer updated_at.
+      SocketService.instance.emitTicketUpdatedForTest(
+        KitchenTicketEvent.fromJson({
+          ...t101,
+          'kitchen_ticket_status': 'KitchenIn',
+          'updated_at': DateTime.now().toUtc().add(const Duration(seconds: 5)).toIso8601String(),
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Preparing 2'), findsOneWidget);
+      expect(find.text('Ready 2'), findsOneWidget);
+      // ORD-101 moved back to Preparing (left half) AND placed before older ORD-104!
+      expect(tester.getTopLeft(find.text('ORD-101')).dx, lessThan(800));
+      expect(
+        tester.getTopLeft(find.text('ORD-101')).dx,
+        lessThan(tester.getTopLeft(find.text('ORD-104')).dx),
+      );
+    },
+  );
 }

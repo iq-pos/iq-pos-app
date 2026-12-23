@@ -1193,7 +1193,7 @@ class _DineInScreenState extends State<DineInScreen>
             rawPax != null ? AppConstants.parseInt(rawPax) : null;
         nextState.pax = (existingPax != null && existingPax > 0)
             ? existingPax
-            : (initialPax ?? (table.pax > 0 ? table.pax : 1));
+            : (initialPax ?? 1);
         nextState.customerId = validatedExisting['customer_id'] != null
             ? AppConstants.parseInt(validatedExisting['customer_id'])
             : null;
@@ -1266,7 +1266,7 @@ class _DineInScreenState extends State<DineInScreen>
         nextState.hasLocalEdits = false;
       } else {
         // Empty API response or new open table: keep temporary cart completely clear.
-        nextState.pax = initialPax ?? (table.pax > 0 ? table.pax : 1);
+        nextState.pax = initialPax ?? 1;
       }
 
       if (table.pax > 0 && (nextState.pax ?? 0) > table.pax) {
@@ -1314,8 +1314,7 @@ class _DineInScreenState extends State<DineInScreen>
       }
     }
 
-    final currentPax = (_cartTable?.id == table.id ? _cartState.pax : null) ??
-        (resolvedPax > 0 ? resolvedPax : 1);
+    const currentPax = 1;
     final selectedPax = await showDialog<int>(
       context: context,
       barrierDismissible: false,
@@ -1742,7 +1741,7 @@ class _DineInScreenState extends State<DineInScreen>
         'order_type': 'DineIn',
         'table_id': table.id,
         'table_name': table.tableName,
-        'pax': cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+        'pax': cartState.pax ?? 1,
       },
       primaryBusinessId: cartState.businessId,
       secondaryBusinessId: table.businessId,
@@ -2698,7 +2697,7 @@ class _DineInScreenState extends State<DineInScreen>
           floorName: table.floorName,
           tableId: table.id,
           tableName: table.tableName,
-          pax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+          pax: cartState.pax ?? 1,
           customerId: cartState.customerId,
           customerName: cartState.customerName,
           customerPhone: cartState.customerPhone,
@@ -3103,7 +3102,7 @@ class _DineInScreenState extends State<DineInScreen>
             floorName: table.floorName,
             tableId: table.id,
             tableName: table.tableName,
-            pax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+            pax: cartState.pax ?? 1,
             customerId: cartState.customerId,
             customerName: cartState.customerName,
             customerPhone: cartState.customerPhone,
@@ -3229,7 +3228,7 @@ class _DineInScreenState extends State<DineInScreen>
           createdAt: DateTime.now(),
           orderType: OrderService.typeDineIn,
           tableName: table.tableName,
-          pax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+          pax: cartState.pax ?? 1,
           customerName: cartState.customerName,
           customerPhone: cartState.customerPhone,
           paymentMethod: selectedPaymentMethod,
@@ -3284,7 +3283,7 @@ class _DineInScreenState extends State<DineInScreen>
           OrderService.statusCompleted,
           paymentMethod: selectedPaymentMethod,
           splitPayments: splitPayments,
-          pax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+          pax: cartState.pax ?? 1,
           discountType: cartState.discountType,
           discountValue: cartState.discountValue,
           subtotal: _subtotal,
@@ -5234,7 +5233,7 @@ class _DineInScreenState extends State<DineInScreen>
                                   tableName: table.tableName,
                                   floorName: table.floorName ?? _selectedFloor?.name,
                                   tablePax: table.pax,
-                                  initialPax: cartState.pax ?? (table.pax > 0 ? table.pax : 1),
+                                  initialPax: cartState.pax ?? 1,
                                   isEditing: true,
                                 ),
                               );
@@ -5258,7 +5257,7 @@ class _DineInScreenState extends State<DineInScreen>
                                   const Icon(Icons.people_outline, size: 13, color: AppConstants.posGreenDark),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${cartState.pax ?? (table.pax > 0 ? table.pax : 1)} Pax',
+                                    '${cartState.pax ?? 1} Pax',
                                     style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,

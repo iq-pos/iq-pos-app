@@ -65,6 +65,7 @@ class _OdsScreenState extends State<OdsScreen> {
 
   // In-flight action guards
   final Set<int> _busyTicketIds = {};
+  int _localOrderSeq = 0;
   String _currentBusinessId = '';
   int? _currentLocationId;
 
@@ -192,18 +193,25 @@ class _OdsScreenState extends State<OdsScreen> {
     return DateTime.tryParse(str)?.toUtc();
   }
 
+  DateTime? _effectiveTimestamp(Map<String, dynamic> ticket) {
+    return _parseTimestamp(ticket['updated_at']) ?? _parseTimestamp(ticket['created_at']);
+  }
+
   int _compareTicketsDesc(Map<String, dynamic> a, Map<String, dynamic> b) {
-    final aDt = _parseTimestamp(a['created_at']);
-    final bDt = _parseTimestamp(b['created_at']);
+    final aDt = _effectiveTimestamp(a);
+    final bDt = _effectiveTimestamp(b);
     if (aDt != null && bDt != null) {
       final cmp = bDt.compareTo(aDt);
       if (cmp != 0) return cmp;
     } else {
-      final aAt = a['created_at']?.toString() ?? '';
-      final bAt = b['created_at']?.toString() ?? '';
+      final aAt = (a['updated_at'] ?? a['created_at'])?.toString() ?? '';
+      final bAt = (b['updated_at'] ?? b['created_at'])?.toString() ?? '';
       final cmp = bAt.compareTo(aAt);
       if (cmp != 0) return cmp;
     }
+    final aSeq = AppConstants.parseInt(a['_ods_seq']);
+    final bSeq = AppConstants.parseInt(b['_ods_seq']);
+    if (aSeq != bSeq) return bSeq.compareTo(aSeq);
     return _ticketId(b).compareTo(_ticketId(a));
   }
 
@@ -219,6 +227,7 @@ class _OdsScreenState extends State<OdsScreen> {
 
     final existingIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
     final readyIdx = _ready.indexWhere((t) => _matchesTicket(t, event));
+    final wasInReady = readyIdx >= 0;
     final existing = existingIdx >= 0
         ? _preparing[existingIdx]
         : (readyIdx >= 0 ? _ready[readyIdx] : null);
@@ -229,10 +238,17 @@ class _OdsScreenState extends State<OdsScreen> {
     if (existingCreated.isNotEmpty) {
       merged['created_at'] = existingCreated;
     }
+    final eventUpdated = event.updatedAt?.trim() ?? '';
+    if (eventUpdated.isNotEmpty) {
+      merged['updated_at'] = eventUpdated;
+    } else {
+      merged['updated_at'] = event.receivedAt.toUtc().toIso8601String();
+    }
     if (!event.hasItemsField && existing != null) {
       merged['items'] = existing['items'];
     }
     merged['kitchen_ticket_status'] = 'KitchenIn';
+    merged['_ods_seq'] = wasInReady ? ++_localOrderSeq : (existing?['_ods_seq'] ?? ++_localOrderSeq);
 
     _preparing.removeWhere((t) => _matchesTicket(t, event));
     _ready.removeWhere((t) => _matchesTicket(t, event));
@@ -257,6 +273,7 @@ class _OdsScreenState extends State<OdsScreen> {
   void _applyTicketReady(KitchenTicketEvent event) {
     final pIdx = _preparing.indexWhere((t) => _matchesTicket(t, event));
     final rIdx = _ready.indexWhere((t) => _matchesTicket(t, event));
+    final alreadyReady = rIdx >= 0 && pIdx < 0;
     Map<String, dynamic> ticket;
     if (pIdx >= 0) {
       ticket = Map<String, dynamic>.from(_preparing[pIdx]);
@@ -271,7 +288,24 @@ class _OdsScreenState extends State<OdsScreen> {
     if (event.customerName != null && event.customerName!.isNotEmpty) ticket['customer_name'] = event.customerName;
     if (event.locationId != null && event.locationId! > 0) ticket['location_id'] = event.locationId;
     if (event.businessId != null && event.businessId!.isNotEmpty) ticket['business_id'] = event.businessId;
+    final eventCreated = event.createdAt?.trim() ?? '';
+    if (eventCreated.isNotEmpty && (ticket['created_at']?.toString().isEmpty ?? true)) {
+      ticket['created_at'] = eventCreated;
+    }
+    final eventUpdated = event.updatedAt?.trim() ?? '';
+    final existingUpdatedDt = _parseTimestamp(ticket['updated_at']);
+    final eventUpdatedDt = _parseTimestamp(eventUpdated);
+    if (!alreadyReady ||
+        (eventUpdatedDt != null &&
+            (existingUpdatedDt == null || eventUpdatedDt.isAfter(existingUpdatedDt)))) {
+      ticket['updated_at'] = eventUpdated.isNotEmpty
+          ? eventUpdated
+          : event.receivedAt.toUtc().toIso8601String();
+    }
     ticket['kitchen_ticket_status'] = 'Ready';
+    if (!alreadyReady) {
+      ticket['_ods_seq'] = ++_localOrderSeq;
+    }
     _ready.removeWhere((t) => _matchesTicket(t, event));
     _ready.insert(0, ticket);
     _ready.sort(_compareTicketsDesc);
@@ -567,11 +601,13 @@ class _OdsScreenState extends State<OdsScreen> {
     if (_busyTicketIds.contains(ticketId)) return;
     setState(() => _busyTicketIds.add(ticketId));
 
-    // Optimistic: move immediately before the server confirms
+    // Optimistic: move immediately to the front of Ready before the server confirms
     setState(() {
       _preparing.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
       final updated = Map<String, dynamic>.from(ticket);
       updated['kitchen_ticket_status'] = 'Ready';
+      updated['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      updated['_ods_seq'] = ++_localOrderSeq;
       _ready.removeWhere((t) => _matchesTicketIds(t, ticketId, orderId, delId));
       _ready.insert(0, updated);
       _ready.sort(_compareTicketsDesc);
