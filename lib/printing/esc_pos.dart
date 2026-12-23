@@ -8,6 +8,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+// ignore: depend_on_referenced_packages
+import 'package:qr/qr.dart';
+
 import '../models/receipt_model.dart';
 import '../models/tax_model.dart';
 import '../utils/refund_calculator.dart';
@@ -286,6 +289,68 @@ Uint8List generateEscPosQrCode(String text, {int moduleSize = 8}) {
   return Uint8List.fromList(bytes);
 }
 
+/// Rasterizes [qrUrl] directly into a crisp 1-bit monochrome `GS v 0` ESC/POS
+/// bit-image with a 4-module white quiet zone so it prints reliably on 58mm/80mm
+/// USB, LAN, and inbuilt thermal printers (even models without native `GS ( k` QR).
+Uint8List rasterizeQrToEscPos(
+  String qrUrl, {
+  String paperSize = PaperSize.mm80,
+}) {
+  final trimmed = qrUrl.trim();
+  if (trimmed.isEmpty) return Uint8List(0);
+  try {
+    final qrCode = QrCode.fromData(
+      data: trimmed,
+      errorCorrectLevel: QrErrorCorrectLevel.M,
+    );
+    final qrImage = QrImage(qrCode);
+    final moduleCount = qrImage.moduleCount;
+    if (moduleCount <= 0) return Uint8List(0);
+
+    const quietModules = 4;
+    final totalModules = moduleCount + quietModules * 2;
+    final maxDots = paperSize == PaperSize.mm58 ? 352 : 384;
+    final pxPerMod = (maxDots ~/ totalModules).clamp(3, 10);
+    final qrPixelSize = totalModules * pxPerMod;
+    final widthBytes = (qrPixelSize + 7) ~/ 8;
+    final padX = ((widthBytes * 8) - qrPixelSize) ~/ 2;
+    final height = qrPixelSize;
+
+    final header = Uint8List.fromList([
+      _gs,
+      0x76,
+      0x30,
+      0x00,
+      widthBytes % 256,
+      widthBytes ~/ 256,
+      height % 256,
+      height ~/ 256,
+    ]);
+    final data = Uint8List(widthBytes * height);
+
+    for (var row = 0; row < moduleCount; row++) {
+      final yStart = (row + quietModules) * pxPerMod;
+      for (var col = 0; col < moduleCount; col++) {
+        if (!qrImage.isDark(row, col)) continue;
+        final xStart = padX + (col + quietModules) * pxPerMod;
+        for (var dy = 0; dy < pxPerMod; dy++) {
+          final rowOffset = (yStart + dy) * widthBytes;
+          for (var dx = 0; dx < pxPerMod; dx++) {
+            final x = xStart + dx;
+            data[rowOffset + (x >> 3)] |= (1 << (7 - (x & 7)));
+          }
+        }
+      }
+    }
+
+    return _concat([header, data, _bytes('\n')]);
+  } catch (err) {
+    // ignore: avoid_print
+    print('Failed to rasterize QR to ESC/POS: $err');
+    return Uint8List(0);
+  }
+}
+
 /// Builds the raw ESC/POS byte stream for a Smart Ordering QR Playcard.
 Future<Uint8List> buildQrPlacardBuffer({
   required String businessName,
@@ -303,6 +368,7 @@ Future<Uint8List> buildQrPlacardBuffer({
 
   final parts = <Uint8List>[
     _init,
+    _setLeftMarginZero,
     _alignCenter,
   ];
 
@@ -338,20 +404,27 @@ Future<Uint8List> buildQrPlacardBuffer({
 
   parts.add(sep);
 
-  // Rasterized QR Code image
+  // Rasterized QR Code image (always falls back to crisp 1-bit `GS v 0` QR raster
+  // when no PNG bytes are supplied or image decoding fails, then native `GS ( k`).
+  Uint8List qrBuffer = Uint8List(0);
   if (qrImageBytes != null && qrImageBytes.isNotEmpty) {
     final qrSize = paperSize == PaperSize.mm58 ? 240 : 288;
-    final qrBuffer = await convertImageToEscPos(
+    qrBuffer = await convertImageToEscPos(
       qrImageBytes,
       targetWidth: qrSize,
       targetHeight: qrSize,
     );
-    if (qrBuffer.isNotEmpty) {
-      parts.addAll([_alignCenter, qrBuffer]);
-    }
-  } else {
-    // Native ESC/POS QR code fallback
-    final nativeQr = generateEscPosQrCode(qrUrl, moduleSize: paperSize == PaperSize.mm58 ? 6 : 8);
+  }
+  if (qrBuffer.isEmpty && qrUrl.trim().isNotEmpty) {
+    qrBuffer = rasterizeQrToEscPos(qrUrl, paperSize: paperSize);
+  }
+  if (qrBuffer.isNotEmpty) {
+    parts.addAll([_alignCenter, qrBuffer]);
+  } else if (qrUrl.trim().isNotEmpty) {
+    final nativeQr = generateEscPosQrCode(
+      qrUrl,
+      moduleSize: paperSize == PaperSize.mm58 ? 6 : 8,
+    );
     parts.addAll([_alignCenter, nativeQr, _bytes('\n')]);
   }
 

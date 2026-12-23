@@ -2836,15 +2836,19 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     String? placardType,
     String? instructionText,
   }) async {
-    // 1. Identify configured Order Receipt printers (RPrinter)
+    // 1. Identify configured Order Receipt printers (including inbuilt thermal printer)
     final printers = await printersForRole(ReceiptRole.orderReceipt);
+    final inbuiltActive =
+        await InbuiltPrinterManager.instance.shouldPrintOrderReceipt();
     final targetPrinters = printers.isNotEmpty
         ? printers
-        : (await list())
-            .where((p) => p.isEnabled && !p.isUsbLabelPrinterMode)
-            .toList();
+        : (inbuiltActive
+            ? const <PrinterSettings>[]
+            : (await list())
+                .where((p) => p.isEnabled && !p.isUsbLabelPrinterMode)
+                .toList());
 
-    if (targetPrinters.isEmpty) {
+    if (targetPrinters.isEmpty && !inbuiltActive) {
       return const PrintResult(
         success: false,
         error: 'No active RPrinter configured. Please set up a printer under Settings > Printers.',
@@ -2857,6 +2861,29 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
     final printed = <String>[];
     final failures = <String>[];
+
+    if (inbuiltActive) {
+      final inbuilt = InbuiltPrinterManager.instance.currentInfo;
+      try {
+        final buffer = await buildQrPlacardBuffer(
+          businessName: bizName,
+          title: title,
+          subtitle: subtitle,
+          qrUrl: qrUrl,
+          qrImageBytes: qrImageBytes,
+          paperSize: inbuilt.paperSize,
+          placardType: placardType,
+          instructionText: instructionText,
+        );
+        await InbuiltPrinterManager.instance.printRawEscPos(
+          buffer,
+          paperSize: inbuilt.paperSize,
+        );
+        printed.add(inbuilt.displayName);
+      } catch (err) {
+        failures.add('${inbuilt.displayName}: ${_message(err)}');
+      }
+    }
 
     for (final printer in targetPrinters) {
       try {

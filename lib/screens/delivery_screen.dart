@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/business_module_config.dart';
+import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
 import '../services/delivery_service.dart';
 import '../services/location_service.dart';
@@ -97,7 +98,8 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
 
   Future<void> _showDeliveryQrDialog() async {
     final bizId = await SettingsService.resolveCurrentBusinessId();
-    final locId = LocationService.instance.currentLocationId;
+    final locId = LocationService.instance.currentLocationId ??
+        await AuthService.instance.getLocationId();
     final baseUrl = await SettingsService.instance.getSmartOrderingBaseUrl();
     final deliveryUrl = SettingsService.buildSmartOrderingUrl(
       baseUrl: baseUrl,
@@ -119,6 +121,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       placardType: 'SMART ORDERING DELIVERY PLACARD',
       fileNamePrefix: 'food-delivery-qr',
       infoText: 'Customers can scan this QR code to open the Food Delivery storefront directly for this branch.',
+      requireSmartOrderingModule: false,
     );
   }
 

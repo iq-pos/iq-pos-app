@@ -20,7 +20,7 @@ class AppConstants {
   static const String baseUrl = 'https://admin.iqpos.in';
   // static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
   /// Default Smart Ordering web URL used for Table, Takeaway, Sign-Up, and Delivery QR codes.
-  static const String dynamicQrBaseUrl = 'https://iq-smart-order.vercel.app';
+  static const String dynamicQrBaseUrl = 'https://smart-ordering.iqpos.in';
   
   static const String appUpdateLatestEndpoint = '/api/app-update/latest';
   static const String gitHubLatestReleaseApiUrl =

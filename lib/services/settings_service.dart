@@ -1606,6 +1606,7 @@ class SettingsService {
   }
 
   static const Set<String> _legacySmartOrderingHosts = {
+    'iq-smart-order.vercel.app',
     'iq-smart-ordering.vercel.app',
     'admin.iqpos.in',
     'localhost',

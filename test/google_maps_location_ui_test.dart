@@ -341,7 +341,7 @@ void main() {
     final qrView = tester.widget<QrCodeView>(find.byType(QrCodeView));
     expect(
       qrView.data,
-      'https://iq-smart-order.vercel.app/?delivery=&business_id=500&location_id=7',
+      'https://smart-ordering.iqpos.in/?delivery=&business_id=500&location_id=7',
     );
   });
 }

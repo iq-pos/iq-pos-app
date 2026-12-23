@@ -104,6 +104,7 @@ class SmartOrderQrDialog extends StatefulWidget {
   final String fileNamePrefix;
   final String? infoText;
   final bool requireDynamicToken;
+  final bool requireSmartOrderingModule;
 
   const SmartOrderQrDialog({
     super.key,
@@ -118,6 +119,7 @@ class SmartOrderQrDialog extends StatefulWidget {
     required this.fileNamePrefix,
     this.infoText,
     this.requireDynamicToken = false,
+    this.requireSmartOrderingModule = true,
   });
 
   static Future<void> show({
@@ -133,6 +135,7 @@ class SmartOrderQrDialog extends StatefulWidget {
     required String fileNamePrefix,
     String? infoText,
     bool requireDynamicToken = false,
+    bool requireSmartOrderingModule = true,
   }) {
     return showDialog(
       context: context,
@@ -148,6 +151,7 @@ class SmartOrderQrDialog extends StatefulWidget {
         fileNamePrefix: fileNamePrefix,
         infoText: infoText,
         requireDynamicToken: requireDynamicToken,
+        requireSmartOrderingModule: requireSmartOrderingModule,
       ),
     );
   }
@@ -190,7 +194,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
         setState(() {
           _qrReady = isValid;
           _loadedUrl = isValid ? (resolvedUrl ?? widget.defaultUrl) : null;
-          _loadedQrDataUrl = isValid
+          _loadedQrDataUrl = (isValid && widget.forcedUrl == null)
               ? (data?['qr_data_url'] as String? ?? data?['qrCode'] as String?)
               : null;
         });
@@ -203,7 +207,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
     setState(() => _isPrinting = true);
     try {
       Uint8List? qrImageBytes;
-      if (qrDataUrl != null && qrDataUrl.contains(',')) {
+      if (widget.forcedUrl == null && qrDataUrl != null && qrDataUrl.contains(',')) {
         try {
           qrImageBytes = base64Decode(qrDataUrl.split(',').last);
         } catch (_) {}
@@ -226,7 +230,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ QR Playcard sent directly to RPrinter (${res.printerName ?? "RPrinter"}).'),
+            content: Text('✅ QR Placard sent directly to printer (${res.printerName ?? "Printer"}).'),
             backgroundColor: AppConstants.posGreenDark,
             duration: const Duration(seconds: 4),
           ),
@@ -393,7 +397,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
 
             final qrUrl = resolvedApiUrl ?? widget.defaultUrl;
             _loadedUrl = qrUrl;
-            _loadedQrDataUrl = qrDataUrl;
+            _loadedQrDataUrl = widget.forcedUrl == null ? qrDataUrl : null;
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -454,7 +458,8 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
             style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
           ),
         ),
-        if (BusinessModuleService.instance.isSmartOrderingEnabled())
+        if (!widget.requireSmartOrderingModule ||
+            BusinessModuleService.instance.isSmartOrderingEnabled())
           ElevatedButton.icon(
             onPressed: (_isPrinting || (widget.requireDynamicToken && !_qrReady))
                 ? null

@@ -242,7 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isSavingSmartOrdering = false;
   bool _savedRegisterWithPassword = false;
   bool _draftRegisterWithPassword = false;
-  String _savedSmartOrderingUrl = 'https://iq-smart-order.vercel.app';
+  String _savedSmartOrderingUrl = 'https://smart-ordering.iqpos.in';
   bool _savedShowPrintQrInCart = true;
   bool _draftShowPrintQrInCart = true;
   final TextEditingController _smartOrderingUrlCtrl = TextEditingController();
@@ -1216,7 +1216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : (FloorPlanState.instance.currentBusinessId.isNotEmpty
             ? FloorPlanState.instance.currentBusinessId
             : await SettingsService.resolveCurrentBusinessId());
-    final baseUrl = _savedSmartOrderingUrl.isNotEmpty ? _savedSmartOrderingUrl : 'https://iq-smart-order.vercel.app';
+    final baseUrl = _savedSmartOrderingUrl.isNotEmpty ? _savedSmartOrderingUrl : 'https://smart-ordering.iqpos.in';
     final fallbackUrl = SettingsService.buildSmartOrderingUrl(
       baseUrl: baseUrl,
       tableId: table.id,
@@ -5112,7 +5112,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark),
                     onChanged: (_) => setState(() => _smartOrderingFeedback = null),
                     decoration: InputDecoration(
-                      hintText: 'e.g. https://iq-smart-order.vercel.app',
+                      hintText: 'e.g. https://smart-ordering.iqpos.in',
                       filled: true,
                       fillColor: const Color(0xFFF9FAFB),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

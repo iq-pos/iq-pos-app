@@ -30,7 +30,7 @@ class TableQrPdfService {
   Future<Uint8List> buildPdf({
     required List<TableModel> tables,
     String restaurantName = 'IQ Restaurant POS',
-    String baseUrl = 'https://iq-smart-order.vercel.app',
+    String baseUrl = 'https://smart-ordering.iqpos.in',
     String? businessId,
   }) async {
     final doc = pw.Document();
@@ -284,7 +284,7 @@ class TableQrPdfService {
   Future<TableQrExportResult> exportToFile({
     required List<TableModel> tables,
     String restaurantName = 'IQ Restaurant POS',
-    String baseUrl = 'https://iq-smart-order.vercel.app',
+    String baseUrl = 'https://smart-ordering.iqpos.in',
     String? businessId,
   }) async {
     if (tables.isEmpty) {
