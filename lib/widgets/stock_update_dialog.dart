@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/app_constants.dart';
+import '../data/product_repository.dart';
 import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
 import '../models/stock_record_model.dart';
 import '../services/app_mode_controller.dart';
+import '../services/auth_service.dart';
 import '../services/stock_service.dart';
+import '../state/product_catalog.dart';
 import '../state/stock_store.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/currency.dart';
@@ -20,6 +23,8 @@ class StockUpdateDialog extends StatefulWidget {
   final ProductVariationModel? initialVariation;
   final int? initialStock;
   final bool? trackStockOverride;
+  final String? initialAvailabilityStatus;
+  final bool showAvailabilityToggle;
   final VoidCallback? onUpdated;
 
   const StockUpdateDialog({
@@ -28,6 +33,8 @@ class StockUpdateDialog extends StatefulWidget {
     this.initialVariation,
     this.initialStock,
     this.trackStockOverride,
+    this.initialAvailabilityStatus,
+    this.showAvailabilityToggle = false,
     this.onUpdated,
   });
 
@@ -37,6 +44,8 @@ class StockUpdateDialog extends StatefulWidget {
     ProductVariationModel? initialVariation,
     int? initialStock,
     bool? trackStockOverride,
+    String? initialAvailabilityStatus,
+    bool showAvailabilityToggle = false,
     VoidCallback? onUpdated,
   }) {
     return showDialog(
@@ -47,6 +56,8 @@ class StockUpdateDialog extends StatefulWidget {
         initialVariation: initialVariation,
         initialStock: initialStock,
         trackStockOverride: trackStockOverride,
+        initialAvailabilityStatus: initialAvailabilityStatus,
+        showAvailabilityToggle: showAvailabilityToggle,
         onUpdated: onUpdated,
       ),
     );
@@ -60,11 +71,16 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
   ProductVariationModel? _selectedVariation;
   late bool _trackStock;
   late int _quantity;
+  late String _stockStatus;
+  bool _availabilityManuallyOverridden = false;
   late TextEditingController _qtyController;
   bool _isSaving = false;
   String? _errorMessage;
 
   static const Color _primaryGreen = AppConstants.posGreen;
+
+  static String _normalizeAvailability(String? raw) =>
+      raw?.trim() == 'OutOfStock' ? 'OutOfStock' : 'InStock';
 
   @override
   void initState() {
@@ -80,6 +96,9 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
             variationId: _selectedVariation!.id,
           ) ??
           (_selectedVariation!.stock ?? 0);
+      _stockStatus = _normalizeAvailability(
+        widget.initialAvailabilityStatus ?? _selectedVariation!.stockStatus,
+      );
     } else {
       _selectedVariation = widget.initialVariation;
       _trackStock = widget.trackStockOverride ??
@@ -90,6 +109,11 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
             variationId: _selectedVariation?.id,
           ) ??
           (_selectedVariation?.stock ?? widget.product.stock ?? 0);
+      _stockStatus = _normalizeAvailability(
+        widget.initialAvailabilityStatus ??
+            _selectedVariation?.stockStatus ??
+            widget.product.stockStatus,
+      );
     }
     _qtyController = TextEditingController(text: '$_quantity');
   }
@@ -100,11 +124,23 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
     super.dispose();
   }
 
+  void _syncAvailabilityForQuantityChange(int prevQty, int nextQty) {
+    if (!widget.showAvailabilityToggle || !_trackStock) return;
+    if (_availabilityManuallyOverridden) return;
+    if (nextQty == 0) {
+      _stockStatus = 'OutOfStock';
+    } else if (prevQty == 0 && nextQty > 0) {
+      _stockStatus = 'InStock';
+    }
+  }
+
   void _onQtyChanged(String value) {
     final parsed = int.tryParse(value.trim());
     if (parsed != null && parsed >= 0) {
       setState(() {
+        final prev = _quantity;
         _quantity = parsed;
+        _syncAvailabilityForQuantityChange(prev, _quantity);
         _errorMessage = null;
       });
     }
@@ -112,10 +148,41 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
 
   void _stepQuantity(int delta) {
     setState(() {
+      final prev = _quantity;
       _quantity = (_quantity + delta).clamp(0, 999999);
       _qtyController.text = '$_quantity';
+      _syncAvailabilityForQuantityChange(prev, _quantity);
       _errorMessage = null;
     });
+  }
+
+  Future<void> _applyLocalProductUpdate({
+    required ProductVariationModel? selVar,
+    required int? stockQty,
+    required String availabilityStatus,
+  }) async {
+    final rawBiz = (await AuthService.instance.getBusinessId())?.trim() ?? '';
+    final bizId = rawBiz.isNotEmpty ? rawBiz : ProductCatalog.instance.businessId;
+    if (bizId.isNotEmpty) {
+      await ProductRepository.instance.updateStockDirect(
+        bizId,
+        widget.product.id,
+        _trackStock ? (stockQty ?? 0) : null,
+        availabilityStatus,
+        trackStock: _trackStock,
+        variationId: selVar?.id,
+      );
+    }
+    await ProductCatalog.instance.applyStockUpdates([
+      {
+        'product_id': widget.product.id,
+        if (selVar != null) 'variation_id': selVar.id,
+        if (_trackStock && stockQty != null) 'stock': stockQty,
+        'track_stock': _trackStock,
+        'stock_status': availabilityStatus,
+        'availability_status': availabilityStatus,
+      },
+    ]);
   }
 
   Future<void> _submit() async {
@@ -138,6 +205,8 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
     try {
       final selVar = _selectedVariation;
       final targetQty = _trackStock ? _quantity : 0;
+      final requestedStatus =
+          widget.showAvailabilityToggle ? _stockStatus : null;
 
       if (AppModeController.instance.isOfflineMode) {
         if (_trackStock !=
@@ -149,10 +218,21 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
           });
           return;
         }
+        final localAvail = requestedStatus ??
+            _normalizeAvailability(
+              selVar?.stockStatus ?? widget.product.stockStatus,
+            );
         await StockStore.instance.upsertStockLocal(
           productId: widget.product.id,
           variationId: selVar?.id,
           stock: targetQty,
+          trackStock: _trackStock,
+          stockStatus: localAvail,
+        );
+        await _applyLocalProductUpdate(
+          selVar: selVar,
+          stockQty: targetQty,
+          availabilityStatus: localAvail,
         );
         if (!mounted) return;
         widget.onUpdated?.call();
@@ -171,13 +251,14 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
         return;
       }
 
-      // Persist stock strictly to the centralized `stocks` table via `PUT /api/stocks`
-      // (never updating `products` or `product_variations` SQLite tables).
+      // Persist stock & optional availability status atomically via `PUT /api/stocks`
+      // and immediately mirror the confirmed values to local SQLite & ProductCatalog.
       final res = await StockService.instance.upsertStock(
         productId: widget.product.id,
         variationId: selVar?.id,
         stock: _trackStock ? _quantity : null,
         trackStock: _trackStock,
+        stockStatus: requestedStatus,
       );
 
       if (!mounted) return;
@@ -186,11 +267,24 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
         final StockRecord? rec =
             res['stock'] is StockRecord ? res['stock'] as StockRecord : null;
         final savedQty = rec?.stock ?? (_trackStock ? _quantity : 0);
+        final savedAvailStatus = rec != null && rec.hasAvailabilityStatus
+            ? rec.availabilityStatus
+            : (requestedStatus ??
+                _normalizeAvailability(
+                  selVar?.stockStatus ?? widget.product.stockStatus,
+                ));
         await StockStore.instance.upsertStockLocal(
           productId: widget.product.id,
           variationId: selVar?.id,
           stock: savedQty,
+          trackStock: _trackStock,
+          stockStatus: savedAvailStatus,
           serverRecord: rec,
+        );
+        await _applyLocalProductUpdate(
+          selVar: selVar,
+          stockQty: _trackStock ? savedQty : rec?.stock,
+          availabilityStatus: savedAvailStatus,
         );
 
         if (!mounted) return;
@@ -249,7 +343,7 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -389,12 +483,21 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
                                     variationId: chosen.id,
                                   ) ??
                                   (chosen.stock ?? 0);
+                              _stockStatus = _normalizeAvailability(
+                                chosen.stockStatus,
+                              );
+                              _availabilityManuallyOverridden = false;
                               _qtyController.text = '$_quantity';
                               _errorMessage = null;
                             });
                           },
                   ),
                   const SizedBox(height: 14),
+                ],
+
+                if (widget.showAvailabilityToggle) ...[
+                  _buildAvailabilityToggle(),
+                  const SizedBox(height: 16),
                 ],
 
                 // Enable/Disable Stock Tracking Toggle
@@ -640,6 +743,151 @@ class _StockUpdateDialogState extends State<StockUpdateDialog> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvailabilityToggle() {
+    final isInStock = _stockStatus != 'OutOfStock';
+    return Container(
+      key: const Key('stock_update_availability_section'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppConstants.posBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Availability',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppConstants.posTextDark,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            isInStock
+                ? 'Product is available for ordering'
+                : 'Product is marked Out of Stock regardless of quantity',
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppConstants.posTextMedium,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildAvailabilityOption(
+                  key: const Key('availability_in_stock_btn'),
+                  label: 'In Stock',
+                  icon: Icons.check_circle_outline_rounded,
+                  selected: isInStock,
+                  activeColor: _primaryGreen,
+                  activeBg: AppConstants.posGreenLight,
+                  activeBorder: AppConstants.posGreenBorder,
+                  onTap: _isSaving
+                      ? null
+                      : () => setState(() {
+                            _stockStatus = 'InStock';
+                            _availabilityManuallyOverridden = true;
+                            _errorMessage = null;
+                          }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildAvailabilityOption(
+                  key: const Key('availability_out_of_stock_btn'),
+                  label: 'Out of Stock',
+                  icon: Icons.error_outline_rounded,
+                  selected: !isInStock,
+                  activeColor: const Color(0xFFD60018),
+                  activeBg: const Color(0xFFFFE5E8),
+                  activeBorder: const Color(0xFFFF9CA7),
+                  onTap: _isSaving
+                      ? null
+                      : () => setState(() {
+                            _stockStatus = 'OutOfStock';
+                            _availabilityManuallyOverridden = true;
+                            _errorMessage = null;
+                          }),
+                ),
+              ),
+            ],
+          ),
+          if (_trackStock && _quantity == 0 && isInStock) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'Note: Tracked stock is 0, so this item will still be blocked until stock > 0.',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: Color(0xFFD75A00),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAvailabilityOption({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required Color activeColor,
+    required Color activeBg,
+    required Color activeBorder,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      color: selected ? activeBg : AppConstants.posBackground,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 38,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? activeBorder : AppConstants.posBorderMedium,
+              width: selected ? 1.4 : 1.0,
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? activeColor : AppConstants.posTextMedium,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? activeColor : AppConstants.posTextDark,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

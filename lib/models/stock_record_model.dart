@@ -22,6 +22,8 @@ class StockRecord {
   final bool hasStockRecord;
   final int? stock;
   final String stockStatus;
+  final String availabilityStatus;
+  final bool hasAvailabilityStatus;
   final String status;
   final String? updatedAt;
 
@@ -43,6 +45,8 @@ class StockRecord {
     this.hasStockRecord = false,
     this.stock,
     this.stockStatus = 'InStock',
+    this.availabilityStatus = 'InStock',
+    this.hasAvailabilityStatus = false,
     this.status = 'Active',
     this.updatedAt,
   });
@@ -58,7 +62,9 @@ class StockRecord {
           : productName;
 
   bool get isOutOfStock =>
-      trackStock && (!hasStockRecord || (stock ?? 0) <= 0);
+      availabilityStatus == 'OutOfStock' ||
+      stockStatus == 'OutOfStock' ||
+      (trackStock && (!hasStockRecord || (stock ?? 0) <= 0));
 
   factory StockRecord.fromJson(Map<String, dynamic> json) {
     final trackRaw = json['track_stock'];
@@ -74,6 +80,20 @@ class StockRecord {
     final hasRecord = hasRecordRaw != null
         ? (hasRecordRaw == true || hasRecordRaw == 1 || hasRecordRaw == '1')
         : (rawStock != null);
+    final rawAvail = json['availability_status']?.toString().trim();
+    final hasAvail = rawAvail == 'InStock' || rawAvail == 'OutOfStock';
+    final rawStatus = json['stock_status']?.toString().trim();
+    final derivedStatus = trackStock && (!hasRecord || (parsedStock ?? 0) <= 0)
+        ? 'OutOfStock'
+        : 'InStock';
+    final effectiveStatus = (rawAvail == 'OutOfStock' || rawStatus == 'OutOfStock')
+        ? 'OutOfStock'
+        : (rawStatus == 'InStock' ? 'InStock' : derivedStatus);
+    final effectiveAvail = hasAvail
+        ? rawAvail!
+        : ((rawStatus == 'OutOfStock' && (!trackStock || (parsedStock ?? 0) > 0))
+            ? 'OutOfStock'
+            : 'InStock');
 
     return StockRecord(
       businessId: json['business_id']?.toString() ?? '',
@@ -93,10 +113,9 @@ class StockRecord {
       trackStock: trackStock,
       hasStockRecord: hasRecord,
       stock: parsedStock,
-      stockStatus: json['stock_status']?.toString() ??
-          (trackStock && (!hasRecord || (parsedStock ?? 0) <= 0)
-              ? 'OutOfStock'
-              : 'InStock'),
+      stockStatus: effectiveStatus,
+      availabilityStatus: effectiveAvail,
+      hasAvailabilityStatus: hasAvail,
       status: json['status']?.toString() ?? 'Active',
       updatedAt: json['updated_at']?.toString(),
     );
@@ -107,11 +126,20 @@ class StockRecord {
     bool? hasStockRecord,
     int? stock,
     String? stockStatus,
+    String? availabilityStatus,
+    bool? hasAvailabilityStatus,
     String? updatedAt,
   }) {
     final nextTrack = trackStock ?? this.trackStock;
     final nextHas = hasStockRecord ?? this.hasStockRecord;
     final nextStock = stock ?? this.stock;
+    final nextAvail = availabilityStatus ?? this.availabilityStatus;
+    final nextHasAvail = hasAvailabilityStatus ?? this.hasAvailabilityStatus;
+    final derived = nextTrack && (!nextHas || (nextStock ?? 0) <= 0)
+        ? 'OutOfStock'
+        : 'InStock';
+    final nextStatus = stockStatus ??
+        (nextAvail == 'OutOfStock' ? 'OutOfStock' : derived);
     return StockRecord(
       businessId: businessId,
       locationId: locationId,
@@ -129,10 +157,9 @@ class StockRecord {
       trackStock: nextTrack,
       hasStockRecord: nextHas,
       stock: nextStock,
-      stockStatus: stockStatus ??
-          (nextTrack && (!nextHas || (nextStock ?? 0) <= 0)
-              ? 'OutOfStock'
-              : 'InStock'),
+      stockStatus: nextStatus,
+      availabilityStatus: nextAvail,
+      hasAvailabilityStatus: nextHasAvail,
       status: status,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -210,6 +237,7 @@ class StockCatalogItem {
   final bool hasStockRecord;
   final int? stock;
   final String stockStatus;
+  final String availabilityStatus;
   final double price;
   final String? sku;
   final String? barcode;
@@ -222,11 +250,14 @@ class StockCatalogItem {
     required this.hasStockRecord,
     this.stock,
     this.stockStatus = 'InStock',
+    this.availabilityStatus = 'InStock',
     required this.price,
     this.sku,
     this.barcode,
     this.status = 'Active',
   });
+
+  bool get isManuallyOutOfStock => availabilityStatus == 'OutOfStock';
 
   int get productId => product.id;
   int? get variationId => variation?.id;

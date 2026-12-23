@@ -90,6 +90,7 @@ class StockService {
     int? stock,
     int? adjustment,
     bool? trackStock,
+    String? stockStatus,
     String? notes,
   }) async {
     try {
@@ -101,6 +102,7 @@ class StockService {
         if (stock != null) 'stock': stock,
         if (adjustment != null) 'adjustment': adjustment,
         if (trackStock != null) 'track_stock': trackStock,
+        if (stockStatus != null && stockStatus.isNotEmpty) 'stock_status': stockStatus,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       };
       final uri = Uri.parse('${AppConstants.baseUrl}/api/stocks');

@@ -163,6 +163,8 @@ class StockStore extends ChangeNotifier {
     required int productId,
     int? variationId,
     required int stock,
+    bool? trackStock,
+    String? stockStatus,
     StockRecord? serverRecord,
   }) async {
     final bizId = (businessId != null && businessId.trim().isNotEmpty)
@@ -178,6 +180,10 @@ class StockStore extends ChangeNotifier {
       _serverRecordsByKey[key] = _serverRecordsByKey[key]!.copyWith(
         hasStockRecord: true,
         stock: stock,
+        trackStock: trackStock,
+        availabilityStatus: stockStatus,
+        hasAvailabilityStatus: stockStatus != null ? true : null,
+        stockStatus: stockStatus == 'OutOfStock' ? 'OutOfStock' : null,
       );
     }
     _loadedBusinessId = bizId;
@@ -221,10 +227,27 @@ class StockStore extends ChangeNotifier {
       final key = StockRecord.scopeKey(pid, variationId: cleanVid);
       _qtyByKey[key] = stockVal;
       if (_serverRecordsByKey.containsKey(key)) {
+        final rawAvail = map['availability_status']?.toString().trim();
+        final rawStatus = map['stock_status']?.toString().trim();
+        final trackRaw = map['track_stock'];
+        final nextTrack = trackRaw != null
+            ? (trackRaw == true ||
+                trackRaw == 1 ||
+                trackRaw == '1' ||
+                trackRaw.toString().toLowerCase() == 'true')
+            : null;
+        final nextAvail = (rawAvail == 'InStock' || rawAvail == 'OutOfStock')
+            ? rawAvail
+            : (rawStatus == 'InStock' || rawStatus == 'OutOfStock'
+                ? rawStatus
+                : null);
         _serverRecordsByKey[key] = _serverRecordsByKey[key]!.copyWith(
           hasStockRecord: true,
           stock: stockVal,
-          stockStatus: map['stock_status']?.toString(),
+          trackStock: nextTrack,
+          availabilityStatus: nextAvail,
+          hasAvailabilityStatus: nextAvail != null ? true : null,
+          stockStatus: rawStatus,
           updatedAt: nowIso,
         );
       }
@@ -336,9 +359,15 @@ class StockStore extends ChangeNotifier {
         );
         final hasRec = _qtyByKey.containsKey(rec.key) || rec.hasStockRecord;
         final qty = _qtyByKey[rec.key] ?? rec.stock;
+        final catalogAvail = matchedVar?.stockStatus ?? prod.stockStatus;
+        final availabilityStatus = rec.hasAvailabilityStatus
+            ? rec.availabilityStatus
+            : (catalogAvail == 'OutOfStock' ? 'OutOfStock' : rec.availabilityStatus);
         final derivedStatus = !rec.trackStock
             ? 'InStock'
             : ((!hasRec || (qty ?? 0) <= 0) ? 'OutOfStock' : 'InStock');
+        final effectiveStatus =
+            availabilityStatus == 'OutOfStock' ? 'OutOfStock' : derivedStatus;
         items.add(
           StockCatalogItem(
             product: prod,
@@ -346,7 +375,8 @@ class StockStore extends ChangeNotifier {
             trackStock: rec.trackStock,
             hasStockRecord: hasRec,
             stock: qty,
-            stockStatus: derivedStatus,
+            stockStatus: effectiveStatus,
+            availabilityStatus: availabilityStatus,
             price: matchedVar?.price ?? rec.price,
             sku: matchedVar?.sku ?? rec.sku ?? prod.sku,
             barcode: matchedVar?.barcode ?? rec.barcode ?? prod.barcode,
@@ -366,9 +396,13 @@ class StockStore extends ChangeNotifier {
           final qty = _qtyByKey.containsKey(key)
               ? _qtyByKey[key]
               : (_loaded ? (v.trackStock ? 0 : null) : v.stock);
+          final availabilityStatus =
+              v.stockStatus == 'OutOfStock' ? 'OutOfStock' : 'InStock';
           final derivedStatus = !v.trackStock
               ? 'InStock'
               : ((!hasRec || (qty ?? 0) <= 0) ? 'OutOfStock' : 'InStock');
+          final effectiveStatus =
+              availabilityStatus == 'OutOfStock' ? 'OutOfStock' : derivedStatus;
           items.add(
             StockCatalogItem(
               product: p,
@@ -376,7 +410,8 @@ class StockStore extends ChangeNotifier {
               trackStock: v.trackStock,
               hasStockRecord: hasRec,
               stock: qty,
-              stockStatus: derivedStatus,
+              stockStatus: effectiveStatus,
+              availabilityStatus: availabilityStatus,
               price: v.price,
               sku: v.sku.isNotEmpty ? v.sku : p.sku,
               barcode: v.barcode ?? p.barcode,
@@ -390,9 +425,13 @@ class StockStore extends ChangeNotifier {
         final qty = _qtyByKey.containsKey(key)
             ? _qtyByKey[key]
             : (_loaded ? (p.trackStock ? 0 : null) : p.stock);
+        final availabilityStatus =
+            p.stockStatus == 'OutOfStock' ? 'OutOfStock' : 'InStock';
         final derivedStatus = !p.trackStock
             ? 'InStock'
             : ((!hasRec || (qty ?? 0) <= 0) ? 'OutOfStock' : 'InStock');
+        final effectiveStatus =
+            availabilityStatus == 'OutOfStock' ? 'OutOfStock' : derivedStatus;
         items.add(
           StockCatalogItem(
             product: p,
@@ -400,7 +439,8 @@ class StockStore extends ChangeNotifier {
             trackStock: p.trackStock,
             hasStockRecord: hasRec,
             stock: qty,
-            stockStatus: derivedStatus,
+            stockStatus: effectiveStatus,
+            availabilityStatus: availabilityStatus,
             price: p.price,
             sku: p.sku,
             barcode: p.barcode,
@@ -426,28 +466,39 @@ class StockStore extends ChangeNotifier {
     return variation != null ? (variation.stock ?? 0) : (product.stock ?? 0);
   }
 
-  /// Evaluates out-of-stock state strictly from centralized `stocks` for
-  /// tracked items (ignoring stale `stock_status` on product rows), while
-  /// respecting `stockStatus == 'OutOfStock'` for untracked items.
+  /// Evaluates out-of-stock state from both centralized `stocks` quantities
+  /// (for tracked items) and explicit Availability status (`OutOfStock`).
   bool isProductOutOfStock(
     ProductModel product, {
     ProductVariationModel? variation,
   }) {
     if (variation != null) {
+      final key = StockRecord.scopeKey(product.id, variationId: variation.id);
+      final rec = _serverRecordsByKey[key];
+      final availOut = rec != null && rec.hasAvailabilityStatus
+          ? rec.availabilityStatus == 'OutOfStock'
+          : variation.stockStatus == 'OutOfStock';
+      if (availOut) return true;
       if (variation.trackStock) {
         return (effectiveAvailableStock(product, variation: variation) ?? 0) <= 0;
       }
-      return variation.stockStatus == 'OutOfStock';
+      return false;
     }
     if (product.hasVariationOptions) {
       final active = product.activeVariations;
       if (active.isEmpty) return true;
       return active.every((v) => isProductOutOfStock(product, variation: v));
     }
+    final key = StockRecord.scopeKey(product.id);
+    final rec = _serverRecordsByKey[key];
+    final availOut = rec != null && rec.hasAvailabilityStatus
+        ? rec.availabilityStatus == 'OutOfStock'
+        : product.stockStatus == 'OutOfStock';
+    if (availOut) return true;
     if (product.trackStock) {
       return (effectiveAvailableStock(product) ?? 0) <= 0;
     }
-    return product.stockStatus == 'OutOfStock';
+    return false;
   }
 
   /// True when the product or selected variation is active and in stock.

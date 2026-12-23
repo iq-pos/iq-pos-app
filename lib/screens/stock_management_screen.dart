@@ -153,11 +153,15 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
   }
 
   static String getItemStatus(StockCatalogItem item) {
+    final isManuallyOutOfStock =
+        item.isManuallyOutOfStock || item.stockStatus == 'OutOfStock';
     if (!item.trackStock) {
-      return 'Untrackable';
+      return isManuallyOutOfStock ? 'Out of Stock' : 'Untrackable';
     }
     final stock = item.stock ?? 0;
-    if (!item.hasStockRecord || stock <= 0) return 'Out of Stock';
+    if (isManuallyOutOfStock || !item.hasStockRecord || stock <= 0) {
+      return 'Out of Stock';
+    }
     if (stock <= _lowStockLimit) return 'Low Stock';
     return 'In Stock';
   }
@@ -189,6 +193,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       product,
       initialStock: stock,
       trackStockOverride: product.trackStock,
+      initialAvailabilityStatus: product.stockStatus,
     );
   }
 
@@ -198,6 +203,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       initialVariation: item.variation,
       initialStock: item.stock,
       trackStockOverride: item.trackStock,
+      initialAvailabilityStatus: item.availabilityStatus,
     );
   }
 
@@ -206,6 +212,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     ProductVariationModel? initialVariation,
     int? initialStock,
     bool? trackStockOverride,
+    String? initialAvailabilityStatus,
   }) {
     if (_showKeyboard) {
       setState(() => _showKeyboard = false);
@@ -217,6 +224,8 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       initialVariation: initialVariation,
       initialStock: initialStock,
       trackStockOverride: trackStockOverride,
+      initialAvailabilityStatus: initialAvailabilityStatus,
+      showAvailabilityToggle: _viewMode == StockViewMode.grid,
       onUpdated: () {
         if (mounted) setState(() {});
       },
@@ -229,12 +238,12 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     final categories = ProductCatalog.instance.categories;
     final allItems = StockStore.instance.buildCatalogItems(allProducts);
 
-    // Summary calculations strictly over `stocks` entries (including variations)
+    // Summary calculations covering both stock quantity and Availability status
     final trackedItems = allItems.where((item) => item.trackStock).toList();
-    final untrackedCount = allItems.where((item) => !item.trackStock).length;
-    final inStockCount = trackedItems.where((i) => getItemStatus(i) == 'In Stock').length;
-    final lowStockCount = trackedItems.where((i) => getItemStatus(i) == 'Low Stock').length;
-    final outStockCount = trackedItems.where((i) => getItemStatus(i) == 'Out of Stock').length;
+    final untrackedCount = allItems.where((i) => getItemStatus(i) == 'Untrackable').length;
+    final inStockCount = allItems.where((i) => getItemStatus(i) == 'In Stock').length;
+    final lowStockCount = allItems.where((i) => getItemStatus(i) == 'Low Stock').length;
+    final outStockCount = allItems.where((i) => getItemStatus(i) == 'Out of Stock').length;
 
     // Filter items for grid/list view (matching product name, variation label, SKU, or barcode)
     final query = _searchController.text.trim().toLowerCase();
@@ -1540,16 +1549,22 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     final Color stockColor;
     final String stockText;
     if (!item.trackStock) {
-      stockColor = AppConstants.posTextMedium;
-      stockText = 'Unlimited (∞)';
+      stockColor = item.isManuallyOutOfStock
+          ? const Color(0xFFDC3545)
+          : AppConstants.posTextMedium;
+      stockText = item.isManuallyOutOfStock
+          ? 'Unlimited • Out of Stock'
+          : 'Unlimited (∞)';
     } else {
       final s = item.stock ?? 0;
-      stockColor = (!item.hasStockRecord || s <= 0)
+      stockColor = (item.isManuallyOutOfStock || !item.hasStockRecord || s <= 0)
           ? const Color(0xFFDC3545)
           : (s <= _lowStockLimit)
               ? const Color(0xFFE65C16)
               : const Color(0xFF08734E);
-      stockText = '$s units';
+      stockText = item.isManuallyOutOfStock && s > 0
+          ? '$s units • Unavailable'
+          : '$s units';
     }
 
     return Material(
@@ -1744,16 +1759,22 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     final Color stockColor;
     final String stockText;
     if (!item.trackStock) {
-      stockColor = AppConstants.posTextMedium;
-      stockText = 'Stock: Unlimited (∞)';
+      stockColor = item.isManuallyOutOfStock
+          ? const Color(0xFFDC3545)
+          : AppConstants.posTextMedium;
+      stockText = item.isManuallyOutOfStock
+          ? 'Availability: Out of Stock'
+          : 'Stock: Unlimited (∞)';
     } else {
       final s = item.stock ?? 0;
-      stockColor = (!item.hasStockRecord || s <= 0)
+      stockColor = (item.isManuallyOutOfStock || !item.hasStockRecord || s <= 0)
           ? const Color(0xFFDC3545)
           : (s <= _lowStockLimit)
               ? const Color(0xFFE65C16)
               : const Color(0xFF08734E);
-      stockText = 'Stock: $s';
+      stockText = item.isManuallyOutOfStock && s > 0
+          ? 'Stock: $s (Unavailable)'
+          : 'Stock: $s';
     }
 
     return Material(
