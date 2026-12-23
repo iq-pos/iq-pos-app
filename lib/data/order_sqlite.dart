@@ -22,7 +22,7 @@ class OrderSqlite {
   bool _opened = false;
 
   static const String _fileName = 'pos_orders.db';
-  static const int _schemaVersion = 3;
+  static const int _schemaVersion = 4;
 
   /// Temporary directory override for tests.
   @visibleForTesting
@@ -117,11 +117,122 @@ class OrderSqlite {
         sync_error          TEXT,
         revision_number     INTEGER NOT NULL DEFAULT 1,
         terminal_id         INTEGER,
+        user_id             INTEGER,
+        username            TEXT,
+        waiter_name         TEXT,
+        discount_amount     REAL DEFAULT 0.0,
+        service_charge_amount REAL DEFAULT 0.0,
+        other_charge_amount REAL DEFAULT 0.0,
+        round_off_amount    REAL DEFAULT 0.0,
+        payable_amount      REAL,
+        kitchen_status      TEXT,
+        last_terminal_id    INTEGER,
+        last_terminal_name  TEXT,
         base_items_snapshot TEXT,
         offline_added_items TEXT,
         payload             TEXT NOT NULL,
         created_at          TEXT,
         updated_at          TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_items (
+        id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+        server_item_id          INTEGER,
+        order_id                INTEGER NOT NULL,
+        product_id              INTEGER,
+        variation_id            INTEGER,
+        variation_label         TEXT,
+        variation_sku           TEXT,
+        product_name            TEXT NOT NULL,
+        product_type            TEXT NOT NULL DEFAULT 'normal',
+        quantity                INTEGER NOT NULL DEFAULT 1,
+        unit_price              REAL NOT NULL DEFAULT 0.0,
+        base_price              REAL NOT NULL DEFAULT 0.0,
+        modifiers_total         REAL NOT NULL DEFAULT 0.0,
+        line_subtotal           REAL NOT NULL DEFAULT 0.0,
+        product_tax_enabled     INTEGER NOT NULL DEFAULT 0,
+        product_tax_type        TEXT,
+        product_tax_id          INTEGER,
+        product_tax_group_id    INTEGER,
+        product_tax_name        TEXT,
+        product_tax_percentage  REAL,
+        product_tax_amount      REAL NOT NULL DEFAULT 0.0,
+        item_notes              TEXT,
+        kitchen_status          TEXT,
+        is_sent_to_kitchen      INTEGER NOT NULL DEFAULT 0,
+        line_payload            TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_item_modifiers (
+        id                INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_item_id     INTEGER NOT NULL,
+        order_id          INTEGER NOT NULL,
+        modifier_set_id   INTEGER,
+        modifier_set_name TEXT,
+        modifier_id       INTEGER,
+        modifier_name     TEXT NOT NULL,
+        quantity          INTEGER NOT NULL DEFAULT 1,
+        unit_price        REAL NOT NULL DEFAULT 0.0,
+        total_price       REAL NOT NULL DEFAULT 0.0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_taxes (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id       INTEGER NOT NULL,
+        order_item_id  INTEGER,
+        tax_scope      TEXT NOT NULL DEFAULT 'order',
+        tax_id         INTEGER,
+        tax_group_id   INTEGER,
+        tax_name       TEXT,
+        tax_percentage REAL NOT NULL DEFAULT 0.0,
+        taxable_amount REAL NOT NULL DEFAULT 0.0,
+        tax_amount     REAL NOT NULL DEFAULT 0.0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_charges (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id    INTEGER NOT NULL,
+        charge_type TEXT NOT NULL DEFAULT 'other',
+        charge_name TEXT,
+        rate_type   TEXT,
+        rate_value  REAL,
+        amount      REAL NOT NULL DEFAULT 0.0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_discounts (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id        INTEGER NOT NULL,
+        discount_source TEXT NOT NULL DEFAULT 'manual',
+        coupon_id       INTEGER,
+        coupon_code     TEXT,
+        discount_type   TEXT,
+        discount_value  REAL,
+        deduction_mode  TEXT,
+        amount          REAL NOT NULL DEFAULT 0.0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS customers (
+        id          INTEGER PRIMARY KEY,
+        business_id TEXT,
+        location_id INTEGER NOT NULL DEFAULT 0,
+        name        TEXT,
+        phone       TEXT,
+        email       TEXT,
+        credits     REAL,
+        points      INTEGER,
+        updated_at  TEXT
       )
     ''');
 
@@ -250,6 +361,27 @@ class OrderSqlite {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_kt_local_biz_status ON kitchen_tickets(business_id, sync_status)',
     );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_item_mods_order_id ON order_item_modifiers(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_item_mods_item_id ON order_item_modifiers(order_item_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_taxes_order_id ON order_taxes(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_charges_order_id ON order_charges(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_order_discounts_order_id ON order_discounts(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_orders_biz_loc_user ON orders(business_id, location_id, user_id)',
+    );
   }
 
   static Future<void> _ensureSchemaMigration(Database db) async {
@@ -269,6 +401,17 @@ class OrderSqlite {
       'ALTER TABLE orders ADD COLUMN sync_error TEXT',
       'ALTER TABLE orders ADD COLUMN revision_number INTEGER NOT NULL DEFAULT 1',
       'ALTER TABLE orders ADD COLUMN terminal_id INTEGER',
+      'ALTER TABLE orders ADD COLUMN user_id INTEGER',
+      'ALTER TABLE orders ADD COLUMN username TEXT',
+      'ALTER TABLE orders ADD COLUMN waiter_name TEXT',
+      'ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0.0',
+      'ALTER TABLE orders ADD COLUMN service_charge_amount REAL DEFAULT 0.0',
+      'ALTER TABLE orders ADD COLUMN other_charge_amount REAL DEFAULT 0.0',
+      'ALTER TABLE orders ADD COLUMN round_off_amount REAL DEFAULT 0.0',
+      'ALTER TABLE orders ADD COLUMN payable_amount REAL',
+      'ALTER TABLE orders ADD COLUMN kitchen_status TEXT',
+      'ALTER TABLE orders ADD COLUMN last_terminal_id INTEGER',
+      'ALTER TABLE orders ADD COLUMN last_terminal_name TEXT',
       'ALTER TABLE orders ADD COLUMN base_items_snapshot TEXT',
       'ALTER TABLE orders ADD COLUMN offline_added_items TEXT',
     ];
@@ -286,6 +429,13 @@ class OrderSqlite {
       'CREATE INDEX IF NOT EXISTS idx_coupons_cache_biz_loc ON coupons_cache(business_id, location_id)',
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_kt_local_order_id ON kitchen_tickets(order_id)',
       'CREATE INDEX IF NOT EXISTS idx_kt_local_biz_status ON kitchen_tickets(business_id, sync_status)',
+      'CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)',
+      'CREATE INDEX IF NOT EXISTS idx_order_item_mods_order_id ON order_item_modifiers(order_id)',
+      'CREATE INDEX IF NOT EXISTS idx_order_item_mods_item_id ON order_item_modifiers(order_item_id)',
+      'CREATE INDEX IF NOT EXISTS idx_order_taxes_order_id ON order_taxes(order_id)',
+      'CREATE INDEX IF NOT EXISTS idx_order_charges_order_id ON order_charges(order_id)',
+      'CREATE INDEX IF NOT EXISTS idx_order_discounts_order_id ON order_discounts(order_id)',
+      'CREATE INDEX IF NOT EXISTS idx_orders_biz_loc_user ON orders(business_id, location_id, user_id)',
     ];
     for (final sql in indexSqls) {
       try {
@@ -412,6 +562,17 @@ class OrderSqlite {
         'sync_error': raw['sync_error']?.toString(),
         'revision_number': normalized['revision_number'],
         'terminal_id': raw['terminal_id'] != null ? AppConstants.parseInt(raw['terminal_id']) : null,
+        'user_id': raw['user_id'] != null ? AppConstants.parseInt(raw['user_id']) : null,
+        'username': raw['username']?.toString(),
+        'waiter_name': (raw['waiter_name'] ?? raw['username'])?.toString(),
+        'discount_amount': AppConstants.parseDouble(raw['discount_amount']),
+        'service_charge_amount': AppConstants.parseDouble(raw['service_charge_amount']),
+        'other_charge_amount': AppConstants.parseDouble(raw['other_charge_amount']),
+        'round_off_amount': AppConstants.parseDouble(raw['round_off_amount']),
+        'payable_amount': raw['payable_amount'] != null ? AppConstants.parseDouble(raw['payable_amount']) : null,
+        'kitchen_status': (raw['kitchen_ticket_status'] ?? raw['offline_kitchen_status'] ?? raw['order_status'])?.toString(),
+        'last_terminal_id': raw['last_terminal_id'] != null ? AppConstants.parseInt(raw['last_terminal_id']) : null,
+        'last_terminal_name': raw['last_terminal_name']?.toString(),
         'base_items_snapshot': baseItemsJson,
         'offline_added_items': raw['offline_added_items'] != null ? jsonEncode(raw['offline_added_items']) : null,
         'payload': jsonEncode(normalized),
@@ -419,38 +580,41 @@ class OrderSqlite {
         'updated_at': DateTime.now().toIso8601String(),
       };
 
-      await db.insert('orders', row, conflictAlgorithm: ConflictAlgorithm.replace);
-      if (orderId > 0) {
-        final nowIso = DateTime.now().toUtc().toIso8601String();
-        final ticketStatus = raw['kitchen_ticket_status']?.toString() ??
-            ((raw['order_status']?.toString() == 'Cancelled') ? 'Closed' : 'KitchenIn');
-        await db.insert(
-          'kitchen_tickets',
-          {
-            'id': orderId,
-            'order_id': orderId,
-            'server_order_id': resolvedServerId,
-            'order_number': raw['order_number']?.toString(),
-            'client_order_uuid': raw['client_order_uuid']?.toString(),
-            'client_ticket_uuid': raw['client_ticket_uuid']?.toString(),
-            'business_id': raw['business_id']?.toString() ?? '',
-            'location_id': locId,
-            'table_id': tableId,
-            'table_name': raw['table_name']?.toString(),
-            'customer_name': raw['customer_name']?.toString(),
-            'order_type': raw['order_type']?.toString() ?? 'DineIn',
-            'kitchen_ticket_status': ticketStatus,
-            'items_json': jsonEncode(raw['items'] ?? const []),
-            'void_items_json': jsonEncode(raw['void_items'] ?? const []),
-            'notes': raw['notes']?.toString(),
-            'sync_status': raw['sync_status']?.toString() ?? 'synced',
-            'offline_created_at': raw['offline_created_at']?.toString(),
-            'created_at': raw['created_at']?.toString() ?? nowIso,
-            'updated_at': nowIso,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
+      await db.transaction((txn) async {
+        await txn.insert('orders', row, conflictAlgorithm: ConflictAlgorithm.replace);
+        await _saveNormalizedOrderGraph(txn, orderId, locId, normalized);
+        if (orderId > 0) {
+          final nowIso = DateTime.now().toUtc().toIso8601String();
+          final ticketStatus = raw['kitchen_ticket_status']?.toString() ??
+              ((raw['order_status']?.toString() == 'Cancelled') ? 'Closed' : 'KitchenIn');
+          await txn.insert(
+            'kitchen_tickets',
+            {
+              'id': orderId,
+              'order_id': orderId,
+              'server_order_id': resolvedServerId,
+              'order_number': raw['order_number']?.toString(),
+              'client_order_uuid': raw['client_order_uuid']?.toString(),
+              'client_ticket_uuid': raw['client_ticket_uuid']?.toString(),
+              'business_id': raw['business_id']?.toString() ?? '',
+              'location_id': locId,
+              'table_id': tableId,
+              'table_name': raw['table_name']?.toString(),
+              'customer_name': raw['customer_name']?.toString(),
+              'order_type': raw['order_type']?.toString() ?? 'DineIn',
+              'kitchen_ticket_status': ticketStatus,
+              'items_json': jsonEncode(raw['items'] ?? const []),
+              'void_items_json': jsonEncode(raw['void_items'] ?? const []),
+              'notes': raw['notes']?.toString(),
+              'sync_status': raw['sync_status']?.toString() ?? 'synced',
+              'offline_created_at': raw['offline_created_at']?.toString(),
+              'created_at': raw['created_at']?.toString() ?? nowIso,
+              'updated_at': nowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
     } catch (e) {
       debugPrint('OrderSqlite.saveOrderFromMap error: $e');
     }
@@ -495,6 +659,11 @@ class OrderSqlite {
 
         if (rows.isNotEmpty) {
           final first = rows.first;
+          final oid = AppConstants.parseInt(first['id']);
+          if (oid != 0) {
+            final graph = await reconstructOrderGraph(oid, dbOverride: db);
+            if (graph != null) return graph;
+          }
           final payloadStr = first['payload'] as String?;
           if (payloadStr != null && payloadStr.isNotEmpty) {
             final parsed = jsonDecode(payloadStr) as Map<String, dynamic>;
@@ -594,8 +763,8 @@ class OrderSqlite {
     }
   }
 
-  /// Clears any stale local Pending/KitchenIn orders for [tableId] when the server
-  /// confirms the table no longer has an active order.
+  /// Clears any stale SYNCED local Pending/KitchenIn orders for [tableId] when the server
+  /// confirms the table no longer has an active order. Unsynced offline rows are preserved.
   Future<void> clearActiveOrdersForTable(
     int tableId, {
     String? businessId,
@@ -607,12 +776,14 @@ class OrderSqlite {
       final tId = AppConstants.parseInt(order['table_id']);
       final status = order['order_status']?.toString();
       final type = order['order_type']?.toString();
+      final syncStatus = order['sync_status']?.toString() ?? 'synced';
       final orderBiz = order['business_id']?.toString().trim() ?? '';
       final bizMatches = normalizedBiz.isEmpty ||
           orderBiz.isEmpty ||
           orderBiz == normalizedBiz;
       return tId == tableId &&
           type == 'DineIn' &&
+          syncStatus == 'synced' &&
           bizMatches &&
           (status == 'Pending' || status == 'KitchenIn');
     });
@@ -623,14 +794,555 @@ class OrderSqlite {
 
     try {
       final whereClause = normalizedBiz.isNotEmpty
-          ? "table_id = ? AND order_type = 'DineIn' AND order_status IN ('Pending', 'KitchenIn') AND (business_id = ? OR business_id IS NULL OR business_id = '')"
-          : "table_id = ? AND order_type = 'DineIn' AND order_status IN ('Pending', 'KitchenIn')";
+          ? "table_id = ? AND order_type = 'DineIn' AND sync_status = 'synced' AND order_status IN ('Pending', 'KitchenIn') AND (business_id = ? OR business_id IS NULL OR business_id = '')"
+          : "table_id = ? AND order_type = 'DineIn' AND sync_status = 'synced' AND order_status IN ('Pending', 'KitchenIn')";
       final whereArgs = normalizedBiz.isNotEmpty
           ? <Object?>[tableId, normalizedBiz]
           : <Object?>[tableId];
-      await db.delete('orders', where: whereClause, whereArgs: whereArgs);
+      final staleRows = await db.query(
+        'orders',
+        columns: const ['id'],
+        where: whereClause,
+        whereArgs: whereArgs,
+      );
+      if (staleRows.isEmpty) return;
+      await db.transaction((txn) async {
+        for (final r in staleRows) {
+          final oid = AppConstants.parseInt(r['id']);
+          if (oid != 0) await _deleteNormalizedOrderChildren(txn, oid);
+        }
+        await txn.delete('orders', where: whereClause, whereArgs: whereArgs);
+      });
     } catch (e) {
       debugPrint('OrderSqlite.clearActiveOrdersForTable error: $e');
+    }
+  }
+
+  /// Persists the normalized child tables (`order_items`, `order_item_modifiers`,
+  /// `order_taxes`, `order_charges`, `order_discounts`, and `customers`) inside [txn].
+  Future<void> _saveNormalizedOrderGraph(
+    DatabaseExecutor txn,
+    int orderId,
+    int locId,
+    Map<String, dynamic> normalized,
+  ) async {
+    await _deleteNormalizedOrderChildren(txn, orderId);
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final bizId = normalized['business_id']?.toString();
+
+    // 1. Upsert customer snapshot when present
+    final custId = normalized['customer_id'] != null
+        ? AppConstants.parseInt(normalized['customer_id'])
+        : 0;
+    if (custId > 0) {
+      await txn.insert(
+        'customers',
+        {
+          'id': custId,
+          'business_id': bizId,
+          'location_id': locId,
+          'name': normalized['customer_name']?.toString(),
+          'phone': normalized['customer_phone']?.toString(),
+          'email': normalized['customer_email']?.toString(),
+          'credits': normalized['customer_credits'] != null
+              ? AppConstants.parseDouble(normalized['customer_credits'])
+              : null,
+          'points': normalized['customer_points'] != null
+              ? AppConstants.parseInt(normalized['customer_points'])
+              : null,
+          'updated_at': nowIso,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    // 2. Insert items, modifiers, and product-wise taxes
+    final rawItems = normalized['items'];
+    if (rawItems is List) {
+      final sentMap = <String, int>{};
+      final rawSent = normalized['kitchen_sent_items'];
+      if (rawSent is List) {
+        for (final s in rawSent) {
+          if (s is! Map) continue;
+          final key = '${AppConstants.parseInt(s['product_id'])}:${s['product_name'] ?? ''}';
+          sentMap[key] = (sentMap[key] ?? 0) + AppConstants.parseInt(s['quantity']);
+        }
+      }
+
+      for (final rawItem in rawItems) {
+        if (rawItem is! Map) continue;
+        final item = Map<String, dynamic>.from(rawItem);
+        final prodId = item['product_id'] != null ? AppConstants.parseInt(item['product_id']) : null;
+        final varId = item['variation_id'] != null ? AppConstants.parseInt(item['variation_id']) : null;
+        final qty = AppConstants.parseInt(item['quantity'], 1);
+        final unitPrice = AppConstants.parseDouble(item['price'] ?? item['unit_price']);
+        final basePrice = AppConstants.parseDouble(item['base_price'] ?? unitPrice);
+        final modsTotal = AppConstants.parseDouble(item['modifiers_total']);
+        final lineSub = item['total'] != null
+            ? AppConstants.parseDouble(item['total'])
+            : (unitPrice * qty);
+
+        final taxSnapRaw = item['tax_breakdown'];
+        Map<String, dynamic>? taxSnap;
+        if (taxSnapRaw is Map) {
+          taxSnap = Map<String, dynamic>.from(taxSnapRaw);
+        } else if (taxSnapRaw is String && taxSnapRaw.trim().startsWith('{')) {
+          try {
+            taxSnap = Map<String, dynamic>.from(jsonDecode(taxSnapRaw) as Map);
+          } catch (_) {}
+        }
+        final prodTaxEnabled = item['product_tax_enabled'] == true ||
+            item['product_tax_enabled'] == 1 ||
+            taxSnap?['tax_scope'] == 'product';
+        final prodTaxAmt = AppConstants.parseDouble(
+          item['product_tax_amount'] ?? taxSnap?['tax_amount'],
+        );
+        final prodTaxPct = item['product_tax_percentage'] != null
+            ? AppConstants.parseDouble(item['product_tax_percentage'])
+            : (taxSnap?['tax_percentage'] != null
+                ? AppConstants.parseDouble(taxSnap?['tax_percentage'])
+                : null);
+
+        final sentKey = '${prodId ?? 0}:${item['product_name'] ?? ''}';
+        final isSent = item['is_sent_to_kitchen'] == true ||
+            item['is_sent_to_kitchen'] == 1 ||
+            (sentMap[sentKey] ?? 0) > 0;
+
+        final insertedItemId = await txn.insert('order_items', {
+          'server_item_id': item['id'] != null ? AppConstants.parseInt(item['id']) : null,
+          'order_id': orderId,
+          'product_id': prodId,
+          'variation_id': (varId != null && varId > 0) ? varId : null,
+          'variation_label': item['variation_label']?.toString(),
+          'variation_sku': item['variation_sku']?.toString(),
+          'product_name': item['product_name']?.toString() ?? 'Item',
+          'product_type': item['product_type']?.toString() ?? 'normal',
+          'quantity': qty,
+          'unit_price': unitPrice,
+          'base_price': basePrice,
+          'modifiers_total': modsTotal,
+          'line_subtotal': lineSub,
+          'product_tax_enabled': prodTaxEnabled ? 1 : 0,
+          'product_tax_type': (item['product_tax_type'] ?? taxSnap?['tax_type'])?.toString(),
+          'product_tax_id': item['product_tax_id'] != null
+              ? AppConstants.parseInt(item['product_tax_id'])
+              : (taxSnap?['tax_id'] != null ? AppConstants.parseInt(taxSnap?['tax_id']) : null),
+          'product_tax_group_id': item['product_tax_group_id'] != null
+              ? AppConstants.parseInt(item['product_tax_group_id'])
+              : (taxSnap?['tax_group_id'] != null ? AppConstants.parseInt(taxSnap?['tax_group_id']) : null),
+          'product_tax_name': (item['product_tax_name'] ?? taxSnap?['tax_name'])?.toString(),
+          'product_tax_percentage': prodTaxPct,
+          'product_tax_amount': prodTaxAmt,
+          'item_notes': item['notes']?.toString(),
+          'kitchen_status': item['kitchen_status']?.toString() ??
+              (normalized['offline_kitchen_status'] ?? normalized['order_status'])?.toString(),
+          'is_sent_to_kitchen': isSent ? 1 : 0,
+          'line_payload': jsonEncode(item),
+        });
+
+        final mods = item['modifiers'];
+        if (mods is List) {
+          for (final rawMod in mods) {
+            if (rawMod is! Map) continue;
+            final mod = Map<String, dynamic>.from(rawMod);
+            final mQty = AppConstants.parseInt(mod['quantity'] ?? mod['total_quantity'], 1);
+            final mPrice = AppConstants.parseDouble(mod['unit_price'] ?? mod['price']);
+            final mTotal = mod['total_price'] != null
+                ? AppConstants.parseDouble(mod['total_price'])
+                : (mPrice * mQty);
+            await txn.insert('order_item_modifiers', {
+              'order_item_id': insertedItemId,
+              'order_id': orderId,
+              'modifier_set_id': mod['modifier_set_id'] != null
+                  ? AppConstants.parseInt(mod['modifier_set_id'])
+                  : null,
+              'modifier_set_name': mod['modifier_set_name']?.toString(),
+              'modifier_id': mod['modifier_id'] != null
+                  ? AppConstants.parseInt(mod['modifier_id'])
+                  : null,
+              'modifier_name': (mod['modifier_name'] ?? mod['name'] ?? 'Modifier').toString(),
+              'quantity': mQty,
+              'unit_price': mPrice,
+              'total_price': mTotal,
+            });
+          }
+        }
+
+        if (taxSnap != null && (prodTaxAmt > 0 || (prodTaxPct ?? 0) > 0)) {
+          await txn.insert('order_taxes', {
+            'order_id': orderId,
+            'order_item_id': insertedItemId,
+            'tax_scope': 'product',
+            'tax_id': taxSnap['tax_id'] != null ? AppConstants.parseInt(taxSnap['tax_id']) : null,
+            'tax_group_id': taxSnap['tax_group_id'] != null ? AppConstants.parseInt(taxSnap['tax_group_id']) : null,
+            'tax_name': taxSnap['tax_name']?.toString() ?? item['product_tax_name']?.toString(),
+            'tax_percentage': prodTaxPct ?? 0.0,
+            'taxable_amount': AppConstants.parseDouble(taxSnap['taxable_amount'] ?? lineSub),
+            'tax_amount': prodTaxAmt,
+          });
+        }
+      }
+    }
+
+    // 3. Order-level taxes
+    final rawTaxBk = normalized['tax_breakdown'];
+    List<dynamic>? taxBkList;
+    if (rawTaxBk is List) {
+      taxBkList = rawTaxBk;
+    } else if (rawTaxBk is String && rawTaxBk.trim().startsWith('[')) {
+      try {
+        taxBkList = jsonDecode(rawTaxBk) as List<dynamic>;
+      } catch (_) {}
+    }
+    if (taxBkList != null && taxBkList.isNotEmpty) {
+      for (final rawT in taxBkList) {
+        if (rawT is! Map) continue;
+        final t = Map<String, dynamic>.from(rawT);
+        await txn.insert('order_taxes', {
+          'order_id': orderId,
+          'order_item_id': null,
+          'tax_scope': (t['scope'] ?? 'order').toString(),
+          'tax_id': t['tax_id'] != null ? AppConstants.parseInt(t['tax_id']) : null,
+          'tax_group_id': normalized['tax_group_id'] != null ? AppConstants.parseInt(normalized['tax_group_id']) : null,
+          'tax_name': (t['tax_name'] ?? t['name'] ?? normalized['tax_group_name'])?.toString(),
+          'tax_percentage': AppConstants.parseDouble(t['tax_percentage'] ?? t['percentage']),
+          'taxable_amount': AppConstants.parseDouble(t['taxable_amount']),
+          'tax_amount': AppConstants.parseDouble(t['tax_amount'] ?? t['amount']),
+        });
+      }
+    } else if (AppConstants.parseDouble(normalized['tax_amount']) > 0) {
+      await txn.insert('order_taxes', {
+        'order_id': orderId,
+        'order_item_id': null,
+        'tax_scope': normalized['tax_group_id'] != null ? 'group' : 'order',
+        'tax_id': null,
+        'tax_group_id': normalized['tax_group_id'] != null ? AppConstants.parseInt(normalized['tax_group_id']) : null,
+        'tax_name': (normalized['tax_group_name'] ?? 'Tax').toString(),
+        'tax_percentage': AppConstants.parseDouble(normalized['tax_percentage']),
+        'taxable_amount': AppConstants.parseDouble(normalized['subtotal']),
+        'tax_amount': AppConstants.parseDouble(normalized['tax_amount']),
+      });
+    }
+
+    // 4. Service & other charges
+    final serviceCharge = AppConstants.parseDouble(normalized['service_charge_amount']);
+    if (serviceCharge > 0) {
+      await txn.insert('order_charges', {
+        'order_id': orderId,
+        'charge_type': 'service',
+        'charge_name': 'Service Charge',
+        'rate_type': normalized['service_charge_type']?.toString(),
+        'rate_value': normalized['service_charge_value'] != null
+            ? AppConstants.parseDouble(normalized['service_charge_value'])
+            : null,
+        'amount': serviceCharge,
+      });
+    }
+    final otherCharge = AppConstants.parseDouble(normalized['other_charge_amount']);
+    if (otherCharge > 0) {
+      await txn.insert('order_charges', {
+        'order_id': orderId,
+        'charge_type': 'other',
+        'charge_name': 'Other Charge',
+        'rate_type': null,
+        'rate_value': null,
+        'amount': otherCharge,
+      });
+    }
+    final rawCharges = normalized['charges'];
+    if (rawCharges is List) {
+      for (final rawC in rawCharges) {
+        if (rawC is! Map) continue;
+        final c = Map<String, dynamic>.from(rawC);
+        await txn.insert('order_charges', {
+          'order_id': orderId,
+          'charge_type': (c['charge_type'] ?? 'other').toString(),
+          'charge_name': c['charge_name']?.toString() ?? c['name']?.toString(),
+          'rate_type': c['rate_type']?.toString(),
+          'rate_value': c['rate_value'] != null ? AppConstants.parseDouble(c['rate_value']) : null,
+          'amount': AppConstants.parseDouble(c['amount']),
+        });
+      }
+    }
+
+    // 5. Discounts & coupons
+    final manualDisc = AppConstants.parseDouble(normalized['discount_amount']);
+    if (manualDisc > 0) {
+      await txn.insert('order_discounts', {
+        'order_id': orderId,
+        'discount_source': 'manual',
+        'coupon_id': null,
+        'coupon_code': null,
+        'discount_type': normalized['discount_type']?.toString(),
+        'discount_value': normalized['discount_value'] != null
+            ? AppConstants.parseDouble(normalized['discount_value'])
+            : null,
+        'deduction_mode': null,
+        'amount': manualDisc,
+      });
+    }
+    final rawCoupons = normalized['applied_coupons'] ?? normalized['coupon_details_list'];
+    if (rawCoupons is List) {
+      for (final rawCp in rawCoupons) {
+        if (rawCp is! Map) continue;
+        final cp = Map<String, dynamic>.from(rawCp);
+        await txn.insert('order_discounts', {
+          'order_id': orderId,
+          'discount_source': cp['coupon_type']?.toString() == 'Voucher' ? 'voucher' : 'coupon',
+          'coupon_id': cp['coupon_id'] != null ? AppConstants.parseInt(cp['coupon_id']) : null,
+          'coupon_code': cp['coupon_code']?.toString(),
+          'discount_type': cp['discount_type']?.toString(),
+          'discount_value': cp['coupon_value'] != null ? AppConstants.parseDouble(cp['coupon_value']) : null,
+          'deduction_mode': cp['deduction_mode']?.toString(),
+          'amount': AppConstants.parseDouble(cp['actual_discount_amount'] ?? cp['discount_amount']),
+        });
+      }
+    }
+  }
+
+  Future<void> _deleteNormalizedOrderChildren(DatabaseExecutor txn, int orderId) async {
+    await txn.delete('order_item_modifiers', where: 'order_id = ?', whereArgs: [orderId]);
+    await txn.delete('order_items', where: 'order_id = ?', whereArgs: [orderId]);
+    await txn.delete('order_taxes', where: 'order_id = ?', whereArgs: [orderId]);
+    await txn.delete('order_charges', where: 'order_id = ?', whereArgs: [orderId]);
+    await txn.delete('order_discounts', where: 'order_id = ?', whereArgs: [orderId]);
+  }
+
+  /// Reconstructs a full order map from `orders` + normalized child tables
+  /// (`order_items`, `order_item_modifiers`, `order_taxes`, `order_charges`,
+  /// `order_discounts`, `customers`), preserving any extra fields from `orders.payload`.
+  Future<Map<String, dynamic>?> reconstructOrderGraph(
+    int orderId, {
+    Database? dbOverride,
+  }) async {
+    final db = dbOverride ?? _db;
+    if (db == null) return _memoryOrders[orderId];
+
+    final orderRows = await db.query(
+      'orders',
+      where: 'id = ?',
+      whereArgs: [orderId],
+      limit: 1,
+    );
+    if (orderRows.isEmpty) return null;
+    final row = orderRows.first;
+    final Map<String, dynamic> out = {};
+    final payloadStr = row['payload'] as String?;
+    if (payloadStr != null && payloadStr.isNotEmpty) {
+      try {
+        out.addAll(Map<String, dynamic>.from(jsonDecode(payloadStr) as Map));
+      } catch (_) {}
+    }
+
+    out['id'] = orderId;
+    out['order_status'] = row['order_status'] ?? out['order_status'];
+    out['pax'] = (row['pax'] as int?) ?? out['pax'] ?? 1;
+    out['revision_number'] = (row['revision_number'] as int?) ?? out['revision_number'] ?? 1;
+    out['sync_status'] = row['sync_status'] ?? out['sync_status'] ?? 'synced';
+    if (row['user_id'] != null) out['user_id'] = row['user_id'];
+    if (row['username'] != null) out['username'] = row['username'];
+    if (row['waiter_name'] != null) out['waiter_name'] = row['waiter_name'];
+    if (row['last_terminal_id'] != null) out['last_terminal_id'] = row['last_terminal_id'];
+    if (row['last_terminal_name'] != null) out['last_terminal_name'] = row['last_terminal_name'];
+    if (row['kitchen_status'] != null) out['kitchen_status'] = row['kitchen_status'];
+
+    final itemRows = await db.query(
+      'order_items',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      orderBy: 'id ASC',
+    );
+    if (itemRows.isNotEmpty) {
+      final modRows = await db.query(
+        'order_item_modifiers',
+        where: 'order_id = ?',
+        whereArgs: [orderId],
+        orderBy: 'id ASC',
+      );
+      final modsByItem = <int, List<Map<String, dynamic>>>{};
+      for (final m in modRows) {
+        final iid = AppConstants.parseInt(m['order_item_id']);
+        modsByItem.putIfAbsent(iid, () => []).add({
+          'modifier_set_id': m['modifier_set_id'],
+          'modifier_set_name': m['modifier_set_name'],
+          'modifier_id': m['modifier_id'],
+          'modifier_name': m['modifier_name'],
+          'quantity': m['quantity'],
+          'unit_price': m['unit_price'],
+          'total_price': m['total_price'],
+        });
+      }
+
+      final items = <Map<String, dynamic>>[];
+      for (final ir in itemRows) {
+        final Map<String, dynamic> line = {};
+        final lp = ir['line_payload'] as String?;
+        if (lp != null && lp.isNotEmpty) {
+          try {
+            line.addAll(Map<String, dynamic>.from(jsonDecode(lp) as Map));
+          } catch (_) {}
+        }
+        final iid = AppConstants.parseInt(ir['id']);
+        line['id'] = ir['server_item_id'] ?? line['id'] ?? iid;
+        line['product_id'] = ir['product_id'] ?? line['product_id'];
+        line['variation_id'] = ir['variation_id'];
+        line['variation_label'] = ir['variation_label'];
+        line['variation_sku'] = ir['variation_sku'];
+        line['product_name'] = ir['product_name'];
+        line['product_type'] = ir['product_type'];
+        line['quantity'] = ir['quantity'];
+        line['price'] = ir['unit_price'];
+        line['base_price'] = ir['base_price'];
+        line['modifiers_total'] = ir['modifiers_total'];
+        line['total'] = ir['line_subtotal'];
+        line['notes'] = ir['item_notes'];
+        line['kitchen_status'] = ir['kitchen_status'];
+        if (modsByItem.containsKey(iid)) {
+          line['modifiers'] = modsByItem[iid];
+        }
+        items.add(line);
+      }
+      out['items'] = items;
+    }
+
+    final chargeRows = await db.query(
+      'order_charges',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      orderBy: 'id ASC',
+    );
+    if (chargeRows.isNotEmpty) {
+      out['charges'] = chargeRows.map((c) => Map<String, dynamic>.from(c)).toList();
+    }
+
+    final taxRows = await db.query(
+      'order_taxes',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      orderBy: 'id ASC',
+    );
+    if (taxRows.isNotEmpty) {
+      out['order_taxes'] = taxRows.map((t) => Map<String, dynamic>.from(t)).toList();
+    }
+
+    final discRows = await db.query(
+      'order_discounts',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      orderBy: 'id ASC',
+    );
+    if (discRows.isNotEmpty) {
+      out['order_discounts'] = discRows.map((d) => Map<String, dynamic>.from(d)).toList();
+    }
+
+    final custId = row['customer_id'] != null ? AppConstants.parseInt(row['customer_id']) : 0;
+    if (custId > 0) {
+      final custRows = await db.query(
+        'customers',
+        where: 'id = ?',
+        whereArgs: [custId],
+        limit: 1,
+      );
+      if (custRows.isNotEmpty) {
+        final c = custRows.first;
+        out['customer_name'] ??= c['name'];
+        out['customer_phone'] ??= c['phone'];
+        out['customer_credits'] ??= c['credits'];
+        out['customer_points'] ??= c['points'];
+      }
+    }
+
+    return out;
+  }
+
+  /// Atomically upserts all active Dine-In orders fetched on launch/reconnect and
+  /// removes only stale `sync_status = 'synced'` orders no longer active on server
+  /// (strictly preserving `pending` / `failed` / `conflict` offline orders).
+  Future<void> syncActiveDineInOrders(
+    List<Map<String, dynamic>> serverOrders, {
+    required String businessId,
+    int? locationId,
+  }) async {
+    final biz = businessId.trim();
+    final locId = _effectiveLocationId(locationId);
+    final activeIds = <int>{};
+
+    for (final raw in serverOrders) {
+      final oid = AppConstants.parseInt(raw['id'] ?? raw['order_id']);
+      if (oid <= 0) continue;
+      activeIds.add(oid);
+      final enriched = Map<String, dynamic>.from(raw);
+      if (biz.isNotEmpty &&
+          (enriched['business_id'] == null ||
+              enriched['business_id'].toString().trim().isEmpty)) {
+        enriched['business_id'] = biz;
+      }
+      if (locId > 0 && AppConstants.parseInt(enriched['location_id']) <= 0) {
+        enriched['location_id'] = locId;
+      }
+      enriched['sync_status'] = 'synced';
+      await saveOrderFromMap(enriched);
+    }
+
+    _memoryOrders.removeWhere((id, order) {
+      if (id < 0) return false;
+      final type = order['order_type']?.toString();
+      final status = order['order_status']?.toString();
+      final syncStatus = order['sync_status']?.toString() ?? 'synced';
+      final orderBiz = order['business_id']?.toString().trim() ?? '';
+      final bizMatch = biz.isEmpty || orderBiz.isEmpty || orderBiz == biz;
+      final orderLoc = AppConstants.parseInt(order['location_id']);
+      final locMatch = locId <= 0 || orderLoc <= 0 || orderLoc == locId;
+      return bizMatch &&
+          locMatch &&
+          type == 'DineIn' &&
+          syncStatus == 'synced' &&
+          (status == 'Pending' || status == 'KitchenIn') &&
+          !activeIds.contains(id);
+    });
+
+    await open();
+    final db = _db;
+    if (db == null) return;
+
+    try {
+      final clauses = <String>[
+        "order_type = 'DineIn'",
+        "sync_status = 'synced'",
+        "order_status IN ('Pending', 'KitchenIn')",
+        'id > 0',
+      ];
+      final args = <Object?>[];
+      if (biz.isNotEmpty) {
+        clauses.add("(business_id = ? OR business_id IS NULL OR business_id = '')");
+        args.add(biz);
+      }
+      if (locId > 0) {
+        clauses.add('(location_id = ? OR location_id = 0 OR location_id IS NULL)');
+        args.add(locId);
+      }
+      if (activeIds.isNotEmpty) {
+        final ph = List.filled(activeIds.length, '?').join(',');
+        clauses.add('id NOT IN ($ph)');
+        args.addAll(activeIds);
+      }
+      final stale = await db.query(
+        'orders',
+        columns: const ['id'],
+        where: clauses.join(' AND '),
+        whereArgs: args,
+      );
+      if (stale.isEmpty) return;
+      await db.transaction((txn) async {
+        for (final r in stale) {
+          final oid = AppConstants.parseInt(r['id']);
+          if (oid != 0) await _deleteNormalizedOrderChildren(txn, oid);
+        }
+        await txn.delete('orders', where: clauses.join(' AND '), whereArgs: args);
+      });
+    } catch (e) {
+      debugPrint('OrderSqlite.syncActiveDineInOrders prune error: $e');
     }
   }
 
@@ -648,6 +1360,11 @@ class OrderSqlite {
         );
         if (rows.isNotEmpty) {
           final first = rows.first;
+          final oid = AppConstants.parseInt(first['id']);
+          if (oid != 0) {
+            final graph = await reconstructOrderGraph(oid, dbOverride: db);
+            if (graph != null) return graph;
+          }
           final payloadStr = first['payload'] as String?;
           if (payloadStr != null && payloadStr.isNotEmpty) {
             final parsed = jsonDecode(payloadStr) as Map<String, dynamic>;
@@ -992,6 +1709,17 @@ class OrderSqlite {
             'sync_error': null,
             'revision_number': baseRev,
             'terminal_id': termId > 0 ? termId : null,
+            'user_id': normalized['user_id'] != null ? AppConstants.parseInt(normalized['user_id']) : null,
+            'username': normalized['username']?.toString(),
+            'waiter_name': (normalized['waiter_name'] ?? normalized['username'])?.toString(),
+            'discount_amount': AppConstants.parseDouble(normalized['discount_amount']),
+            'service_charge_amount': AppConstants.parseDouble(normalized['service_charge_amount']),
+            'other_charge_amount': AppConstants.parseDouble(normalized['other_charge_amount']),
+            'round_off_amount': AppConstants.parseDouble(normalized['round_off_amount']),
+            'payable_amount': normalized['payable_amount'] != null ? AppConstants.parseDouble(normalized['payable_amount']) : null,
+            'kitchen_status': (normalized['offline_kitchen_status'] ?? normalized['order_status'])?.toString(),
+            'last_terminal_id': termId > 0 ? termId : null,
+            'last_terminal_name': normalized['terminal_name']?.toString(),
             'base_items_snapshot': normalized['base_items'] != null ? jsonEncode(normalized['base_items']) : null,
             'offline_added_items': normalized['offline_added_items'] != null ? jsonEncode(normalized['offline_added_items']) : null,
             'payload': jsonEncode(normalized),
@@ -1000,6 +1728,8 @@ class OrderSqlite {
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+
+        await _saveNormalizedOrderGraph(txn, orderId, locId, normalized);
 
         await txn.insert(
           'kitchen_tickets',

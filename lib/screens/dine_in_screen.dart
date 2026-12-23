@@ -289,6 +289,10 @@ class _TableCartState {
   /// ringing — "is the cart empty" cannot tell those apart, because a cart
   /// loaded from an existing order is not empty either.
   bool hasLocalEdits = false;
+  int? expectedOrderId;
+  int expectedRevisionNumber = 0;
+  Map<String, dynamic>? remoteConflictOrder;
+  String? remoteConflictMessage;
 
   /// What the kitchen has already been told about, keyed by
   /// [_DineInCartItem.kitchenKey].
@@ -702,8 +706,110 @@ class _DineInScreenState extends State<DineInScreen>
 
     final open = _cartTable;
     if (open != null && event.tableId == open.id) {
-      if (_cartState.hasLocalEdits) return;
+      if (_cartState.hasLocalEdits) {
+        unawaited(_captureRemoteTableConflict(open, event));
+        return;
+      }
       _reloadOpenTableCart(open);
+    }
+  }
+
+  /// Fetches and persists the remote order into SQLite when another terminal
+  /// modifies the open table while local unsaved edits exist, then surfaces the
+  /// non-destructive conflict banner in the cart panel.
+  Future<void> _captureRemoteTableConflict(
+    TableModel table,
+    OrderEvent event,
+  ) async {
+    try {
+      final resolvedBizId =
+          (table.businessId != null && table.businessId!.isNotEmpty)
+              ? table.businessId!
+              : (FloorPlanState.instance.currentBusinessId.isNotEmpty
+                  ? FloorPlanState.instance.currentBusinessId
+                  : null);
+      final latestRes = await OrderService.instance.getActiveOrderForTableResult(
+        table.id,
+        businessId: resolvedBizId,
+      );
+      if (!mounted || _cartTable?.id != table.id) return;
+      final latestOrder = latestRes['order'] is Map
+          ? Map<String, dynamic>.from(latestRes['order'] as Map)
+          : null;
+      if (latestOrder == null) return;
+
+      final orderNum = latestOrder['order_number']?.toString() ??
+          (event.orderNumber.isNotEmpty
+              ? event.orderNumber
+              : '#${latestOrder['id'] ?? ''}');
+      final terminalName = latestOrder['last_terminal_name']?.toString() ??
+          latestOrder['terminal_name']?.toString() ??
+          'another terminal';
+      setState(() {
+        _cartState.remoteConflictOrder = latestOrder;
+        _cartState.remoteConflictMessage =
+            'Table ${table.tableName} is occupied by $terminalName (Order #$orderNum).';
+      });
+    } catch (e) {
+      debugPrint('_captureRemoteTableConflict warning: $e');
+    }
+  }
+
+  Future<void> _appendLocalItemsToRemoteOrder(
+    TableModel table,
+    _TableCartState cartState,
+  ) async {
+    final itemsPayload = _currentCart.map((i) => i.toOrderItem()).toList();
+    if (itemsPayload.isEmpty) {
+      await _openTableCart(table, reopenIfClosed: true);
+      return;
+    }
+
+    final res = await OrderService.instance.placeOrder(
+      items: itemsPayload,
+      subtotal: _subtotal,
+      discountType: cartState.discountType,
+      discountValue: cartState.discountValue,
+      discountAmount: _discountAmount,
+      taxPercentage: _pricing.taxPercentage,
+      taxAmount: _taxAmount,
+      taxGroupId: _pricing.taxGroupId,
+      taxGroupName: _pricing.taxGroupName,
+      taxBreakdown: _pricing.taxBreakdown,
+      itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+      productBasedTaxEnabled: _productBasedTaxEnabled,
+      grandTotal: _grandTotal,
+      orderStatus: OrderService.statusKitchenIn,
+      orderType: OrderService.typeDineIn,
+      floorId: table.floorId,
+      floorName: table.floorName,
+      tableId: table.id,
+      tableName: table.tableName,
+      pax: cartState.pax ?? 1,
+      customerId: cartState.customerId,
+      customerName: cartState.customerName,
+      customerPhone: cartState.customerPhone,
+      mergeMode: 'append',
+    );
+    if (!mounted) return;
+    if (res['success'] == true) {
+      final orderId = AppConstants.parseInt(res['order_id']);
+      if (orderId != 0) {
+        await FloorPlanState.instance.onTableOrderPlaced(
+          tableId: table.id,
+          orderId: orderId,
+          orderNumber: res['order_number']?.toString() ?? '',
+        );
+      }
+      await _openTableCart(table, reopenIfClosed: true);
+      if (mounted) {
+        _showSnackBar('Your items were added to the existing table order.');
+      }
+    } else {
+      _showSnackBar(
+        res['message']?.toString() ?? 'Failed to add items to the existing order.',
+        isError: true,
+      );
     }
   }
 
@@ -1264,9 +1370,18 @@ class _DineInScreenState extends State<DineInScreen>
         // This cart is now exactly the server's copy, so a later live update for
         // this table is free to replace it.
         nextState.hasLocalEdits = false;
+        nextState.expectedOrderId = nextState.activeOrderId;
+        nextState.expectedRevisionNumber =
+            AppConstants.parseInt(validatedExisting['revision_number'], 1);
+        nextState.remoteConflictOrder = null;
+        nextState.remoteConflictMessage = null;
       } else {
         // Empty API response or new open table: keep temporary cart completely clear.
         nextState.pax = initialPax ?? 1;
+        nextState.expectedOrderId = null;
+        nextState.expectedRevisionNumber = 0;
+        nextState.remoteConflictOrder = null;
+        nextState.remoteConflictMessage = null;
       }
 
       if (table.pax > 0 && (nextState.pax ?? 0) > table.pax) {
@@ -2710,6 +2825,8 @@ class _DineInScreenState extends State<DineInScreen>
               : null,
           coupons:
               cartState.appliedCoupons.isNotEmpty ? cartState.appliedCoupons : null,
+          expectedOrderId: cartState.expectedOrderId,
+          expectedRevisionNumber: cartState.expectedRevisionNumber,
         );
 
         if (res['success'] == true) {
@@ -2718,6 +2835,13 @@ class _DineInScreenState extends State<DineInScreen>
               ? AppConstants.parseDouble(res['grand_total'])
               : _grandTotal;
           cartState.activeOrderId = res['order_id'] as int?;
+          cartState.expectedOrderId = cartState.activeOrderId;
+          cartState.expectedRevisionNumber = AppConstants.parseInt(
+            res['revision_number'],
+            cartState.expectedRevisionNumber + 1,
+          );
+          cartState.remoteConflictOrder = null;
+          cartState.remoteConflictMessage = null;
           final orderNum = res['order_number'] as String? ?? initialOrderNum;
           cartState.activeOrderNumber = res['order_number'] as String?;
 
@@ -2817,6 +2941,25 @@ class _DineInScreenState extends State<DineInScreen>
               'success': false,
               'isStandardError': false,
               'message': buildOutOfStockErrorMessage(res),
+            };
+          }
+          if (res['code'] == 'ORDER_CONFLICT') {
+            final conflictOrder = res['current_order'] is Map
+                ? Map<String, dynamic>.from(res['current_order'] as Map)
+                : null;
+            final conflictMsg = res['message']?.toString() ??
+                'This table was updated by another terminal.';
+            if (mounted) {
+              setState(() {
+                cartState.remoteConflictOrder = conflictOrder;
+                cartState.remoteConflictMessage = conflictMsg;
+              });
+            }
+            return {
+              'success': false,
+              'isStandardError': false,
+              'message':
+                  '$conflictMsg Use "View Existing" or "Add My Items" in the cart banner.',
             };
           }
           return {
@@ -4713,6 +4856,93 @@ class _DineInScreenState extends State<DineInScreen>
     );
   }
 
+  Widget _buildRemoteConflictBanner(
+    TableModel table,
+    _TableCartState cartState,
+  ) {
+    return Container(
+      key: const Key('dine_in_order_conflict_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFFBEB),
+        border: Border(bottom: BorderSide(color: Color(0xFFFDE68A))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: Color(0xFFD97706),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  cartState.remoteConflictMessage!,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('conflict_view_existing_btn'),
+                  onPressed: () => _openTableCart(table, reopenIfClosed: true),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF92400E),
+                    side: const BorderSide(color: Color(0xFFF59E0B)),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(
+                    'View Existing',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  key: const Key('conflict_append_items_btn'),
+                  onPressed: () =>
+                      _appendLocalItemsToRemoteOrder(table, cartState),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(
+                    'Add My Items',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // ── Category cards ───────────────────────────────────────────
 
   Widget _buildCategorySection() {
@@ -5338,6 +5568,9 @@ class _DineInScreenState extends State<DineInScreen>
               ],
             ),
           ),
+
+          if (cartState.remoteConflictMessage != null)
+            _buildRemoteConflictBanner(table, cartState),
 
           // Cart items
           Expanded(

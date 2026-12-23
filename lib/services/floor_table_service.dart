@@ -516,24 +516,30 @@ class FloorTableService {
   }
 
   /// Lightweight launch-time API: retrieves all floors and their tables
-  /// along with the latest statuses (`GET /api/floors/statuses`) without QR
-  /// generation, layout geometry, products, or full order details.
-  Future<Map<String, dynamic>> getFloorTableStatuses() async {
+  /// along with the latest statuses (`GET /api/floors/statuses`).
+  /// When [includeActiveOrders] is true, also returns hydrated active Dine-In
+  /// orders (`active_orders`) in the same round trip for offline SQLite seeding.
+  Future<Map<String, dynamic>> getFloorTableStatuses({
+    bool includeActiveOrders = false,
+  }) async {
     if (AppModeController.instance.isOfflineMode) {
       return {
         'success': true,
         'offline': true,
         'floors': FloorPlanState.instance.floors,
         'tables': FloorPlanState.instance.tables,
+        'active_orders': const <Map<String, dynamic>>[],
       };
     }
     try {
       final businessId = await _resolveBusinessId();
       final q = await _contextQuery(businessId);
-      final uri = Uri.parse('${AppConstants.baseUrl}/api/floors/statuses$q');
+      final sep = q.isEmpty ? '?' : '&';
+      final extra = includeActiveOrders ? '${sep}include_active_orders=1' : '';
+      final uri = Uri.parse('${AppConstants.baseUrl}/api/floors/statuses$q$extra');
       final response = await client
           .get(uri, headers: await AuthService.instance.getAuthHeaders())
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 12));
       final body = ApiErrorHelper.fromHttpResponse(response);
 
       if (body['success'] != true) {
@@ -541,6 +547,7 @@ class FloorTableService {
           ...body,
           'floors': <FloorModel>[],
           'tables': <TableModel>[],
+          'active_orders': const <Map<String, dynamic>>[],
         };
       }
 
@@ -564,10 +571,19 @@ class FloorTableService {
         }
       }
 
+      final rawActiveOrders = body['active_orders'];
+      final activeOrders = rawActiveOrders is List
+          ? rawActiveOrders
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList(growable: false)
+          : const <Map<String, dynamic>>[];
+
       return {
         'success': true,
         'floors': floors,
         'tables': tables,
+        'active_orders': activeOrders,
       };
     } catch (e) {
       return ApiErrorHelper.fromException(
@@ -575,6 +591,7 @@ class FloorTableService {
         extra: {
           'floors': <FloorModel>[],
           'tables': <TableModel>[],
+          'active_orders': const <Map<String, dynamic>>[],
         },
       );
     }

@@ -317,7 +317,10 @@ class FloorPlanState extends ChangeNotifier {
 
     final businessId =
         _businessId.isNotEmpty ? _businessId : await resolveBusinessId();
-    final result = await repository.syncStatuses(businessId: businessId);
+    final result = await repository.syncStatuses(
+      businessId: businessId,
+      includeActiveOrders: true,
+    );
 
     if (result.success) {
       await _commitSyncResult(businessId, result);
@@ -338,7 +341,10 @@ class FloorPlanState extends ChangeNotifier {
       final businessId =
           _businessId.isNotEmpty ? _businessId : await resolveBusinessId();
       if (businessId.isEmpty) return false;
-      final result = await repository.syncStatuses(businessId: businessId);
+      final result = await repository.syncStatuses(
+      businessId: businessId,
+      includeActiveOrders: true,
+    );
       if (result.success) {
         await _commitSyncResult(businessId, result);
         return true;

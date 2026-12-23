@@ -8,6 +8,7 @@ import '../utils/api_error_helper.dart';
 import 'floor_table_cache.dart';
 import 'floor_table_cache_unsupported.dart'
     if (dart.library.io) 'floor_table_cache_sqlite.dart';
+import 'order_sqlite.dart';
 
 // ══════════════════════════════════════════════════════
 //  FLOOR / TABLE REPOSITORY
@@ -176,14 +177,19 @@ class FloorTableRepository {
     }
   }
 
-  /// Lightweight status sync for app launch: fetches only floors, tables, and
-  /// latest table statuses from `GET /api/floors/statuses` and merges them onto
-  /// the locally cached geometry before persisting to SQLite.
-  Future<FloorPlanSyncResult> syncStatuses({required String businessId}) async {
+  /// Lightweight status sync for app launch / reconnect: fetches floors, tables,
+  /// latest table statuses, and optionally hydrated active Dine-In orders from
+  /// `GET /api/floors/statuses?include_active_orders=1`, persisting both to SQLite.
+  Future<FloorPlanSyncResult> syncStatuses({
+    required String businessId,
+    bool includeActiveOrders = false,
+  }) async {
     await _ensureCacheOpen();
 
     try {
-      final statusResult = await FloorTableService.instance.getFloorTableStatuses();
+      final statusResult = await FloorTableService.instance.getFloorTableStatuses(
+        includeActiveOrders: includeActiveOrders,
+      );
       if (statusResult['success'] != true) {
         final offline =
             ApiErrorHelper.classifyResult(statusResult) == ApiErrorKind.offline;
@@ -244,6 +250,17 @@ class FloorTableRepository {
           syncedAt: syncedAt,
         ),
       );
+
+      if (includeActiveOrders && statusResult['active_orders'] is List) {
+        final rawOrders = (statusResult['active_orders'] as List)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList(growable: false);
+        await OrderSqlite.instance.syncActiveDineInOrders(
+          rawOrders,
+          businessId: businessId,
+        );
+      }
 
       return FloorPlanSyncResult.success(
         floors: mergedFloors,

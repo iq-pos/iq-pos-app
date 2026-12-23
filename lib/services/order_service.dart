@@ -148,6 +148,9 @@ class OrderService {
     String? couponCode,
     List<AppliedCouponEntry>? coupons,
     int? shiftId,
+    int? expectedOrderId,
+    int? expectedRevisionNumber,
+    String? mergeMode,
   }) async {
     final effectiveProductTaxEnabled =
         productBasedTaxEnabled ?? SettingsService.instance.productBasedTaxEnabledSync;
@@ -257,6 +260,12 @@ class OrderService {
                 'coupon_code': effectivePrimaryCode.trim().toUpperCase(),
               if (effectiveCoupons != null)
                 'coupons': effectiveCoupons.map((c) => c.toOrderJson()).toList(),
+              if (expectedOrderId != null && expectedOrderId > 0)
+                'expected_order_id': expectedOrderId,
+              if (expectedRevisionNumber != null)
+                'expected_revision_number': expectedRevisionNumber,
+              if (mergeMode != null && mergeMode.trim().isNotEmpty)
+                'merge_mode': mergeMode.trim(),
               'sales_commission_enabled': salesCommissionEnabled,
               'product_based_tax_enabled': effectiveProductTaxEnabled,
             }),
@@ -331,6 +340,20 @@ class OrderService {
             locationId: locId,
           );
         }
+      } else if (response.statusCode == 409 && body['code'] == 'ORDER_CONFLICT') {
+        final curOrder = body['current_order'] is Map
+            ? Map<String, dynamic>.from(body['current_order'] as Map)
+            : null;
+        if (curOrder != null) {
+          await OrderSqlite.instance.saveOrderFromMap(curOrder);
+        }
+        return {
+          ...body,
+          'success': false,
+          'statusCode': 409,
+          'code': 'ORDER_CONFLICT',
+          'current_order': curOrder,
+        };
       }
       return body;
     } catch (e) {
