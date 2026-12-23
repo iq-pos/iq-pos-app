@@ -32,6 +32,7 @@ class BusinessModuleConfig {
   final bool moduleProductTax;
   final bool moduleLocationMap;
   final bool moduleOnlineMode;
+  final bool moduleFoodDelivery;
   final String? expirationDate;
   final int? licenseDaysRemaining;
   final bool isLicenseExpired;
@@ -63,6 +64,7 @@ class BusinessModuleConfig {
     this.moduleProductTax = false,
     this.moduleLocationMap = false,
     this.moduleOnlineMode = true,
+    this.moduleFoodDelivery = true,
     this.expirationDate,
     this.licenseDaysRemaining,
     this.isLicenseExpired = false,
@@ -82,6 +84,7 @@ class BusinessModuleConfig {
   bool get isProductTaxEnabled => moduleProductTax;
   bool get isLocationMapEnabled => moduleLocationMap;
   bool get isOnlineModeEnabled => moduleOnlineMode;
+  bool get isFoodDeliveryEnabled => moduleFoodDelivery;
 
   /// Default configuration for a business when no settings are yet cached.
   /// Quick Sale is enabled; all other 6 modules default to disabled.
@@ -129,6 +132,7 @@ class BusinessModuleConfig {
       moduleProductTax: (map['module_product_tax'] as int? ?? 0) == 1,
       moduleLocationMap: (map['module_location_map'] as int? ?? 0) == 1,
       moduleOnlineMode: (map['module_online_mode'] as int? ?? 1) == 1,
+      moduleFoodDelivery: (map['module_food_delivery'] as int? ?? 1) == 1,
       expirationDate: map['expiration_date']?.toString(),
       licenseDaysRemaining: (map['license_days_remaining'] as num?)?.toInt(),
       isLicenseExpired: (map['is_license_expired'] as int? ?? 0) == 1,
@@ -163,6 +167,7 @@ class BusinessModuleConfig {
     'module_product_tax': moduleProductTax ? 1 : 0,
     'module_location_map': moduleLocationMap ? 1 : 0,
     'module_online_mode': moduleOnlineMode ? 1 : 0,
+    'module_food_delivery': moduleFoodDelivery ? 1 : 0,
     'expiration_date': expirationDate,
     'license_days_remaining': licenseDaysRemaining,
     'is_license_expired': isLicenseExpired ? 1 : 0,
@@ -222,6 +227,10 @@ class BusinessModuleConfig {
         eff?['module_online_mode'] ?? businessData['module_online_mode'],
         defaultValue: true,
       ),
+      moduleFoodDelivery: toBool(
+        eff?['module_food_delivery'] ?? businessData['module_food_delivery'],
+        defaultValue: true,
+      ),
       expirationDate: expDate,
       licenseDaysRemaining: daysRem?.toInt(),
       isLicenseExpired: expired,
@@ -255,6 +264,7 @@ class BusinessModuleConfig {
     bool? moduleProductTax,
     bool? moduleLocationMap,
     bool? moduleOnlineMode,
+    bool? moduleFoodDelivery,
     String? expirationDate,
     int? licenseDaysRemaining,
     bool? isLicenseExpired,
@@ -286,6 +296,7 @@ class BusinessModuleConfig {
       moduleProductTax: moduleProductTax ?? this.moduleProductTax,
       moduleLocationMap: moduleLocationMap ?? this.moduleLocationMap,
       moduleOnlineMode: moduleOnlineMode ?? this.moduleOnlineMode,
+      moduleFoodDelivery: moduleFoodDelivery ?? this.moduleFoodDelivery,
       expirationDate: expirationDate ?? this.expirationDate,
       licenseDaysRemaining: licenseDaysRemaining ?? this.licenseDaysRemaining,
       isLicenseExpired: isLicenseExpired ?? this.isLicenseExpired,

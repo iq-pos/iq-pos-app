@@ -244,6 +244,7 @@ class _MainScreenState extends State<MainScreen> {
   List<PosSection> get _primarySections {
     final isDineIn = BusinessModuleService.instance.isDineInEnabled();
     final isSmartOrdering = BusinessModuleService.instance.isSmartOrderingEnabled();
+    final isFoodDelivery = BusinessModuleService.instance.isFoodDeliveryEnabled();
     final isCommonView = SettingsService.instance.cachedViewOrdersMode == SettingsService.kViewOrdersModeCommon;
 
     if (isCommonView) {
@@ -252,7 +253,7 @@ class _MainScreenState extends State<MainScreen> {
         if (isDineIn) PosSection.dineIn,
         PosSection.quickSale,
         PosSection.viewOrders,
-        PosSection.delivery,
+        if (isFoodDelivery) PosSection.delivery,
       ];
     }
 
@@ -261,6 +262,9 @@ class _MainScreenState extends State<MainScreen> {
         return false;
       }
       if (!isSmartOrdering && section == PosSection.smartOrdering) {
+        return false;
+      }
+      if (!isFoodDelivery && section == PosSection.delivery) {
         return false;
       }
       return true;
@@ -388,6 +392,7 @@ class _MainScreenState extends State<MainScreen> {
         final isSectionDisabled = (_selectedSection == PosSection.dineIn && !moduleConfig.isDineInEnabled) ||
             (_selectedSection == PosSection.kitchenIn && !moduleConfig.isDineInEnabled) ||
             (_selectedSection == PosSection.smartOrdering && !moduleConfig.isSmartOrderingEnabled) ||
+            (_selectedSection == PosSection.delivery && !moduleConfig.isFoodDeliveryEnabled) ||
             (_selectedSection == PosSection.printers && !moduleConfig.isPrintersEnabled) ||
             (_selectedSection == PosSection.barcodeScanner && !moduleConfig.isBarcodeEnabled) ||
             (_selectedSection == PosSection.analysis && !moduleConfig.isAnalyticsEnabled) ||

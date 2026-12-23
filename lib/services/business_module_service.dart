@@ -41,6 +41,7 @@ class BusinessModuleService {
     'module_product_tax',
     'module_location_map',
     'module_online_mode',
+    'module_food_delivery',
   ];
 
   static bool _hasAnyModuleKey(Map<String, dynamic>? map) {
@@ -98,6 +99,9 @@ class BusinessModuleService {
 
   /// True if the Online Mode module is enabled for the active business location.
   bool isOnlineModeEnabled() => configNotifier.value.isOnlineModeEnabled;
+
+  /// True if the Food Delivery sidebar option is enabled for the active business location.
+  bool isFoodDeliveryEnabled() => configNotifier.value.isFoodDeliveryEnabled;
 
   // ── Login & Session Initialization Workflow ───────────────
 
