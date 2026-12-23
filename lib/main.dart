@@ -90,7 +90,16 @@ Future<void> validateRestoredTerminalContext() async {
   }
 
   // Strict Mode-Based Execution: in Offline Mode, rely strictly on saved local terminal/location bindings.
+  // Pending and Rejected terminals are blocked even in Offline Mode.
   if (AppModeController.instance.isOfflineMode) {
+    if (!savedTerminal.isApproved) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      TerminalService.instance.setStartupNotice(
+        savedTerminal.isRejectedApproval
+            ? 'Terminal "${savedTerminal.terminalName}" has been rejected by Super Admin and cannot be used offline. Please choose another terminal.'
+            : 'Terminal "${savedTerminal.terminalName}" is pending Super Admin approval and cannot be used offline.',
+      );
+    }
     return;
   }
 
@@ -175,8 +184,56 @@ Future<void> validateRestoredTerminalContext() async {
       return;
     }
 
+    // Situation 1 — Application Launch: validate device pairing & approval ONCE.
+    final deviceCheck = await TerminalService.instance.checkDevice(
+      terminal: matchedTerminal,
+      locationId: matchedLoc.id,
+    );
+
+    if (deviceCheck.outcome == DeviceCheckOutcome.approvalPending ||
+        deviceCheck.outcome == DeviceCheckOutcome.approvalRejected) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      TerminalService.instance.setStartupNotice(deviceCheck.message);
+      return;
+    }
+
+    if (deviceCheck.outcome == DeviceCheckOutcome.deviceConflict) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      TerminalService.instance.setPendingPairingConflict(
+        PendingPairingConflict(
+          terminal: deviceCheck.terminal ?? matchedTerminal,
+          location: matchedLoc,
+          existingDeviceName:
+              deviceCheck.existingDeviceName ?? 'Another Device',
+          existingDeviceId: deviceCheck.existingDeviceId,
+        ),
+      );
+      TerminalService.instance.setStartupNotice(
+        'Terminal "${matchedTerminal.terminalName}" is already paired with ${deviceCheck.existingDeviceName ?? 'another device'}. Confirm pairing or choose another terminal.',
+      );
+      return;
+    }
+
+    if (deviceCheck.outcome == DeviceCheckOutcome.networkError &&
+        !matchedTerminal.isApproved) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      TerminalService.instance.setStartupNotice(
+        matchedTerminal.isRejectedApproval
+            ? 'Terminal "${matchedTerminal.terminalName}" has been rejected by Super Admin.'
+            : 'Terminal "${matchedTerminal.terminalName}" is pending Super Admin approval.',
+      );
+      return;
+    }
+
+    if (deviceCheck.outcome == DeviceCheckOutcome.inactive ||
+        deviceCheck.outcome == DeviceCheckOutcome.notFound) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      TerminalService.instance.setStartupNotice(deviceCheck.message);
+      return;
+    }
+
     await TerminalService.instance.selectTerminal(
-      matchedTerminal,
+      deviceCheck.terminal ?? matchedTerminal,
       location: matchedLoc,
     );
   }

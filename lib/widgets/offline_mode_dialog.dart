@@ -4,8 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
+import '../services/device_identity_service.dart';
+import '../services/location_service.dart';
 import '../services/offline_sync_service.dart';
 import '../services/session.dart';
+import '../services/terminal_service.dart';
+import 'terminal_pairing_dialog.dart';
 
 /// Shared Online / Offline Mode switch pill used in [AppHeader],
 /// [UserSelectionScreen], and [TerminalSelectionScreen].
@@ -204,6 +208,99 @@ Future<void> showSwitchPosModeDialog(
         );
       return;
     }
+
+    // Situation 3 — Offline to Online Switching: validate the selected terminal
+    // and device BEFORE running Online sync or initialization.
+    final activeTerminal = TerminalService.instance.current ??
+        await TerminalService.instance.getSavedTerminal();
+    if (activeTerminal != null) {
+      final checkRes = await TerminalService.instance.checkDevice(
+        terminal: activeTerminal,
+        locationId: LocationService.instance.currentLocationId ??
+            activeTerminal.locationId,
+      );
+      if (!context.mounted) return;
+
+      if (checkRes.outcome == DeviceCheckOutcome.approvalPending ||
+          checkRes.outcome == DeviceCheckOutcome.approvalRejected) {
+        await TerminalApprovalBlockedDialog.show(
+          context,
+          terminalName: activeTerminal.terminalName,
+          isRejected: checkRes.outcome == DeviceCheckOutcome.approvalRejected,
+          message: checkRes.message,
+        );
+        return;
+      }
+
+      if (checkRes.outcome == DeviceCheckOutcome.deviceConflict) {
+        final identity =
+            await DeviceIdentityService.instance.getDeviceIdentity();
+        if (!context.mounted) return;
+        final shouldPair = await TerminalPairingDialog.show(
+          context,
+          terminalName: activeTerminal.terminalName,
+          existingDeviceName:
+              checkRes.existingDeviceName ?? 'Another Device',
+          currentDeviceName: identity.deviceName,
+        );
+        if (!context.mounted) return;
+        if (!shouldPair) {
+          await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+          if (!context.mounted) return;
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            '/terminal',
+            (route) => false,
+          );
+          return;
+        }
+        final pairRes = await TerminalService.instance.pairDevice(
+          terminal: activeTerminal,
+          locationId: LocationService.instance.currentLocationId ??
+              activeTerminal.locationId,
+        );
+        if (!context.mounted) return;
+        if (!pairRes.isAllowed) {
+          if (pairRes.outcome == DeviceCheckOutcome.approvalPending ||
+              pairRes.outcome == DeviceCheckOutcome.approvalRejected) {
+            await TerminalApprovalBlockedDialog.show(
+              context,
+              terminalName: activeTerminal.terminalName,
+              isRejected: pairRes.outcome == DeviceCheckOutcome.approvalRejected,
+              message: pairRes.message,
+            );
+          } else {
+            await showDialog<void>(
+              context: context,
+              barrierColor: Colors.black.withValues(alpha: 0.5),
+              builder: (ctx) => _UnableToSwitchOnlineDialog(
+                message: pairRes.message,
+                onOpenOfflineHistory: onOpenOfflineHistory,
+              ),
+            );
+          }
+          return;
+        }
+        await TerminalService.instance.selectTerminal(
+          pairRes.terminal ?? activeTerminal,
+        );
+      } else if (checkRes.outcome == DeviceCheckOutcome.allowed) {
+        await TerminalService.instance.selectTerminal(
+          checkRes.terminal ?? activeTerminal,
+        );
+      } else {
+        await showDialog<void>(
+          context: context,
+          barrierColor: Colors.black.withValues(alpha: 0.5),
+          builder: (ctx) => _UnableToSwitchOnlineDialog(
+            message: checkRes.message,
+            onOpenOfflineHistory: onOpenOfflineHistory,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!context.mounted) return;
 
     final report = await showDialog<OfflineSyncReport>(
       context: context,

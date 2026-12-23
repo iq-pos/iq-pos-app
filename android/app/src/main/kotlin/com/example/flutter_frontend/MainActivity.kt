@@ -65,6 +65,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             AppUpdateChannel.METHOD_CHANNEL
         ).setMethodCallHandler(appUpdate)
+
+        // Stable physical device identifier & name for terminal device pairing.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            DeviceIdentityChannel.METHOD_CHANNEL
+        ).setMethodCallHandler(DeviceIdentityChannel(applicationContext))
     }
 
     private var scannerChannel: ScannerChannel? = null

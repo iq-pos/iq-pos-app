@@ -8,7 +8,59 @@ import '../models/terminal_model.dart';
 import '../utils/api_error_helper.dart';
 import 'app_mode_controller.dart';
 import 'auth_service.dart';
+import 'device_identity_service.dart';
 import 'location_service.dart';
+
+enum DeviceCheckOutcome {
+  allowed,
+  deviceConflict,
+  approvalPending,
+  approvalRejected,
+  inactive,
+  locationMismatch,
+  notFound,
+  unauthorized,
+  networkError,
+  error,
+}
+
+class DeviceCheckResult {
+  final DeviceCheckOutcome outcome;
+  final String code;
+  final String message;
+  final String? existingDeviceId;
+  final String? existingDeviceName;
+  final TerminalModel? terminal;
+  final bool pairedNow;
+  final int? httpStatus;
+
+  const DeviceCheckResult({
+    required this.outcome,
+    required this.code,
+    required this.message,
+    this.existingDeviceId,
+    this.existingDeviceName,
+    this.terminal,
+    this.pairedNow = false,
+    this.httpStatus,
+  });
+
+  bool get isAllowed => outcome == DeviceCheckOutcome.allowed;
+}
+
+class PendingPairingConflict {
+  final TerminalModel terminal;
+  final LocationModel? location;
+  final String existingDeviceName;
+  final String? existingDeviceId;
+
+  const PendingPairingConflict({
+    required this.terminal,
+    this.location,
+    required this.existingDeviceName,
+    this.existingDeviceId,
+  });
+}
 
 /// Fetches the business's terminals and remembers which one this device is.
 ///
@@ -56,6 +108,219 @@ class TerminalService {
     final msg = _pendingStartupNotice;
     _pendingStartupNotice = null;
     return msg;
+  }
+
+  /// One-shot conflict handoff from app launch (`Situation 1`) to
+  /// [TerminalSelectionScreen] so the "Terminal Already Paired" popup appears
+  /// immediately once UI is mounted.
+  PendingPairingConflict? _pendingPairingConflict;
+  void setPendingPairingConflict(PendingPairingConflict? conflict) {
+    _pendingPairingConflict = conflict;
+  }
+
+  PendingPairingConflict? consumePendingPairingConflict() {
+    final c = _pendingPairingConflict;
+    _pendingPairingConflict = null;
+    return c;
+  }
+
+  /// Validates terminal approval & device pairing via `POST /api/terminals/check-device`.
+  ///
+  /// Must be called ONLY in the 3 designated situations:
+  /// 1) App launch, 2) Terminal selection click, 3) Offline -> Online switch.
+  Future<DeviceCheckResult> checkDevice({
+    required TerminalModel terminal,
+    int? locationId,
+    DeviceIdentity? identityOverride,
+  }) async {
+    return _postDevicePairingEndpoint(
+      endpoint: '/api/terminals/check-device',
+      terminal: terminal,
+      locationId: locationId,
+      identityOverride: identityOverride,
+    );
+  }
+
+  /// Replaces the paired physical device on an Approved terminal via
+  /// `POST /api/terminals/pair-device` after user confirmation.
+  Future<DeviceCheckResult> pairDevice({
+    required TerminalModel terminal,
+    int? locationId,
+    DeviceIdentity? identityOverride,
+  }) async {
+    return _postDevicePairingEndpoint(
+      endpoint: '/api/terminals/pair-device',
+      terminal: terminal,
+      locationId: locationId,
+      identityOverride: identityOverride,
+    );
+  }
+
+  Future<DeviceCheckResult> _postDevicePairingEndpoint({
+    required String endpoint,
+    required TerminalModel terminal,
+    int? locationId,
+    DeviceIdentity? identityOverride,
+  }) async {
+    try {
+      final token = await AuthService.instance.getToken();
+      if (token == null || token.isEmpty) {
+        return const DeviceCheckResult(
+          outcome: DeviceCheckOutcome.unauthorized,
+          code: 'UNAUTHORIZED',
+          message: 'Your session has expired. Please sign in again.',
+        );
+      }
+
+      final identity =
+          identityOverride ?? await DeviceIdentityService.instance.getDeviceIdentity();
+      final bizId = terminal.businessId.trim().isNotEmpty
+          ? terminal.businessId.trim()
+          : (await AuthService.instance.getBusinessId() ?? '').trim();
+      final effectiveLocId = (locationId != null && locationId > 0)
+          ? locationId
+          : (terminal.locationId ?? LocationService.instance.currentLocationId);
+
+      final uri = Uri.parse('${AppConstants.baseUrl}$endpoint');
+      final headers = await AuthService.instance.getAuthHeaders(
+        isJson: true,
+        locationIdOverride: effectiveLocId,
+        includeLocationHeader: effectiveLocId != null && effectiveLocId > 0,
+      );
+
+      final response = await client
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'terminal_id': terminal.id,
+              if (bizId.isNotEmpty) 'business_id': bizId,
+              if (effectiveLocId != null && effectiveLocId > 0)
+                'location_id': effectiveLocId,
+              'device_id': identity.deviceId,
+              'device_name': identity.deviceName,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      Map<String, dynamic> body = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) body = decoded;
+      } catch (_) {}
+
+      final code = body['code']?.toString().trim() ?? '';
+      final message = body['message']?.toString().trim() ??
+          'Unable to verify terminal pairing.';
+      TerminalModel? serverTerminal;
+      if (body['terminal'] is Map) {
+        try {
+          serverTerminal = TerminalModel.fromJson(
+            Map<String, dynamic>.from(body['terminal'] as Map),
+          );
+          await _upsertCachedTerminal(serverTerminal);
+        } catch (_) {}
+      }
+
+      if (response.statusCode == 200 && body['success'] == true) {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.allowed,
+          code: code.isNotEmpty ? code : 'APPROVED_MATCH',
+          message: message,
+          terminal: serverTerminal ?? terminal,
+          pairedNow: body['paired_now'] == true,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (response.statusCode == 409 || code == 'DEVICE_CONFLICT') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.deviceConflict,
+          code: 'DEVICE_CONFLICT',
+          message: message,
+          existingDeviceId: body['existing_device_id']?.toString(),
+          existingDeviceName:
+              body['existing_device_name']?.toString().trim().isNotEmpty == true
+                  ? body['existing_device_name'].toString().trim()
+                  : 'Another Device',
+          terminal: serverTerminal ?? terminal,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (code == 'APPROVAL_PENDING') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.approvalPending,
+          code: code,
+          message: message,
+          terminal: serverTerminal ?? terminal,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (code == 'APPROVAL_REJECTED') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.approvalRejected,
+          code: code,
+          message: message,
+          terminal: serverTerminal ?? terminal,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (code == 'TERMINAL_INACTIVE') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.inactive,
+          code: code,
+          message: message,
+          terminal: serverTerminal ?? terminal,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (code == 'LOCATION_MISMATCH') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.locationMismatch,
+          code: code,
+          message: message,
+          terminal: serverTerminal ?? terminal,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (response.statusCode == 404 || code == 'NOT_FOUND') {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.notFound,
+          code: 'NOT_FOUND',
+          message: message,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return DeviceCheckResult(
+          outcome: DeviceCheckOutcome.unauthorized,
+          code: code.isNotEmpty ? code : 'UNAUTHORIZED',
+          message: message,
+          httpStatus: response.statusCode,
+        );
+      }
+
+      return DeviceCheckResult(
+        outcome: DeviceCheckOutcome.error,
+        code: code.isNotEmpty ? code : 'ERROR',
+        message: message,
+        terminal: serverTerminal,
+        httpStatus: response.statusCode,
+      );
+    } catch (e) {
+      return DeviceCheckResult(
+        outcome: DeviceCheckOutcome.networkError,
+        code: 'NETWORK_ERROR',
+        message: ApiErrorHelper.fromException(e)['message']?.toString() ??
+            'Unable to reach server to validate terminal pairing.',
+      );
+    }
   }
 
   /// Loads terminals for the signed-in user's business (optionally scoped to [locationId]).
@@ -539,6 +804,16 @@ class TerminalService {
       await prefs.remove(AppConstants.prefTerminal);
     }
     return _current;
+  }
+
+  /// Clears the locally selected terminal (both active and saved binding) while
+  /// preserving business and location information plus the cached terminal list.
+  /// Used when the operator chooses "Choose Another Terminal" on the pairing popup.
+  Future<void> clearSelectedTerminalPreserveLocation() async {
+    _current = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(AppConstants.prefTerminal);
+    await prefs.remove(AppConstants.prefSavedTerminal);
   }
 
   /// Clears the active terminal selection while preserving the permanent

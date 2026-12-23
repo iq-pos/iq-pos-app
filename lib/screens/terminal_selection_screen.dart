@@ -12,6 +12,7 @@ import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
 import '../services/cash_float_service.dart';
+import '../services/device_identity_service.dart';
 import '../services/location_service.dart';
 import '../services/session.dart';
 import '../services/settings_service.dart';
@@ -22,6 +23,7 @@ import '../widgets/cash_float/open_shift_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/license_expired_dialog.dart';
 import '../widgets/offline_mode_dialog.dart';
+import '../widgets/terminal_pairing_dialog.dart';
 
 /// Sits between sign-in and the POS: the cashier says which station this
 /// device is before any order can be rung up.
@@ -61,7 +63,60 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
   void initState() {
     super.initState();
     _startupNotice = TerminalService.instance.consumeStartupNotice();
+    final launchConflict = TerminalService.instance.consumePendingPairingConflict();
     _load();
+    if (launchConflict != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _handleLaunchPairingConflict(launchConflict);
+      });
+    }
+  }
+
+  Future<void> _handleLaunchPairingConflict(
+    PendingPairingConflict conflict,
+  ) async {
+    final identity = await DeviceIdentityService.instance.getDeviceIdentity();
+    if (!mounted) return;
+    final shouldPair = await TerminalPairingDialog.show(
+      context,
+      terminalName: conflict.terminal.terminalName,
+      existingDeviceName: conflict.existingDeviceName,
+      currentDeviceName: identity.deviceName,
+    );
+    if (!mounted) return;
+    if (!shouldPair) {
+      await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+      return;
+    }
+    setState(() {
+      _isSelecting = true;
+      _pendingId = conflict.terminal.id;
+    });
+    final pairRes = await TerminalService.instance.pairDevice(
+      terminal: conflict.terminal,
+      locationId: conflict.location?.id ?? _selectedLocation?.id,
+    );
+    if (!mounted) return;
+    if (!pairRes.isAllowed) {
+      setState(() {
+        _isSelecting = false;
+        _pendingId = null;
+      });
+      if (pairRes.outcome == DeviceCheckOutcome.approvalPending ||
+          pairRes.outcome == DeviceCheckOutcome.approvalRejected) {
+        await TerminalApprovalBlockedDialog.show(
+          context,
+          terminalName: conflict.terminal.terminalName,
+          isRejected: pairRes.outcome == DeviceCheckOutcome.approvalRejected,
+          message: pairRes.message,
+        );
+      } else {
+        ApiErrorToaster.show(context, message: pairRes.message);
+      }
+      return;
+    }
+    await _select(pairRes.terminal ?? conflict.terminal, skipDeviceCheck: true);
   }
 
   Future<({
@@ -347,7 +402,10 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     await _fetchTerminalsForSelectedLocation(gen: gen);
   }
 
-  Future<void> _select(TerminalModel terminal) async {
+  Future<void> _select(
+    TerminalModel terminal, {
+    bool skipDeviceCheck = false,
+  }) async {
     final effectiveLocation = _selectedLocation ??
         ((terminal.locationId != null && terminal.locationId! > 0)
             ? LocationModel(
@@ -358,16 +416,136 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
               )
             : null);
 
+    // Block Pending and Rejected terminals locally, including in Offline Mode.
+    if (!terminal.isApproved) {
+      await TerminalApprovalBlockedDialog.show(
+        context,
+        terminalName: terminal.terminalName,
+        isRejected: terminal.isRejectedApproval,
+      );
+      return;
+    }
+
     setState(() {
       _isSelecting = true;
       _pendingId = terminal.id;
     });
 
+    TerminalModel validatedTerminal = terminal;
+
+    // Situation 2 — Terminal Selection: validate device pairing & approval on click.
+    if (!skipDeviceCheck && !AppModeController.instance.isOfflineMode) {
+      final checkRes = await TerminalService.instance.checkDevice(
+        terminal: terminal,
+        locationId: effectiveLocation?.id,
+      );
+      if (!mounted) return;
+
+      if (checkRes.outcome == DeviceCheckOutcome.approvalPending ||
+          checkRes.outcome == DeviceCheckOutcome.approvalRejected) {
+        if (checkRes.terminal != null) {
+          setState(() {
+            _terminals = _terminals
+                .map((t) => t.id == checkRes.terminal!.id ? checkRes.terminal! : t)
+                .toList();
+          });
+        }
+        setState(() {
+          _isSelecting = false;
+          _pendingId = null;
+        });
+        await TerminalApprovalBlockedDialog.show(
+          context,
+          terminalName: terminal.terminalName,
+          isRejected: checkRes.outcome == DeviceCheckOutcome.approvalRejected,
+          message: checkRes.message,
+        );
+        return;
+      }
+
+      if (checkRes.outcome == DeviceCheckOutcome.deviceConflict) {
+        final identity =
+            await DeviceIdentityService.instance.getDeviceIdentity();
+        if (!mounted) return;
+        setState(() {
+          _isSelecting = false;
+          _pendingId = null;
+        });
+        final shouldPair = await TerminalPairingDialog.show(
+          context,
+          terminalName: terminal.terminalName,
+          existingDeviceName:
+              checkRes.existingDeviceName ?? 'Another Device',
+          currentDeviceName: identity.deviceName,
+        );
+        if (!mounted) return;
+        if (!shouldPair) {
+          await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+          return;
+        }
+        setState(() {
+          _isSelecting = true;
+          _pendingId = terminal.id;
+        });
+        final pairRes = await TerminalService.instance.pairDevice(
+          terminal: terminal,
+          locationId: effectiveLocation?.id,
+        );
+        if (!mounted) return;
+        if (!pairRes.isAllowed) {
+          setState(() {
+            _isSelecting = false;
+            _pendingId = null;
+          });
+          if (pairRes.outcome == DeviceCheckOutcome.approvalPending ||
+              pairRes.outcome == DeviceCheckOutcome.approvalRejected) {
+            await TerminalApprovalBlockedDialog.show(
+              context,
+              terminalName: terminal.terminalName,
+              isRejected: pairRes.outcome == DeviceCheckOutcome.approvalRejected,
+              message: pairRes.message,
+            );
+          } else {
+            ApiErrorToaster.show(context, message: pairRes.message);
+          }
+          return;
+        }
+        validatedTerminal = pairRes.terminal ?? terminal;
+      } else if (checkRes.outcome == DeviceCheckOutcome.allowed) {
+        validatedTerminal = checkRes.terminal ?? terminal;
+      } else if (checkRes.outcome == DeviceCheckOutcome.inactive ||
+          checkRes.outcome == DeviceCheckOutcome.locationMismatch ||
+          checkRes.outcome == DeviceCheckOutcome.notFound ||
+          checkRes.outcome == DeviceCheckOutcome.unauthorized ||
+          checkRes.outcome == DeviceCheckOutcome.error ||
+          checkRes.outcome == DeviceCheckOutcome.networkError) {
+        setState(() {
+          _isSelecting = false;
+          _pendingId = null;
+        });
+        if (!ApiErrorToaster.showIfStandardFailure(
+          context,
+          message: checkRes.message,
+        )) {
+          ApiErrorToaster.show(context, message: checkRes.message);
+        }
+        return;
+      }
+
+      if (validatedTerminal != terminal) {
+        setState(() {
+          _terminals = _terminals
+              .map((t) => t.id == validatedTerminal.id ? validatedTerminal : t)
+              .toList();
+        });
+      }
+    }
+
     // Check Cash Register status BEFORE finalizing terminal session / sockets.
     // Primary Terminal requires an active (or newly opened) Cash Register before
     // allowing access to /main.
     final cashStatus = await CashFloatService.instance.checkStatus(
-      terminalId: terminal.id,
+      terminalId: validatedTerminal.id,
       locationId: effectiveLocation?.id,
     );
     if (!mounted) return;
@@ -480,7 +658,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     }
 
     await TerminalService.instance.selectTerminal(
-      terminal,
+      validatedTerminal,
       location: effectiveLocation,
     );
     if (!mounted) return;
@@ -1020,6 +1198,38 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                           Row(
                             children: [
                               _buildTypeChip(terminal.terminalType),
+                              if (!terminal.isApproved) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: terminal.isRejectedApproval
+                                        ? const Color(0xFFFEE2E2)
+                                        : const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: terminal.isRejectedApproval
+                                          ? const Color(0xFFFCA5A5)
+                                          : const Color(0xFFFCD34D),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    terminal.isRejectedApproval
+                                        ? 'Rejected'
+                                        : 'Pending',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: terminal.isRejectedApproval
+                                          ? const Color(0xFFB91C1C)
+                                          : const Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
