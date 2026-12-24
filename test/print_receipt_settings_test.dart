@@ -514,7 +514,7 @@ void main() {
       expect(enabledText, contains('Total Product Sales:'));
       expect(enabledText, contains('Rs 800.00'));
 
-      // Category Report remains completely untouched
+      // Category Report groups by category and displays modifiers + base + combined amount
       final categoryText = buildCategoryReportLines(
         businessName: 'Test Diner',
         targetDate: '01-12-2026',
@@ -522,10 +522,16 @@ void main() {
         summary: summary,
       ).map((l) => l.text).join('\n');
 
+      expect(categoryText, contains('Burgers - 3'));
       expect(categoryText, contains('Classic Burger'));
       expect(categoryText, contains('Rs 800.00'));
-      expect(categoryText, isNot(contains('Extra Cheese')));
-      expect(categoryText, isNot(contains('Rs 650.00')));
+      expect(categoryText, contains('Base'));
+      expect(categoryText, contains('Rs 650.00'));
+      expect(categoryText, contains('> Extra Cheese'));
+      expect(categoryText, contains('Rs 100.00'));
+      expect(categoryText, contains('> Extra Patty'));
+      expect(categoryText, contains('Rs 50.00'));
+      expect(categoryText, contains('Sub Total (Burgers)'));
     });
 
     test('ReceiptService.printProductReportResult applies saved showProductWithModifier setting',
