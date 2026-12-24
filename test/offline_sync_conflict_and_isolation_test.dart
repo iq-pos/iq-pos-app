@@ -128,16 +128,16 @@ void main() {
         'grand_total': 800.0,
         'items': const [],
       },
-      primaryItemCount: 8,
-      subItemCount: 6,
-      mergedItemCount: 10,
+      primaryItemCount: 6,
+      subItemCount: 8,
+      mergedItemCount: 14,
       primaryAddedItems: const [
-        {'product_name': 'Pizza', 'quantity': 2},
-        {'product_name': 'Juice', 'quantity': 2},
+        {'product_name': 'Pizza', 'quantity': 1},
+        {'product_name': 'Juice', 'quantity': 1},
       ],
       subAddedItems: const [
-        {'product_name': 'Soup', 'quantity': 1},
-        {'product_name': 'Tea', 'quantity': 1},
+        {'product_name': 'Soup', 'quantity': 2},
+        {'product_name': 'Tea', 'quantity': 2},
       ],
     );
 
@@ -145,9 +145,9 @@ void main() {
       await tester.tap(find.text('OpenConflict'));
       await tester.pumpAndSettle();
       expect(find.text('Order Conflict Detected'), findsOneWidget);
-      expect(find.text('Merge Orders (10 products)'), findsOneWidget);
-      expect(find.text('Accept Sub-Terminal Order'), findsOneWidget);
-      expect(find.text('Accept Primary Terminal Order'), findsOneWidget);
+      expect(find.text('Merge Orders (14 products)'), findsOneWidget);
+      expect(find.text('Accept Sub-Terminal (8)'), findsOneWidget);
+      expect(find.text('Accept Primary (6)'), findsOneWidget);
       await tester.tap(find.byKey(key));
       await tester.pumpAndSettle();
     }
@@ -234,5 +234,70 @@ void main() {
     );
     expect(active?['id'], 900);
     expect((active?['items'] as List).length, 1);
+  });
+
+  test('saveOrderFromMap preserves pending offline edits unless forceOverwriteUnsynced is true', () async {
+    await OrderSqlite.instance.saveOfflineOrder(
+      {
+        'id': 777,
+        'server_order_id': 777,
+        'order_number': 'ORD-777',
+        'business_id': '100',
+        'table_id': 15,
+        'table_name': 'Table 15',
+        'order_type': 'DineIn',
+        'order_status': 'KitchenIn',
+        'grand_total': 600.0,
+        'items': [
+          {'product_id': 1, 'product_name': 'Base', 'quantity': 4, 'price': 100.0},
+          {'product_id': 2, 'product_name': 'Offline Extra', 'quantity': 2, 'price': 100.0},
+        ],
+      },
+      syncStatus: 'pending',
+    );
+
+    // Server refresh snapshot must NOT wipe pending offline edits
+    await OrderSqlite.instance.saveOrderFromMap({
+      'id': 777,
+      'order_number': 'ORD-777',
+      'business_id': '100',
+      'table_id': 15,
+      'table_name': 'Table 15',
+      'order_type': 'DineIn',
+      'order_status': 'KitchenIn',
+      'grand_total': 400.0,
+      'sync_status': 'synced',
+      'items': [
+        {'product_id': 1, 'product_name': 'Base', 'quantity': 4, 'price': 100.0},
+      ],
+    });
+
+    final preserved = await OrderSqlite.instance.getActiveOrderForTable(15, businessId: '100');
+    expect(preserved?['sync_status'], 'pending');
+    expect((preserved?['items'] as List).length, 2);
+
+    // Explicit resolution overwrite updates cleanly
+    await OrderSqlite.instance.saveOrderFromMap(
+      {
+        'id': 777,
+        'order_number': 'ORD-777',
+        'business_id': '100',
+        'table_id': 15,
+        'table_name': 'Table 15',
+        'order_type': 'DineIn',
+        'order_status': 'KitchenIn',
+        'grand_total': 1400.0,
+        'sync_status': 'synced',
+        'items': [
+          {'product_id': 1, 'product_name': 'Base', 'quantity': 8, 'price': 100.0},
+          {'product_id': 2, 'product_name': 'Offline Extra', 'quantity': 2, 'price': 100.0},
+          {'product_id': 3, 'product_name': 'Sub Extra', 'quantity': 4, 'price': 100.0},
+        ],
+      },
+      forceOverwriteUnsynced: true,
+    );
+    final updated = await OrderSqlite.instance.getActiveOrderForTable(15, businessId: '100');
+    expect(updated?['sync_status'], 'synced');
+    expect((updated?['items'] as List).length, 3);
   });
 }

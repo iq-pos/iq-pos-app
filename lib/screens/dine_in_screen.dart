@@ -405,6 +405,16 @@ class _DineInScreenState extends State<DineInScreen>
   int? _lastScheduleMinuteKey;
   int? _reloadTableInFlightId;
   TableModel? _reloadTableQueued;
+  int? _kitchenInInFlightTableId;
+
+  String _formatTableLabel(String tableName) {
+    final trimmed = tableName.trim();
+    if (trimmed.isEmpty) return 'Table';
+    if (RegExp(r'^table\b', caseSensitive: false).hasMatch(trimmed)) {
+      return trimmed;
+    }
+    return 'Table $trimmed';
+  }
 
   int _minuteKey(DateTime dt) =>
       dt.year * 100000000 +
@@ -706,6 +716,16 @@ class _DineInScreenState extends State<DineInScreen>
 
     final open = _cartTable;
     if (open != null && event.tableId == open.id) {
+      // Ignore our own in-flight Kitchen In broadcast so a terminal never warns
+      // itself that the table is occupied by itself.
+      if (_kitchenInInFlightTableId == open.id) return;
+      final myTermId = TerminalService.instance.current?.id;
+      if (myTermId != null &&
+          event.terminalId == myTermId &&
+          _cartState.activeOrderId != null &&
+          event.orderId == _cartState.activeOrderId) {
+        return;
+      }
       if (_cartState.hasLocalEdits) {
         unawaited(_captureRemoteTableConflict(open, event));
         return;
@@ -715,8 +735,8 @@ class _DineInScreenState extends State<DineInScreen>
   }
 
   /// Fetches and persists the remote order into SQLite when another terminal
-  /// modifies the open table while local unsaved edits exist, then surfaces the
-  /// non-destructive conflict banner in the cart panel.
+  /// modifies the open table while local unsaved edits exist, then surfaces a
+  /// non-destructive sync notice in the cart panel when needed.
   Future<void> _captureRemoteTableConflict(
     TableModel table,
     OrderEvent event,
@@ -733,10 +753,28 @@ class _DineInScreenState extends State<DineInScreen>
         businessId: resolvedBizId,
       );
       if (!mounted || _cartTable?.id != table.id) return;
+      if (_kitchenInInFlightTableId == table.id) return;
       final latestOrder = latestRes['order'] is Map
           ? Map<String, dynamic>.from(latestRes['order'] as Map)
           : null;
       if (latestOrder == null) return;
+
+      final myTermId = TerminalService.instance.current?.id;
+      final lastTermId = latestOrder['last_terminal_id'] != null
+          ? AppConstants.parseInt(latestOrder['last_terminal_id'])
+          : null;
+      if (myTermId != null && lastTermId != null && lastTermId == myTermId) {
+        return;
+      }
+
+      final latestOrderId = AppConstants.parseInt(latestOrder['id']);
+      final latestRev = AppConstants.parseInt(latestOrder['revision_number'], 1);
+      final isSameSharedOrder = _cartState.activeOrderId != null &&
+          _cartState.activeOrderId! > 0 &&
+          latestOrderId == _cartState.activeOrderId;
+      if (isSameSharedOrder && latestRev <= _cartState.expectedRevisionNumber) {
+        return;
+      }
 
       final orderNum = latestOrder['order_number']?.toString() ??
           (event.orderNumber.isNotEmpty
@@ -745,10 +783,12 @@ class _DineInScreenState extends State<DineInScreen>
       final terminalName = latestOrder['last_terminal_name']?.toString() ??
           latestOrder['terminal_name']?.toString() ??
           'another terminal';
+      final tableLabel = _formatTableLabel(table.tableName);
       setState(() {
         _cartState.remoteConflictOrder = latestOrder;
-        _cartState.remoteConflictMessage =
-            'Table ${table.tableName} is occupied by $terminalName (Order #$orderNum).';
+        _cartState.remoteConflictMessage = isSameSharedOrder
+            ? '$tableLabel order #$orderNum was updated by $terminalName. Refresh or add your items.'
+            : '$tableLabel is occupied by $terminalName (Order #$orderNum).';
       });
     } catch (e) {
       debugPrint('_captureRemoteTableConflict warning: $e');
@@ -2791,43 +2831,50 @@ class _DineInScreenState extends State<DineInScreen>
         }
 
         final itemsPayload = _currentCart.map((i) => i.toOrderItem()).toList();
-
-        final res = await OrderService.instance.placeOrder(
-          items: itemsPayload,
-          subtotal: _subtotal,
-          discountType: cartState.discountType,
-          discountValue: cartState.discountValue,
-          discountAmount: _discountAmount,
-          taxPercentage: _pricing.taxPercentage,
-          taxAmount: _taxAmount,
-          taxGroupId: _pricing.taxGroupId,
-          taxGroupName: _pricing.taxGroupName,
-          taxBreakdown: _pricing.taxBreakdown,
-          itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
-          productBasedTaxEnabled: _productBasedTaxEnabled,
-          grandTotal: _grandTotal,
-          orderStatus: OrderService.statusKitchenIn,
-          orderType: OrderService.typeDineIn,
-          floorId: table.floorId,
-          floorName: table.floorName,
-          tableId: table.id,
-          tableName: table.tableName,
-          pax: cartState.pax ?? 1,
-          customerId: cartState.customerId,
-          customerName: cartState.customerName,
-          customerPhone: cartState.customerPhone,
-          couponId: cartState.appliedCoupons.isNotEmpty &&
-                  cartState.appliedCoupons.first.id > 0
-              ? cartState.appliedCoupons.first.id
-              : null,
-          couponCode: cartState.appliedCoupons.isNotEmpty
-              ? cartState.appliedCoupons.first.couponCode
-              : null,
-          coupons:
-              cartState.appliedCoupons.isNotEmpty ? cartState.appliedCoupons : null,
-          expectedOrderId: cartState.expectedOrderId,
-          expectedRevisionNumber: cartState.expectedRevisionNumber,
-        );
+        _kitchenInInFlightTableId = table.id;
+        Map<String, dynamic> res;
+        try {
+          res = await OrderService.instance.placeOrder(
+            items: itemsPayload,
+            subtotal: _subtotal,
+            discountType: cartState.discountType,
+            discountValue: cartState.discountValue,
+            discountAmount: _discountAmount,
+            taxPercentage: _pricing.taxPercentage,
+            taxAmount: _taxAmount,
+            taxGroupId: _pricing.taxGroupId,
+            taxGroupName: _pricing.taxGroupName,
+            taxBreakdown: _pricing.taxBreakdown,
+            itemTaxBreakdowns: _pricing.itemTaxBreakdowns,
+            productBasedTaxEnabled: _productBasedTaxEnabled,
+            grandTotal: _grandTotal,
+            orderStatus: OrderService.statusKitchenIn,
+            orderType: OrderService.typeDineIn,
+            floorId: table.floorId,
+            floorName: table.floorName,
+            tableId: table.id,
+            tableName: table.tableName,
+            pax: cartState.pax ?? 1,
+            customerId: cartState.customerId,
+            customerName: cartState.customerName,
+            customerPhone: cartState.customerPhone,
+            couponId: cartState.appliedCoupons.isNotEmpty &&
+                    cartState.appliedCoupons.first.id > 0
+                ? cartState.appliedCoupons.first.id
+                : null,
+            couponCode: cartState.appliedCoupons.isNotEmpty
+                ? cartState.appliedCoupons.first.couponCode
+                : null,
+            coupons:
+                cartState.appliedCoupons.isNotEmpty ? cartState.appliedCoupons : null,
+            expectedOrderId: cartState.expectedOrderId,
+            expectedRevisionNumber: cartState.expectedRevisionNumber,
+          );
+        } finally {
+          if (_kitchenInInFlightTableId == table.id) {
+            _kitchenInInFlightTableId = null;
+          }
+        }
 
         if (res['success'] == true) {
           cartState.serverHadCoupon = cartState.appliedCoupons.isNotEmpty;
@@ -2947,8 +2994,18 @@ class _DineInScreenState extends State<DineInScreen>
             final conflictOrder = res['current_order'] is Map
                 ? Map<String, dynamic>.from(res['current_order'] as Map)
                 : null;
-            final conflictMsg = res['message']?.toString() ??
-                'This table was updated by another terminal.';
+            final conflictOrdId = AppConstants.parseInt(conflictOrder?['id']);
+            final isSameSharedOrder = cartState.activeOrderId != null &&
+                cartState.activeOrderId! > 0 &&
+                conflictOrdId == cartState.activeOrderId;
+            final orderNum = conflictOrder?['order_number']?.toString() ??
+                cartState.activeOrderNumber ??
+                '';
+            final tableLabel = _formatTableLabel(table.tableName);
+            final conflictMsg = isSameSharedOrder
+                ? '$tableLabel order${orderNum.isNotEmpty ? ' #$orderNum' : ''} was updated by another terminal.'
+                : (res['message']?.toString() ??
+                    '$tableLabel was updated by another terminal.');
             if (mounted) {
               setState(() {
                 cartState.remoteConflictOrder = conflictOrder;

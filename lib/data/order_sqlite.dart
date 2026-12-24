@@ -475,9 +475,23 @@ class OrderSqlite {
   }
 
   /// Saves or updates an order in the local SQLite database.
-  Future<void> saveOrderFromMap(Map<String, dynamic> raw) async {
+  Future<void> saveOrderFromMap(
+    Map<String, dynamic> raw, {
+    bool forceOverwriteUnsynced = false,
+  }) async {
     final orderId = AppConstants.parseInt(raw['id'] ?? raw['order_id']);
     if (orderId == 0) return;
+
+    final incomingSyncStatus = raw['sync_status']?.toString() ?? 'synced';
+    // Never silently clobber unsynced local offline edits with a stale server
+    // snapshot fetched while switching terminals or refreshing floor tables.
+    if (!forceOverwriteUnsynced && incomingSyncStatus == 'synced') {
+      final memExisting = _memoryOrders[orderId];
+      if (memExisting != null &&
+          (memExisting['sync_status']?.toString() ?? 'synced') != 'synced') {
+        return;
+      }
+    }
 
     final rawPax = raw['pax'];
     final int pax = rawPax is int
@@ -581,6 +595,20 @@ class OrderSqlite {
       };
 
       await db.transaction((txn) async {
+        if (!forceOverwriteUnsynced && incomingSyncStatus == 'synced') {
+          final existingRows = await txn.query(
+            'orders',
+            columns: const ['sync_status'],
+            where: 'id = ?',
+            whereArgs: [orderId],
+            limit: 1,
+          );
+          if (existingRows.isNotEmpty &&
+              (existingRows.first['sync_status']?.toString() ?? 'synced') !=
+                  'synced') {
+            return;
+          }
+        }
         await txn.insert('orders', row, conflictAlgorithm: ConflictAlgorithm.replace);
         await _saveNormalizedOrderGraph(txn, orderId, locId, normalized);
         if (orderId > 0) {
@@ -1154,6 +1182,24 @@ class OrderSqlite {
     out['pax'] = (row['pax'] as int?) ?? out['pax'] ?? 1;
     out['revision_number'] = (row['revision_number'] as int?) ?? out['revision_number'] ?? 1;
     out['sync_status'] = row['sync_status'] ?? out['sync_status'] ?? 'synced';
+    if (row['server_order_id'] != null) {
+      out['server_order_id'] = row['server_order_id'];
+    }
+    if (row['base_items_snapshot'] is String &&
+        (row['base_items_snapshot'] as String).isNotEmpty &&
+        out['base_items'] == null) {
+      try {
+        out['base_items'] = jsonDecode(row['base_items_snapshot'] as String);
+      } catch (_) {}
+    }
+    if (row['offline_added_items'] is String &&
+        (row['offline_added_items'] as String).isNotEmpty &&
+        out['offline_added_items'] == null) {
+      try {
+        out['offline_added_items'] =
+            jsonDecode(row['offline_added_items'] as String);
+      } catch (_) {}
+    }
     if (row['user_id'] != null) out['user_id'] = row['user_id'];
     if (row['username'] != null) out['username'] = row['username'];
     if (row['waiter_name'] != null) out['waiter_name'] = row['waiter_name'];
@@ -1854,7 +1900,7 @@ class OrderSqlite {
           (enriched['business_id']?.toString().trim().isEmpty ?? true)) {
         enriched['business_id'] = businessId.trim();
       }
-      await saveOrderFromMap(enriched);
+      await saveOrderFromMap(enriched, forceOverwriteUnsynced: true);
     }
 
     await refreshAppModeQueueCounts(businessId: businessId);
