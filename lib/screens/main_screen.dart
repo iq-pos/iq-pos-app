@@ -190,36 +190,12 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _handleCloseSale() async {
     final terminal = TerminalService.instance.current;
     if (terminal == null || !terminal.isPrimary) {
-      showDialog(
+      await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706)),
-              const SizedBox(width: 10),
-              Text(
-                'Close Sale Restricted',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ],
-          ),
-          content: Text(
-            'Close Sale can only be performed from the Primary Terminal, which owns the physical cash drawer.',
-            style: GoogleFonts.inter(fontSize: 13.5),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppConstants.posGreen,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('OK'),
-            ),
-          ],
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.48),
+        builder: (ctx) => CloseSaleRestrictedDialog(
+          terminalName: terminal?.terminalName,
         ),
       );
       return;
@@ -463,6 +439,207 @@ class _MainScreenState extends State<MainScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Clean restriction dialog shown when a non-primary terminal tries to
+/// perform Close Sale.
+class CloseSaleRestrictedDialog extends StatelessWidget {
+  final String? terminalName;
+
+  const CloseSaleRestrictedDialog({super.key, this.terminalName});
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedName = terminalName?.trim() ?? '';
+    final terminalBadge =
+        trimmedName.isNotEmpty ? 'Sub-Terminal · $trimmedName' : 'Sub-Terminal';
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Stack(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Subtle amber accent bar matching the app's restriction cards
+                Container(
+                  height: 4,
+                  color: const Color(0xFFF59E0B),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFFDE68A),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 32,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppConstants.posBorderMedium,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.desktop_windows_rounded,
+                              size: 13.5,
+                              color: AppConstants.posTextMedium,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                terminalBadge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConstants.posTextDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Close Sale Restricted',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.posTextDark,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Close Sale can only be performed from the Primary Terminal, which owns the physical cash drawer.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w400,
+                          color: AppConstants.posTextMedium,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 17,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Please switch to the Primary Terminal to count the cash drawer and close the current shift.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF92400E),
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppConstants.posGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            'OK',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: AppConstants.posTextMedium,
+                ),
+                splashRadius: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

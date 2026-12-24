@@ -54,42 +54,130 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     'cancelled': 0,
   };
 
-  // Pagination state (40 orders per page)
+  // Infinite scroll pagination state (20 orders per batch)
+  static const int _pageSize = 20;
+  final ScrollController _scrollController = ScrollController();
   int _currentPage = 1;
-  int _totalPages  = 1;
-  static const int _pageSize = 40;
+  bool _hasMore = true;
+  bool _isLoadingMore = false;
+  int _totalOrders = 0;
+  String? _loadMoreError;
+  int _loadGeneration = 0;
+  final Set<String> _seenOrderKeys = <String>{};
 
   @override
   void initState() {
     super.initState();
-    _fetchData();
+    _scrollController.addListener(_onScroll);
+    _fetchData(reset: true);
   }
 
-  Future<void> _fetchData({int? page}) async {
-    final pageToLoad = page ?? _currentPage;
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_isLoading || _isLoadingMore || !_hasMore || _loadMoreError != null) {
+      return;
+    }
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreOrders();
+    }
+  }
+
+  String _orderUniqueKey(dynamic raw) {
+    if (raw is Map) {
+      final rawId = raw['id'];
+      if (rawId != null && '$rawId'.isNotEmpty && AppConstants.parseInt(rawId) != 0) {
+        return 'id:${AppConstants.parseInt(rawId)}';
+      }
+      final orderNum = raw['order_number']?.toString().trim() ?? '';
+      if (orderNum.isNotEmpty) {
+        return 'num:$orderNum';
+      }
+    }
+    return 'obj:${identityHashCode(raw)}';
+  }
+
+  String _currentStatusQuery() {
+    if (_selectedStatusFilter == 'Completed') return OrderService.statusCompleted;
+    if (_selectedStatusFilter == 'Pending') return OrderService.statusPending;
+    if (_selectedStatusFilter == 'Canceled') return OrderService.statusCancelled;
+    return '';
+  }
+
+  bool _computeHasMore({
+    required int pageLoaded,
+    required int rawBatchLength,
+    required int addedCount,
+    required Map<String, dynamic> ordersRes,
+  }) {
+    if (rawBatchLength < _pageSize) return false;
+    final pagination = ordersRes['pagination'];
+    final paginationMap =
+        pagination is Map<String, dynamic> ? pagination : null;
+    if (paginationMap != null && paginationMap['totalPages'] != null) {
+      final totalPages = AppConstants.parseInt(paginationMap['totalPages'], 1);
+      return pageLoaded < totalPages;
+    }
+    final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+    if (rawTotal != null) {
+      final total = AppConstants.parseInt(rawTotal, 0);
+      return pageLoaded * _pageSize < total;
+    }
+    // Guard against endless loops if an endpoint omits totals and repeats rows.
+    if (addedCount == 0) return false;
+    return true;
+  }
+
+  Future<void> _fetchData({bool reset = true}) async {
+    final gen = ++_loadGeneration;
+    if (reset) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+      setState(() {
+        _isLoading = true;
+        _isLoadingMore = false;
+        _loadMoreError = null;
+        _currentPage = 1;
+        _hasMore = true;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
+        _isLoadingMore = false;
+        _loadMoreError = null;
+      });
+    }
 
     // Format dates for API query (yyyy-MM-dd)
     final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
-    final endStr   = _endDate != null   ? _formatDateYMD(_endDate!)   : '';
+    final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
+    final statusQuery = _currentStatusQuery();
 
-    // Map status filter to backend query
-    String statusQuery = '';
-    if (_selectedStatusFilter == 'Completed') statusQuery = OrderService.statusCompleted;
-    if (_selectedStatusFilter == 'Pending')   statusQuery = OrderService.statusPending;
-    if (_selectedStatusFilter == 'Canceled')  statusQuery = OrderService.statusCancelled;
+    // Fetch stats + first batch of orders in parallel
+    final results = await Future.wait([
+      OrderService.instance.getOrderStats(),
+      OrderService.instance.getOrders(
+        page: 1,
+        limit: _pageSize,
+        status: statusQuery,
+        startDate: startStr,
+        endDate: endStr,
+      ),
+    ]);
 
-    // Fetch stats + orders in parallel
-    final statsRes  = await OrderService.instance.getOrderStats();
-    final ordersRes = await OrderService.instance.getOrders(
-      page:      pageToLoad,
-      limit:     _pageSize,
-      status:    statusQuery,
-      startDate: startStr,
-      endDate:   endStr,
-    );
+    if (!mounted || gen != _loadGeneration) return;
 
-    if (!mounted) return;
+    final statsRes = results[0];
+    final ordersRes = results[1];
 
     setState(() {
       if (statsRes['success'] == true && statsRes['stats'] != null) {
@@ -97,27 +185,115 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       }
 
       if (ordersRes['success'] == true) {
-        _orders      = ordersRes['orders'] as List<dynamic>? ?? [];
-        final pagination = ordersRes['pagination'] as Map<String, dynamic>? ?? {};
-        _currentPage = AppConstants.parseInt(pagination['page'], pageToLoad);
-        _totalPages  = AppConstants.parseInt(pagination['totalPages'], 1);
+        final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
+        _seenOrderKeys.clear();
+        final deduped = <dynamic>[];
+        for (final ord in rawOrders) {
+          final key = _orderUniqueKey(ord);
+          if (_seenOrderKeys.add(key)) {
+            deduped.add(ord);
+          }
+        }
+        _orders = deduped;
+        final pagination = ordersRes['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        _currentPage = AppConstants.parseInt(paginationMap?['page'], 1);
+        final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+        _totalOrders = rawTotal != null
+            ? AppConstants.parseInt(rawTotal, deduped.length)
+            : deduped.length;
+        _hasMore = _computeHasMore(
+          pageLoaded: _currentPage,
+          rawBatchLength: rawOrders.length,
+          addedCount: deduped.length,
+          ordersRes: ordersRes,
+        );
+      } else if (reset) {
+        _orders = [];
+        _seenOrderKeys.clear();
+        _totalOrders = 0;
+        _hasMore = false;
       }
 
       _isLoading = false;
     });
   }
 
+  Future<void> _loadMoreOrders() async {
+    if (_isLoading || _isLoadingMore || !_hasMore) return;
+
+    final gen = _loadGeneration;
+    final nextPage = _currentPage + 1;
+    final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
+    final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
+    final statusQuery = _currentStatusQuery();
+
+    setState(() {
+      _isLoadingMore = true;
+      _loadMoreError = null;
+    });
+
+    final ordersRes = await OrderService.instance.getOrders(
+      page: nextPage,
+      limit: _pageSize,
+      status: statusQuery,
+      startDate: startStr,
+      endDate: endStr,
+    );
+
+    if (!mounted || gen != _loadGeneration) return;
+
+    setState(() {
+      if (ordersRes['success'] == true) {
+        final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
+        final added = <dynamic>[];
+        for (final ord in rawOrders) {
+          final key = _orderUniqueKey(ord);
+          if (_seenOrderKeys.add(key)) {
+            added.add(ord);
+          }
+        }
+        if (added.isNotEmpty) {
+          _orders = [..._orders, ...added];
+        }
+        final pagination = ordersRes['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        _currentPage = AppConstants.parseInt(paginationMap?['page'], nextPage);
+        final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+        if (rawTotal != null) {
+          _totalOrders = AppConstants.parseInt(rawTotal, _orders.length);
+        } else if (_orders.length > _totalOrders) {
+          _totalOrders = _orders.length;
+        }
+        _hasMore = _computeHasMore(
+          pageLoaded: _currentPage,
+          rawBatchLength: rawOrders.length,
+          addedCount: added.length,
+          ordersRes: ordersRes,
+        );
+        _loadMoreError = null;
+      } else {
+        _loadMoreError =
+            ordersRes['message']?.toString() ?? 'Failed to load more orders';
+      }
+
+      _isLoadingMore = false;
+    });
+  }
+
   void _applyFilter() {
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
   void _clearFilter() {
     setState(() {
       _selectedStatusFilter = 'All';
       _startDate = null;
-      _endDate   = null;
+      _endDate = null;
     });
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
   // ── DATE RANGE ────────────────────────────────────────────────
@@ -151,7 +327,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       _startDate = picked.start;
       _endDate = picked.end;
     });
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
   // ── DELETE CANCELED ORDERS ────────────────────────────────────
@@ -200,7 +376,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
       if (res['success'] == true) {
         _showSnackBar(res['message'] ?? 'Canceled orders deleted successfully.');
-        _fetchData(page: 1);
+        _fetchData(reset: true);
       } else {
         _showSnackBar(res['message'] ?? 'Failed to delete canceled orders', isError: true);
       }
@@ -1310,23 +1486,33 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         Expanded(
           child: Container(
             color: AppConstants.posBackground,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Summary Cards
-                  _buildSummaryCards(),
-                  const SizedBox(height: 20),
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 1. Summary Cards
+                        _buildSummaryCards(),
+                        const SizedBox(height: 20),
 
-                  // 2. Filter Bar Box
-                  _buildFilterBox(),
-                  const SizedBox(height: 20),
+                        // 2. Filter Bar Box
+                        _buildFilterBox(),
+                        const SizedBox(height: 20),
+                      ],
+                    ),
+                  ),
+                ),
 
-                  // 3. Orders Data Table
-                  _buildOrdersTableBox(),
-                ],
-              ),
+                // 3. Orders Data Table (lazy-built slivers for smooth infinite scroll)
+                ..._buildOrdersTableSlivers(),
+
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
             ),
           ),
         ),
@@ -1401,7 +1587,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return GestureDetector(
       onTap: () {
         setState(() => _selectedStatusFilter = statusKey);
-        _fetchData(page: 1);
+        _fetchData(reset: true);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -1573,7 +1759,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           ],
           onChanged: (val) {
             setState(() => _selectedStatusFilter = val);
-            _fetchData(page: 1);
+            _fetchData(reset: true);
           },
         ),
       ],
@@ -1630,39 +1816,118 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   // ══════════════════════════════════════════════════
-  //  3. ORDERS DATA TABLE
+  //  3. ORDERS DATA TABLE (INFINITE SCROLL)
   // ══════════════════════════════════════════════════
 
-  Widget _buildOrdersTableBox() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Table Data or Loading
-          _isLoading
-              ? const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator(color: AppConstants.posGreen)),
-                )
-              : _orders.isEmpty
-                  ? _buildEmptyTableState()
-                  : _buildDataTable(),
+  List<Widget> _buildOrdersTableSlivers() {
+    const borderSide = BorderSide(color: Color(0xFFE5E7EB));
 
-          // Pagination Bar (at bottom)
-          if (!_isLoading && _orders.isNotEmpty) ...[
-            const Divider(height: 1, color: Color(0xFFF0F0F0)),
-            _buildPaginationBar(),
-          ],
-        ],
+    if (_isLoading || _orders.isEmpty) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverToBoxAdapter(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: _isLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppConstants.posGreen,
+                        ),
+                      ),
+                    )
+                  : _buildEmptyTableState(),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      // Rounded table card header
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+              border: Border.fromBorderSide(borderSide),
+            ),
+            child: Row(
+              children: [
+                _headerCell('ORDER ID', flex: 2),
+                _headerCell('DATE & TIME', flex: 3),
+                _headerCell('TABLE/CUSTOMER', flex: 2),
+                _headerCell('TYPE', flex: 2),
+                _headerCell('COUPON / DISCOUNT', flex: 3),
+                _headerCell('STATUS', flex: 3),
+                _headerCell('NET AMOUNT', flex: 2, alignRight: true),
+              ],
+            ),
+          ),
+        ),
       ),
-    );
+
+      // Lazily built order rows
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, i) {
+              final ord = _orders[i] as Map<String, dynamic>;
+              final isLast = i == _orders.length - 1;
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    left: borderSide,
+                    right: borderSide,
+                    bottom: isLast
+                        ? BorderSide.none
+                        : const BorderSide(color: Color(0xFFF8F8F8)),
+                  ),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: _buildOrderRow(ord),
+                ),
+              );
+            },
+            childCount: _orders.length,
+          ),
+        ),
+      ),
+
+      // Rounded table card footer (infinite scroll loader / retry / end marker)
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
+              border: Border.fromBorderSide(borderSide),
+            ),
+            child: _buildInfiniteScrollFooter(),
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildEmptyTableState() {
@@ -1679,42 +1944,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildDataTable() {
-    return Column(
-      children: [
-        // Table Header Row
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-          ),
-          child: Row(
-            children: [
-              _headerCell('ORDER ID', flex: 2),
-              _headerCell('DATE & TIME', flex: 3),
-              _headerCell('TABLE/CUSTOMER', flex: 2),
-              _headerCell('TYPE', flex: 2),
-              _headerCell('COUPON / DISCOUNT', flex: 3),
-              _headerCell('STATUS', flex: 3),
-              _headerCell('NET AMOUNT', flex: 2, alignRight: true),
-            ],
-          ),
-        ),
-        const Divider(height: 1, color: Color(0xFFF0F0F0)),
-
-        // Data Rows
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _orders.length,
-          separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF8F8F8)),
-          itemBuilder: (_, i) => _buildOrderRow(_orders[i] as Map<String, dynamic>),
-        ),
-      ],
     );
   }
 
@@ -2036,93 +2265,93 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   // ══════════════════════════════════════════════════
-  //  4. PAGINATION BAR
+  //  4. INFINITE SCROLL FOOTER
   // ══════════════════════════════════════════════════
 
-  Widget _buildPaginationBar() {
+  Widget _buildInfiniteScrollFooter() {
+    if (_isLoadingMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: AppConstants.posGreen,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Loading more orders...',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppConstants.posTextMedium,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_loadMoreError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 16,
+              color: AppConstants.posRed,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                _loadMoreError!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: AppConstants.posRed,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            TextButton.icon(
+              onPressed: _loadMoreOrders,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('Retry'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppConstants.posGreenDark,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final footerLabel = _hasMore
+        ? (_totalOrders > _orders.length
+            ? 'Showing ${_formatNumber(_orders.length)} of ${_formatNumber(_totalOrders)} orders — scroll to load more'
+            : 'Showing ${_formatNumber(_orders.length)} orders — scroll to load more')
+        : 'All ${_formatNumber(_orders.length)} orders loaded';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Previous Page Button
-          IconButton(
-            onPressed: _currentPage > 1 ? () => _fetchData(page: _currentPage - 1) : null,
-            icon: Icon(Icons.chevron_left_rounded, color: _currentPage > 1 ? AppConstants.posTextDark : AppConstants.posTextLight),
-          ),
-          const SizedBox(width: 8),
-
-          // Page Number Buttons
-          ..._buildPageNumbers(),
-
-          const SizedBox(width: 8),
-          // Next Page Button
-          IconButton(
-            onPressed: _currentPage < _totalPages ? () => _fetchData(page: _currentPage + 1) : null,
-            icon: Icon(Icons.chevron_right_rounded, color: _currentPage < _totalPages ? AppConstants.posTextDark : AppConstants.posTextLight),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildPageNumbers() {
-    final List<Widget> pages = [];
-    const maxShown = 5;
-
-    int start = (_currentPage - 2).clamp(1, _totalPages);
-    int end   = (start + maxShown - 1).clamp(1, _totalPages);
-    if (end - start < maxShown - 1) {
-      start = (end - maxShown + 1).clamp(1, _totalPages);
-    }
-
-    if (start > 1) {
-      pages.add(_pageChip(1));
-      if (start > 2) pages.add(_ellipsisChip());
-    }
-
-    for (int i = start; i <= end; i++) {
-      pages.add(_pageChip(i));
-    }
-
-    if (end < _totalPages) {
-      if (end < _totalPages - 1) pages.add(_ellipsisChip());
-      pages.add(_pageChip(_totalPages));
-    }
-
-    return pages;
-  }
-
-  Widget _pageChip(int pageNum) {
-    final isSelected = pageNum == _currentPage;
-    return GestureDetector(
-      onTap: () => _fetchData(page: pageNum),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        width: 34, height: 34,
-        decoration: BoxDecoration(
-          color: isSelected ? AppConstants.posGreen : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(
-          child: Text(
-            '$pageNum',
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? Colors.white : AppConstants.posTextDark,
-            ),
+      child: Center(
+        child: Text(
+          footerLabel,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppConstants.posTextLight,
           ),
         ),
       ),
-    );
-  }
-
-  Widget _ellipsisChip() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text('...', style: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 13)),
     );
   }
 }

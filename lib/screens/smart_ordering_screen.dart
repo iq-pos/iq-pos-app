@@ -54,25 +54,45 @@ class SmartOrderingScreen extends StatefulWidget {
 class SmartOrderingScreenState extends State<SmartOrderingScreen> {
   SmartOrderTab _selectedTab = SmartOrderTab.ongoing;
 
+  static const int _pageSize = 20;
+
   /// Public method to trigger refresh for the current Smart Ordering tab
   void refreshOrders() {
     _fetchCurrentShift();
     if (_selectedTab == SmartOrderTab.ongoing) {
-      _fetchOngoingOrders(showSpinner: true);
+      _fetchOngoingOrders(showSpinner: true, reset: true);
     } else {
-      _fetchCompletedOrders(showSpinner: true);
+      _fetchCompletedOrders(showSpinner: true, reset: true);
     }
   }
 
-  // Ongoing orders state
+  // Ongoing orders state (independent infinite scrolling)
+  final ScrollController _ongoingScrollController = ScrollController();
   bool _isLoadingOngoing = true;
-  List<dynamic> _ongoingOrders = [];
+  bool _isLoadingMoreOngoing = false;
+  bool _hasMoreOngoing = true;
+  int _ongoingPage = 1;
+  int _ongoingTotal = 0;
   String? _ongoingError;
+  String? _ongoingLoadMoreError;
+  String _ongoingBusinessId = '';
+  List<dynamic> _ongoingOrders = [];
+  final Set<String> _seenOngoingKeys = <String>{};
 
-  // Completed orders state
+  // Completed orders state (independent infinite scrolling)
+  final ScrollController _completedScrollController = ScrollController();
   bool _isLoadingCompleted = false;
-  List<dynamic> _completedOrders = [];
+  bool _isLoadingMoreCompleted = false;
+  bool _hasMoreCompleted = true;
+  int _completedPage = 1;
+  int _completedTotal = 0;
   String? _completedError;
+  String? _completedLoadMoreError;
+  String _completedBusinessId = '';
+  String _completedStartTime = '';
+  String _completedEndTime = '';
+  List<dynamic> _completedOrders = [];
+  final Set<String> _seenCompletedKeys = <String>{};
   CashShiftModel? _currentShift;
 
   /// Expanded item list tracking by order ID
@@ -94,6 +114,8 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
   @override
   void initState() {
     super.initState();
+    _ongoingScrollController.addListener(_onOngoingScroll);
+    _completedScrollController.addListener(_onCompletedScroll);
     _initData();
 
     // Listen on unified order stream (debounced) filtered to Smart Ordering events.
@@ -106,17 +128,116 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
 
   @override
   void dispose() {
+    _ongoingScrollController.removeListener(_onOngoingScroll);
+    _ongoingScrollController.dispose();
+    _completedScrollController.removeListener(_onCompletedScroll);
+    _completedScrollController.dispose();
     _refreshDebounce?.cancel();
     _orderChangedSub?.cancel();
     _reconnectedSub?.cancel();
     super.dispose();
   }
 
+  void _onOngoingScroll() {
+    if (!_ongoingScrollController.hasClients) return;
+    if (_isLoadingOngoing ||
+        _isLoadingMoreOngoing ||
+        !_hasMoreOngoing ||
+        _ongoingLoadMoreError != null) {
+      return;
+    }
+    final position = _ongoingScrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreOngoingOrders();
+    }
+  }
+
+  void _onCompletedScroll() {
+    if (!_completedScrollController.hasClients) return;
+    if (_isLoadingCompleted ||
+        _isLoadingMoreCompleted ||
+        !_hasMoreCompleted ||
+        _completedLoadMoreError != null) {
+      return;
+    }
+    final position = _completedScrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreCompletedOrders();
+    }
+  }
+
+  String _orderUniqueKey(dynamic raw) {
+    if (raw is Map) {
+      final rawId = raw['id'];
+      if (rawId != null && '$rawId'.isNotEmpty && AppConstants.parseInt(rawId) != 0) {
+        return 'id:${AppConstants.parseInt(rawId)}';
+      }
+      final orderNum = raw['order_number']?.toString().trim() ?? '';
+      if (orderNum.isNotEmpty) {
+        return 'num:$orderNum';
+      }
+    }
+    return 'obj:${identityHashCode(raw)}';
+  }
+
+  void _sortNewestFirst(List<dynamic> list) {
+    list.sort((a, b) {
+      final aMap = a is Map ? a : const {};
+      final bMap = b is Map ? b : const {};
+      final aRaw = aMap['created_at']?.toString() ?? '';
+      final bRaw = bMap['created_at']?.toString() ?? '';
+      final aDt = DateTime.tryParse(aRaw);
+      final bDt = DateTime.tryParse(bRaw);
+      int cmp;
+      if (aDt != null && bDt != null) {
+        cmp = bDt.compareTo(aDt);
+      } else {
+        cmp = bRaw.compareTo(aRaw);
+      }
+      if (cmp != 0) return cmp;
+      return AppConstants.parseInt(bMap['id'])
+          .compareTo(AppConstants.parseInt(aMap['id']));
+    });
+  }
+
+  bool _computeHasMore({
+    required int pageLoaded,
+    required int rawBatchLength,
+    required int addedCount,
+    required Map<String, dynamic> res,
+  }) {
+    if (rawBatchLength < _pageSize) return false;
+    final pagination = res['pagination'];
+    final paginationMap =
+        pagination is Map<String, dynamic> ? pagination : null;
+    if (paginationMap != null && paginationMap['totalPages'] != null) {
+      final totalPages = AppConstants.parseInt(paginationMap['totalPages'], 1);
+      return pageLoaded < totalPages;
+    }
+    final rawTotal = paginationMap?['total'] ?? res['total'];
+    if (rawTotal != null) {
+      final total = AppConstants.parseInt(rawTotal, 0);
+      return pageLoaded * _pageSize < total;
+    }
+    // Guard against endless loops if an endpoint omits totals and repeats rows.
+    if (addedCount == 0) return false;
+    return true;
+  }
+
+  Future<String> _resolveBusinessId() async {
+    final user = await AuthService.instance.getStoredUser();
+    return (user?.businessId != null && user!.businessId.trim().isNotEmpty)
+        ? user.businessId.trim()
+        : await SettingsService.resolveCurrentBusinessId();
+  }
+
   Future<void> _initData() async {
     await _fetchCurrentShift();
-    await _fetchOngoingOrders(showSpinner: true);
+    await _fetchOngoingOrders(showSpinner: true, reset: true);
     if (_selectedTab == SmartOrderTab.completed) {
-      await _fetchCompletedOrders(showSpinner: true);
+      await _fetchCompletedOrders(showSpinner: true, reset: true);
     }
   }
 
@@ -139,9 +260,9 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
         return;
       }
       if (_selectedTab == SmartOrderTab.ongoing) {
-        _fetchOngoingOrders(showSpinner: false);
+        _fetchOngoingOrders(showSpinner: false, reset: _ongoingPage <= 1);
       } else {
-        _fetchCompletedOrders(showSpinner: false);
+        _fetchCompletedOrders(showSpinner: false, reset: _completedPage <= 1);
       }
     });
   }
@@ -150,9 +271,9 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     if (_completingIds.isNotEmpty || !_refreshQueued) return;
     _refreshQueued = false;
     if (_selectedTab == SmartOrderTab.ongoing) {
-      _fetchOngoingOrders(showSpinner: false);
+      _fetchOngoingOrders(showSpinner: false, reset: _ongoingPage <= 1);
     } else {
-      _fetchCompletedOrders(showSpinner: false);
+      _fetchCompletedOrders(showSpinner: false, reset: _completedPage <= 1);
     }
   }
 
@@ -169,38 +290,85 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
   //  1. ONGOING ORDERS FETCH & ACTIONS
   // ═════════════════════════════════════════════════════════════════════════
 
-  Future<void> _fetchOngoingOrders({bool showSpinner = true}) async {
+  Future<void> _fetchOngoingOrders({
+    bool showSpinner = true,
+    bool reset = true,
+  }) async {
     final requestSeq = ++_ongoingRequestSeq;
-    if (showSpinner) {
+    if (showSpinner || reset) {
+      if (reset && showSpinner && _ongoingScrollController.hasClients) {
+        _ongoingScrollController.jumpTo(0);
+      }
       setState(() {
-        _isLoadingOngoing = true;
+        if (showSpinner) _isLoadingOngoing = true;
+        if (reset) {
+          _isLoadingMoreOngoing = false;
+          _ongoingLoadMoreError = null;
+          _ongoingPage = 1;
+          _hasMoreOngoing = true;
+        }
         _ongoingError = null;
       });
     }
 
     try {
-      final user = await AuthService.instance.getStoredUser();
-      final businessId = (user?.businessId != null && user!.businessId.trim().isNotEmpty)
-          ? user.businessId.trim()
-          : await SettingsService.resolveCurrentBusinessId();
-
+      final businessId = await _resolveBusinessId();
       final res = await OrderService.instance.getOngoingSmartOrders(
         businessId: businessId,
+        page: 1,
+        limit: _pageSize,
       );
 
       if (!mounted || requestSeq != _ongoingRequestSeq) return;
 
       if (res['success'] == true) {
-        final list = (res['orders'] as List<dynamic>? ?? []);
-        // Sort newest first
-        list.sort((a, b) {
-          final aAt = (a as Map<String, dynamic>)['created_at'] as String? ?? '';
-          final bAt = (b as Map<String, dynamic>)['created_at'] as String? ?? '';
-          return bAt.compareTo(aAt);
-        });
+        final rawList = (res['orders'] as List<dynamic>? ?? []);
+        final pagination = res['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        final rawTotal = paginationMap?['total'] ?? res['total'];
 
         setState(() {
-          _ongoingOrders = list;
+          _ongoingBusinessId = businessId;
+          if (reset) {
+            _seenOngoingKeys.clear();
+            final deduped = <dynamic>[];
+            for (final ord in rawList) {
+              if (_seenOngoingKeys.add(_orderUniqueKey(ord))) {
+                deduped.add(ord);
+              }
+            }
+            _sortNewestFirst(deduped);
+            _ongoingOrders = deduped;
+            _ongoingPage = AppConstants.parseInt(paginationMap?['page'], 1);
+            _ongoingTotal = rawTotal != null
+                ? AppConstants.parseInt(rawTotal, deduped.length)
+                : deduped.length;
+            _hasMoreOngoing = _computeHasMore(
+              pageLoaded: _ongoingPage,
+              rawBatchLength: rawList.length,
+              addedCount: deduped.length,
+              res: res,
+            );
+          } else {
+            // Preserve already-loaded scroll pages during live socket updates.
+            final byKey = <String, dynamic>{
+              for (final ord in _ongoingOrders) _orderUniqueKey(ord): ord,
+            };
+            for (final ord in rawList) {
+              final key = _orderUniqueKey(ord);
+              byKey[key] = ord;
+              _seenOngoingKeys.add(key);
+            }
+            final merged = byKey.values.toList();
+            _sortNewestFirst(merged);
+            _ongoingOrders = merged;
+            if (rawTotal != null) {
+              _ongoingTotal = AppConstants.parseInt(rawTotal, merged.length);
+            } else if (merged.length > _ongoingTotal) {
+              _ongoingTotal = merged.length;
+            }
+          }
           _isLoadingOngoing = false;
           _ongoingError = null;
         });
@@ -222,6 +390,78 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
           _ongoingError = err['message']?.toString();
         });
       }
+    }
+  }
+
+  Future<void> _loadMoreOngoingOrders() async {
+    if (_isLoadingOngoing || _isLoadingMoreOngoing || !_hasMoreOngoing) return;
+
+    final requestSeq = _ongoingRequestSeq;
+    final nextPage = _ongoingPage + 1;
+
+    setState(() {
+      _isLoadingMoreOngoing = true;
+      _ongoingLoadMoreError = null;
+    });
+
+    try {
+      final businessId = _ongoingBusinessId.isNotEmpty
+          ? _ongoingBusinessId
+          : await _resolveBusinessId();
+      final res = await OrderService.instance.getOngoingSmartOrders(
+        businessId: businessId,
+        page: nextPage,
+        limit: _pageSize,
+      );
+
+      if (!mounted || requestSeq != _ongoingRequestSeq) return;
+
+      setState(() {
+        if (res['success'] == true) {
+          final rawList = (res['orders'] as List<dynamic>? ?? []);
+          final added = <dynamic>[];
+          for (final ord in rawList) {
+            if (_seenOngoingKeys.add(_orderUniqueKey(ord))) {
+              added.add(ord);
+            }
+          }
+          if (added.isNotEmpty) {
+            final combined = [..._ongoingOrders, ...added];
+            _sortNewestFirst(combined);
+            _ongoingOrders = combined;
+          }
+          final pagination = res['pagination'];
+          final paginationMap =
+              pagination is Map<String, dynamic> ? pagination : null;
+          _ongoingPage =
+              AppConstants.parseInt(paginationMap?['page'], nextPage);
+          final rawTotal = paginationMap?['total'] ?? res['total'];
+          if (rawTotal != null) {
+            _ongoingTotal = AppConstants.parseInt(rawTotal, _ongoingOrders.length);
+          } else if (_ongoingOrders.length > _ongoingTotal) {
+            _ongoingTotal = _ongoingOrders.length;
+          }
+          _hasMoreOngoing = _computeHasMore(
+            pageLoaded: _ongoingPage,
+            rawBatchLength: rawList.length,
+            addedCount: added.length,
+            res: res,
+          );
+          _ongoingLoadMoreError = null;
+        } else {
+          _ongoingLoadMoreError =
+              ApiErrorHelper.sanitizeFailureMessage(res['message']?.toString());
+        }
+        _isLoadingMoreOngoing = false;
+      });
+    } catch (e) {
+      if (!mounted || requestSeq != _ongoingRequestSeq) return;
+      final err = ApiErrorHelper.fromException(e);
+      setState(() {
+        _isLoadingMoreOngoing = false;
+        _ongoingLoadMoreError =
+            err['message']?.toString() ?? 'Failed to load more orders';
+      });
     }
   }
 
@@ -342,9 +582,14 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
       _showSnackBar('Order $orderNum completed successfully ($selectedPaymentMethod).');
       // Remove from ongoing orders
       setState(() {
+        final beforeLen = _ongoingOrders.length;
         _ongoingOrders.removeWhere(
           (o) => AppConstants.parseInt((o as Map<String, dynamic>)['id']) == orderId,
         );
+        _seenOngoingKeys.remove(_orderUniqueKey(order));
+        if (_ongoingOrders.length < beforeLen && _ongoingTotal > 0) {
+          _ongoingTotal--;
+        }
         _completingIds.remove(orderId);
         _expandedOrderIds.remove(orderId);
       });
@@ -369,21 +614,30 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     return '$y-$m-$d $h:$min:$s';
   }
 
-  Future<void> _fetchCompletedOrders({bool showSpinner = true}) async {
+  Future<void> _fetchCompletedOrders({
+    bool showSpinner = true,
+    bool reset = true,
+  }) async {
     final requestSeq = ++_completedRequestSeq;
-    if (showSpinner) {
+    if (showSpinner || reset) {
+      if (reset && showSpinner && _completedScrollController.hasClients) {
+        _completedScrollController.jumpTo(0);
+      }
       setState(() {
-        _isLoadingCompleted = true;
+        if (showSpinner) _isLoadingCompleted = true;
+        if (reset) {
+          _isLoadingMoreCompleted = false;
+          _completedLoadMoreError = null;
+          _completedPage = 1;
+          _hasMoreCompleted = true;
+        }
         _completedError = null;
       });
     }
 
     try {
       // 1. Business ID: Current logged-in business ID
-      final user = await AuthService.instance.getStoredUser();
-      final businessId = (user?.businessId != null && user!.businessId.trim().isNotEmpty)
-          ? user.businessId.trim()
-          : await SettingsService.resolveCurrentBusinessId();
+      final businessId = await _resolveBusinessId();
 
       // 2. Fetch current Cash Register shift
       final shift = await CashFloatService.instance.fetchCurrentShift();
@@ -409,20 +663,63 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
         businessId: businessId,
         startTime: startTimeStr,
         endTime: endTimeStr,
+        page: 1,
+        limit: _pageSize,
       );
 
       if (!mounted || requestSeq != _completedRequestSeq) return;
 
       if (res['success'] == true) {
-        final list = (res['orders'] as List<dynamic>? ?? []);
-        list.sort((a, b) {
-          final aAt = (a as Map<String, dynamic>)['created_at'] as String? ?? '';
-          final bAt = (b as Map<String, dynamic>)['created_at'] as String? ?? '';
-          return bAt.compareTo(aAt);
-        });
+        final rawList = (res['orders'] as List<dynamic>? ?? []);
+        final pagination = res['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        final rawTotal = paginationMap?['total'] ?? res['total'];
 
         setState(() {
-          _completedOrders = list;
+          _completedBusinessId = businessId;
+          _completedStartTime = startTimeStr;
+          _completedEndTime = endTimeStr;
+
+          if (reset) {
+            _seenCompletedKeys.clear();
+            final deduped = <dynamic>[];
+            for (final ord in rawList) {
+              if (_seenCompletedKeys.add(_orderUniqueKey(ord))) {
+                deduped.add(ord);
+              }
+            }
+            _sortNewestFirst(deduped);
+            _completedOrders = deduped;
+            _completedPage = AppConstants.parseInt(paginationMap?['page'], 1);
+            _completedTotal = rawTotal != null
+                ? AppConstants.parseInt(rawTotal, deduped.length)
+                : deduped.length;
+            _hasMoreCompleted = _computeHasMore(
+              pageLoaded: _completedPage,
+              rawBatchLength: rawList.length,
+              addedCount: deduped.length,
+              res: res,
+            );
+          } else {
+            // Preserve already-loaded scroll pages during live socket updates.
+            final byKey = <String, dynamic>{
+              for (final ord in _completedOrders) _orderUniqueKey(ord): ord,
+            };
+            for (final ord in rawList) {
+              final key = _orderUniqueKey(ord);
+              byKey[key] = ord;
+              _seenCompletedKeys.add(key);
+            }
+            final merged = byKey.values.toList();
+            _sortNewestFirst(merged);
+            _completedOrders = merged;
+            if (rawTotal != null) {
+              _completedTotal = AppConstants.parseInt(rawTotal, merged.length);
+            } else if (merged.length > _completedTotal) {
+              _completedTotal = merged.length;
+            }
+          }
           _isLoadingCompleted = false;
           _completedError = null;
         });
@@ -442,6 +739,86 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
       setState(() {
         _isLoadingCompleted = false;
         _completedError = err['message']?.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMoreCompletedOrders() async {
+    if (_isLoadingCompleted || _isLoadingMoreCompleted || !_hasMoreCompleted) {
+      return;
+    }
+
+    final requestSeq = _completedRequestSeq;
+    final nextPage = _completedPage + 1;
+
+    setState(() {
+      _isLoadingMoreCompleted = true;
+      _completedLoadMoreError = null;
+    });
+
+    try {
+      final businessId = _completedBusinessId.isNotEmpty
+          ? _completedBusinessId
+          : await _resolveBusinessId();
+      final startTimeStr = _completedStartTime;
+      final endTimeStr = _completedEndTime;
+
+      final res = await OrderService.instance.getCompletedSmartOrders(
+        businessId: businessId,
+        startTime: startTimeStr,
+        endTime: endTimeStr,
+        page: nextPage,
+        limit: _pageSize,
+      );
+
+      if (!mounted || requestSeq != _completedRequestSeq) return;
+
+      setState(() {
+        if (res['success'] == true) {
+          final rawList = (res['orders'] as List<dynamic>? ?? []);
+          final added = <dynamic>[];
+          for (final ord in rawList) {
+            if (_seenCompletedKeys.add(_orderUniqueKey(ord))) {
+              added.add(ord);
+            }
+          }
+          if (added.isNotEmpty) {
+            final combined = [..._completedOrders, ...added];
+            _sortNewestFirst(combined);
+            _completedOrders = combined;
+          }
+          final pagination = res['pagination'];
+          final paginationMap =
+              pagination is Map<String, dynamic> ? pagination : null;
+          _completedPage =
+              AppConstants.parseInt(paginationMap?['page'], nextPage);
+          final rawTotal = paginationMap?['total'] ?? res['total'];
+          if (rawTotal != null) {
+            _completedTotal =
+                AppConstants.parseInt(rawTotal, _completedOrders.length);
+          } else if (_completedOrders.length > _completedTotal) {
+            _completedTotal = _completedOrders.length;
+          }
+          _hasMoreCompleted = _computeHasMore(
+            pageLoaded: _completedPage,
+            rawBatchLength: rawList.length,
+            addedCount: added.length,
+            res: res,
+          );
+          _completedLoadMoreError = null;
+        } else {
+          _completedLoadMoreError =
+              ApiErrorHelper.sanitizeFailureMessage(res['message']?.toString());
+        }
+        _isLoadingMoreCompleted = false;
+      });
+    } catch (e) {
+      if (!mounted || requestSeq != _completedRequestSeq) return;
+      final err = ApiErrorHelper.fromException(e);
+      setState(() {
+        _isLoadingMoreCompleted = false;
+        _completedLoadMoreError =
+            err['message']?.toString() ?? 'Failed to load more orders';
       });
     }
   }
@@ -549,8 +926,11 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
   // ── TOP BAR ───────────────────────────────────────────────────────────────
 
   Widget _buildTopBar() {
-    final activeCount = _ongoingOrders.length;
-    final completedCount = _completedOrders.length;
+    final activeCount =
+        _ongoingTotal > _ongoingOrders.length ? _ongoingTotal : _ongoingOrders.length;
+    final completedCount = _completedTotal > _completedOrders.length
+        ? _completedTotal
+        : _completedOrders.length;
 
     return Container(
       width: double.infinity,
@@ -668,9 +1048,9 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                 onPressed: () {
                   _fetchCurrentShift();
                   if (_selectedTab == SmartOrderTab.ongoing) {
-                    _fetchOngoingOrders(showSpinner: true);
+                    _fetchOngoingOrders(showSpinner: true, reset: true);
                   } else {
-                    _fetchCompletedOrders(showSpinner: true);
+                    _fetchCompletedOrders(showSpinner: true, reset: true);
                   }
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 18, color: AppConstants.posGreen),
@@ -712,14 +1092,18 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                   SmoothToggleItem(
                     value: SmartOrderTab.ongoing,
                     label: 'Ongoing Orders',
-                    count: _ongoingOrders.length,
+                    count: _ongoingTotal > _ongoingOrders.length
+                        ? _ongoingTotal
+                        : _ongoingOrders.length,
                     icon: Icons.timer_outlined,
                     key: const ValueKey('tab_ongoing_orders'),
                   ),
                   SmoothToggleItem(
                     value: SmartOrderTab.completed,
                     label: 'Completed Orders',
-                    count: _completedOrders.length,
+                    count: _completedTotal > _completedOrders.length
+                        ? _completedTotal
+                        : _completedOrders.length,
                     icon: Icons.check_circle_outline_rounded,
                     key: const ValueKey('tab_completed_orders'),
                   ),
@@ -739,9 +1123,14 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                   if (_selectedTab == tab) return;
                   setState(() => _selectedTab = tab);
                   if (tab == SmartOrderTab.ongoing) {
-                    _fetchOngoingOrders(showSpinner: _ongoingOrders.isEmpty);
+                    if (_ongoingOrders.isEmpty) {
+                      _fetchOngoingOrders(showSpinner: true, reset: true);
+                    }
                   } else {
-                    _fetchCompletedOrders(showSpinner: true);
+                    _fetchCompletedOrders(
+                      showSpinner: _completedOrders.isEmpty,
+                      reset: _completedOrders.isEmpty,
+                    );
                   }
                 },
               ),
@@ -799,12 +1188,30 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: () => _fetchOngoingOrders(showSpinner: false),
+      onRefresh: () => _fetchOngoingOrders(showSpinner: false, reset: true),
       color: AppConstants.posGreen,
       child: ListView.builder(
+        key: const ValueKey('smart_ordering_ongoing_list'),
+        controller: _ongoingScrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
-        itemCount: _ongoingOrders.length,
-        itemBuilder: (_, i) => _buildOngoingOrderCard(_ongoingOrders[i] as Map<String, dynamic>),
+        itemCount: _ongoingOrders.length + 1,
+        itemBuilder: (_, i) {
+          if (i == _ongoingOrders.length) {
+            return _buildInfiniteScrollFooter(
+              isLoadingMore: _isLoadingMoreOngoing,
+              error: _ongoingLoadMoreError,
+              hasMore: _hasMoreOngoing,
+              loadedCount: _ongoingOrders.length,
+              totalCount: _ongoingTotal,
+              onRetry: _loadMoreOngoingOrders,
+              label: 'ongoing orders',
+            );
+          }
+          return _buildOngoingOrderCard(
+            _ongoingOrders[i] as Map<String, dynamic>,
+          );
+        },
       ),
     );
   }
@@ -1323,14 +1730,31 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
           child: _completedOrders.isEmpty
               ? _buildEmptyCompleted()
               : RefreshIndicator(
-                  onRefresh: () => _fetchCompletedOrders(showSpinner: false),
+                  onRefresh: () =>
+                      _fetchCompletedOrders(showSpinner: false, reset: true),
                   color: AppConstants.posGreen,
                   child: ListView.builder(
+                    key: const ValueKey('smart_ordering_completed_list'),
+                    controller: _completedScrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(20),
-                    itemCount: _completedOrders.length,
-                    itemBuilder: (_, i) => _buildCompletedOrderCard(
-                      _completedOrders[i] as Map<String, dynamic>,
-                    ),
+                    itemCount: _completedOrders.length + 1,
+                    itemBuilder: (_, i) {
+                      if (i == _completedOrders.length) {
+                        return _buildInfiniteScrollFooter(
+                          isLoadingMore: _isLoadingMoreCompleted,
+                          error: _completedLoadMoreError,
+                          hasMore: _hasMoreCompleted,
+                          loadedCount: _completedOrders.length,
+                          totalCount: _completedTotal,
+                          onRetry: _loadMoreCompletedOrders,
+                          label: 'completed orders',
+                        );
+                      }
+                      return _buildCompletedOrderCard(
+                        _completedOrders[i] as Map<String, dynamic>,
+                      );
+                    },
                   ),
                 ),
         ),
@@ -1762,6 +2186,101 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfiniteScrollFooter({
+    required bool isLoadingMore,
+    required String? error,
+    required bool hasMore,
+    required int loadedCount,
+    required int totalCount,
+    required VoidCallback onRetry,
+    required String label,
+  }) {
+    if (isLoadingMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: AppConstants.posGreen,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Loading more $label...',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppConstants.posTextMedium,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (error != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 16,
+              color: AppConstants.posRed,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                error,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: AppConstants.posRed,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('Retry'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppConstants.posGreenDark,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final footerText = hasMore
+        ? (totalCount > loadedCount
+            ? 'Showing $loadedCount of $totalCount $label — scroll to load more'
+            : 'Showing $loadedCount $label — scroll to load more')
+        : 'All $loadedCount $label loaded';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Center(
+        child: Text(
+          footerText,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppConstants.posTextLight,
+          ),
         ),
       ),
     );

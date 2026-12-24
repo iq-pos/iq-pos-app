@@ -1253,6 +1253,8 @@ class OrderService {
   /// Fetches ongoing orders placed via Smart Ordering.
   Future<Map<String, dynamic>> getOngoingSmartOrders({
     required String businessId,
+    int? page,
+    int? limit,
   }) async {
     if (AppModeController.instance.isOfflineMode) {
       return {
@@ -1268,6 +1270,8 @@ class OrderService {
         'order_source': 'Smart Ordering',
         if (businessId.isNotEmpty) 'business_id': businessId,
         if (locId != null && locId > 0) 'location_id': '$locId',
+        if (page != null && page > 0) 'page': '$page',
+        if (limit != null && limit > 0) 'limit': '$limit',
       };
       final uri = Uri.parse('${AppConstants.baseUrl}/api/orders')
           .replace(queryParameters: queryParams);
@@ -1289,6 +1293,8 @@ class OrderService {
     required String businessId,
     required String startTime,
     required String endTime,
+    int? page,
+    int? limit,
   }) async {
     if (AppModeController.instance.isOfflineMode) {
       return {
@@ -1306,6 +1312,8 @@ class OrderService {
         if (locId != null && locId > 0) 'location_id': '$locId',
         'start_time': startTime,
         'end_time': endTime,
+        if (page != null && page > 0) 'page': '$page',
+        if (limit != null && limit > 0) 'limit': '$limit',
       };
       final uri = Uri.parse('${AppConstants.baseUrl}/api/orders')
           .replace(queryParameters: queryParams);
