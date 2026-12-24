@@ -12,7 +12,9 @@ import '../models/printer_group_model.dart';
 import '../models/printer_settings_model.dart';
 import '../models/receipt_model.dart';
 import '../models/receipt_routing_model.dart';
+import '../printing/android_bluetooth_printer.dart';
 import '../printing/android_usb_printer.dart';
+import '../printing/bluetooth_printer.dart';
 import '../printing/esc_pos.dart';
 import '../printing/inbuilt_printer.dart';
 import '../printing/label_printer_commands.dart';
@@ -20,6 +22,7 @@ import '../printing/logo_label_commands.dart';
 import '../printing/lan_printer.dart';
 import '../printing/printer_job_queue.dart';
 import '../printing/usb_printer.dart';
+import '../printing/wifi_printer.dart';
 import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
 import 'app_mode_controller.dart';
@@ -529,6 +532,11 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         if (sqliteReports != null) {
           printers[i] = printers[i].copyWith(printReports: sqliteReports == 1);
         }
+      } else if (printers[i].connectionType == 'wifi') {
+        final sqliteReports = await PrinterSqlite.instance.getWifiPrintReports(printers[i].id);
+        if (sqliteReports != null) {
+          printers[i] = printers[i].copyWith(printReports: sqliteReports == 1);
+        }
       }
     }
 
@@ -542,10 +550,12 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       jsonEncode(printers.map((p) => p.toJson()).toList()),
     );
 
-    // Save LAN printers into SQLite printers table (LAN only; USB is never stored in DB)
+    // Save LAN & Wi-Fi printers into SQLite printers table (USB & Bluetooth stay in SharedPreferences only)
     for (final p in printers) {
       if (p.connectionType == 'lan') {
         await PrinterSqlite.instance.saveLanPrinter(p);
+      } else if (p.connectionType == 'wifi') {
+        await PrinterSqlite.instance.saveWifiPrinter(p);
       }
     }
     printersRevision.value++;
@@ -653,19 +663,21 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Merges server LAN printers into local storage while preserving all local USB printers.
   Future<void> applyServerLanPrinters(List<dynamic> serverPrinters) async {
     final currentPrinters = await _readAll();
-    final usbPrinters =
-        currentPrinters.where((p) => p.connectionType != 'lan').toList();
+    final localOnlyPrinters = currentPrinters
+        .where((p) => p.connectionType != 'lan' && p.connectionType != 'wifi')
+        .toList();
 
     int maxId = 0;
-    for (final p in usbPrinters) {
+    for (final p in localOnlyPrinters) {
       if (p.id > maxId) maxId = p.id;
     }
 
-    final newLanPrinters = <PrinterSettings>[];
+    final newNetworkPrinters = <PrinterSettings>[];
     for (final raw in serverPrinters) {
       if (raw is! Map) continue;
       final map = Map<String, dynamic>.from(raw);
-      if ((map['connection_type'] ?? 'lan') != 'lan') continue;
+      final connType = (map['connection_type'] ?? 'lan').toString().trim().toLowerCase();
+      if (connType != 'lan' && connType != 'wifi') continue;
 
       int id = AppConstants.parseInt(map['id']);
       if (id <= 0) {
@@ -675,22 +687,26 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         if (id > maxId) maxId = id;
       }
 
+      final sqliteReports = connType == 'wifi'
+          ? await PrinterSqlite.instance.getWifiPrintReports(id)
+          : await PrinterSqlite.instance.getLanPrintReports(id);
+
       final parsed = PrinterSettings.fromJson({
         ...map,
         'id': id,
         'printer_name': (map['printer_name'] as String? ?? '').trim(),
-        'connection_type': 'lan',
+        'connection_type': connType,
         'ip_address': (map['ip_address'] as String? ?? '').trim(),
         'port': map['port'] != null ? AppConstants.parseInt(map['port']) : 9100,
-        'print_reports': (await PrinterSqlite.instance.getLanPrintReports(id)) == 1 ||
+        'print_reports': sqliteReports == 1 ||
             (map['print_reports'] == 1 ||
                 map['print_reports'] == true ||
                 map['print_reports'] == '1'),
       });
-      newLanPrinters.add(_resolvePrinterWithGroup(parsed));
+      newNetworkPrinters.add(_resolvePrinterWithGroup(parsed));
     }
 
-    final combined = [...usbPrinters, ...newLanPrinters];
+    final combined = [...localOnlyPrinters, ...newNetworkPrinters];
     await _writeAll(combined);
 
     final prefs = await SharedPreferences.getInstance();
@@ -706,8 +722,9 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     try {
       await fetchPrinterGroups(forceRefresh: true);
       final currentPrinters = await _readAll();
-      final lanPrinters =
-          currentPrinters.where((p) => p.connectionType == 'lan').toList();
+      final lanPrinters = currentPrinters
+          .where((p) => p.connectionType == 'lan' || p.connectionType == 'wifi')
+          .toList();
 
       final user = await AuthService.instance.getStoredUser();
       final businessId = user?.businessId;
@@ -861,11 +878,39 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     return null;
   }
 
+  /// Returns paired Bluetooth devices on Android (with likely thermal printers sorted first).
+  Future<({List<AndroidBluetoothPrinter> devices, String? error})>
+      getBluetoothPrinters() async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return (devices: const <AndroidBluetoothPrinter>[], error: null);
+    }
+    return listAndroidBluetoothPrinters();
+  }
+
+  /// Checks whether a Bluetooth printer with the same MAC address is already saved.
+  Future<PrinterSettings?> findDuplicateBluetoothPrinter({
+    required String? bluetoothAddress,
+    int? excludeId,
+  }) async {
+    final addr = (bluetoothAddress ?? '').trim().toLowerCase();
+    if (addr.isEmpty) return null;
+    final existing = await _readAll();
+    for (final p in existing) {
+      if (excludeId != null && p.id == excludeId) continue;
+      if (!p.isBluetooth) continue;
+      if ((p.bluetoothAddress ?? '').trim().toLowerCase() == addr) {
+        return p;
+      }
+    }
+    return null;
+  }
+
   /// `printers:create`
   Future<PrintResult> create({
     String? businessName,
     required String printerName,
     required String connectionType,
+    String? bluetoothAddress,
     String? usbDeviceKey,
     String? ipAddress,
     int? port,
@@ -895,14 +940,36 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       return const PrintResult(
           success: false, error: 'Printer name is required.');
     }
-    final isUsbConn = connectionType.trim().toLowerCase() == 'usb';
-    if (connectionType == 'lan' &&
+    final conn = connectionType.trim().toLowerCase();
+    final isUsbConn = conn == 'usb';
+    final isNetworkConn = conn == 'lan' || conn == 'wifi';
+    final isBtConn = conn == 'bluetooth';
+    if (isNetworkConn &&
         ((ipAddress == null || ipAddress.isEmpty) ||
             port == null ||
             port == 0)) {
-      return const PrintResult(
+      return PrintResult(
           success: false,
-          error: 'IP address and port are required for LAN printers.');
+          error:
+              'IP address and port are required for ${conn == 'wifi' ? 'Wi-Fi' : 'LAN'} printers.');
+    }
+    if (isBtConn && (bluetoothAddress == null || bluetoothAddress.trim().isEmpty)) {
+      return const PrintResult(
+        success: false,
+        error: 'Please select a paired Bluetooth printer or enter its MAC address.',
+      );
+    }
+    if (isBtConn) {
+      final duplicate = await findDuplicateBluetoothPrinter(
+        bluetoothAddress: bluetoothAddress,
+      );
+      if (duplicate != null) {
+        return PrintResult(
+          success: false,
+          error:
+              'Bluetooth printer "${duplicate.printerName}" is already added. Duplicate Bluetooth printers are not allowed.',
+        );
+      }
     }
 
     if (isUsbConn) {
@@ -947,9 +1014,10 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         businessName: businessName ?? '',
         printerName: printerName.trim(),
         connectionType: connectionType,
+        bluetoothAddress: isBtConn ? bluetoothAddress?.trim() : null,
         usbDeviceKey: connectionType == 'usb' ? usbDeviceKey : null,
-        ipAddress: connectionType == 'lan' ? ipAddress : null,
-        port: connectionType == 'lan' ? port : null,
+        ipAddress: isNetworkConn ? ipAddress : null,
+        port: isNetworkConn ? port : null,
         paperSize: paperSize ?? PaperSize.mm80,
         storeLogoPath: logoFilename,
         addrLine1: addrLine1,
@@ -980,7 +1048,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       final printers = await _readAll();
       printers.add(newPrinter);
       await _writeAll(printers);
-      if (connectionType == 'lan') {
+      if (connectionType == 'lan' || connectionType == 'wifi') {
         _syncLanPrinterToServer(newPrinter);
       }
       return const PrintResult(success: true);
@@ -995,6 +1063,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     String? businessName,
     required String printerName,
     required String connectionType,
+    String? bluetoothAddress,
     String? usbDeviceKey,
     String? ipAddress,
     int? port,
@@ -1024,14 +1093,37 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       return const PrintResult(
           success: false, error: 'Printer name is required.');
     }
-    final isUsbConn = connectionType.trim().toLowerCase() == 'usb';
-    if (connectionType == 'lan' &&
+    final conn = connectionType.trim().toLowerCase();
+    final isUsbConn = conn == 'usb';
+    final isNetworkConn = conn == 'lan' || conn == 'wifi';
+    final isBtConn = conn == 'bluetooth';
+    if (isNetworkConn &&
         ((ipAddress == null || ipAddress.isEmpty) ||
             port == null ||
             port == 0)) {
-      return const PrintResult(
+      return PrintResult(
           success: false,
-          error: 'IP address and port are required for LAN printers.');
+          error:
+              'IP address and port are required for ${conn == 'wifi' ? 'Wi-Fi' : 'LAN'} printers.');
+    }
+    if (isBtConn && (bluetoothAddress == null || bluetoothAddress.trim().isEmpty)) {
+      return const PrintResult(
+        success: false,
+        error: 'Please select a paired Bluetooth printer or enter its MAC address.',
+      );
+    }
+    if (isBtConn) {
+      final duplicate = await findDuplicateBluetoothPrinter(
+        bluetoothAddress: bluetoothAddress,
+        excludeId: id,
+      );
+      if (duplicate != null) {
+        return PrintResult(
+          success: false,
+          error:
+              'Bluetooth printer "${duplicate.printerName}" is already added. Duplicate Bluetooth printers are not allowed.',
+        );
+      }
     }
 
     if (isUsbConn) {
@@ -1097,9 +1189,10 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       businessName: businessName ?? '',
       printerName: printerName.trim(),
       connectionType: connectionType,
+      bluetoothAddress: isBtConn ? bluetoothAddress?.trim() : null,
       usbDeviceKey: connectionType == 'usb' ? usbDeviceKey : null,
-      ipAddress: connectionType == 'lan' ? ipAddress : null,
-      port: connectionType == 'lan' ? port : null,
+      ipAddress: isNetworkConn ? ipAddress : null,
+      port: isNetworkConn ? port : null,
       paperSize: paperSize ?? PaperSize.mm80,
       storeLogoPath: logoFilename,
       addrLine1: addrLine1,
@@ -1135,7 +1228,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     );
     printers[idx] = updatedPrinter;
     await _writeAll(printers);
-    if (connectionType == 'lan') {
+    if (connectionType == 'lan' || connectionType == 'wifi') {
       _updateLanPrinterOnServer(updatedPrinter);
     }
     return const PrintResult(success: true);
@@ -1158,7 +1251,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         : printers[idx].copyWith(printerGroups: normalized);
     printers[idx] = updatedPrinter;
     await _writeAll(printers);
-    if (updatedPrinter.connectionType == 'lan') {
+    if (updatedPrinter.connectionType == 'lan' ||
+        updatedPrinter.connectionType == 'wifi') {
       _updateLanPrinterOnServer(updatedPrinter);
     }
     return const PrintResult(success: true);
@@ -1175,6 +1269,9 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       if (target.connectionType == 'lan') {
         await PrinterSqlite.instance.deleteLanPrinter(id);
         _deleteLanPrinterOnServer(id);
+      } else if (target.connectionType == 'wifi') {
+        await PrinterSqlite.instance.deleteWifiPrinter(id);
+        _deleteLanPrinterOnServer(id);
       }
     }
     return const PrintResult(success: true);
@@ -1187,7 +1284,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     for (var i = 0; i < printers.length; i++) {
       if (printers[i].id == id) {
         printers[i] = printers[i].copyWith(isDefault: true, isEnabled: true);
-        if (printers[i].connectionType == 'lan') {
+        if (printers[i].connectionType == 'lan' ||
+            printers[i].connectionType == 'wifi') {
           targetLanPrinter = printers[i];
         }
       } else {
@@ -1211,7 +1309,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         isEnabled: isEnabled,
         isDefault: isEnabled ? printers[i].isDefault : false,
       );
-      if (printers[i].connectionType == 'lan') {
+      if (printers[i].connectionType == 'lan' ||
+          printers[i].connectionType == 'wifi') {
         targetLanPrinter = printers[i];
       }
     }
@@ -1242,7 +1341,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     printers[idx] = printers[idx].withRole(role, enabled);
     final target = printers[idx];
     await _writeAll(printers);
-    if (target.connectionType == 'lan') {
+    if (target.connectionType == 'lan' || target.connectionType == 'wifi') {
       _updateLanPrinterOnServer(target);
     }
     return const PrintResult(success: true);
@@ -1250,8 +1349,8 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Turns report printing on or off for one printer.
   ///
-  /// For LAN printers: saves the setting in the local SQLite printers table.
-  /// For USB printers: saves the setting in SharedPreferences only (never touches SQLite).
+  /// For LAN/Wi-Fi printers: saves the setting in the local SQLite printers table.
+  /// For USB/Bluetooth printers: saves the setting in SharedPreferences only (never touches SQLite).
   Future<PrintResult> togglePrintReports(int id, bool printReports) async {
     final printers = await _readAll();
     final idx = printers.indexWhere((p) => p.id == id);
@@ -1263,6 +1362,9 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     final target = printers[idx];
     if (target.connectionType == 'lan') {
       await PrinterSqlite.instance.updateLanPrintReports(id, printReports ? 1 : 0);
+      _updateLanPrinterOnServer(target);
+    } else if (target.connectionType == 'wifi') {
+      await PrinterSqlite.instance.updateWifiPrintReports(id, printReports ? 1 : 0);
       _updateLanPrinterOnServer(target);
     }
     await _writeAll(printers);
@@ -1546,6 +1648,14 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         if (printer.connectionType == 'lan') {
           final buffer = await buildReceiptBuffer(payload);
           await sendToLanPrinter(printer.ipAddress, printer.port, buffer);
+        } else if (printer.connectionType == 'wifi') {
+          final buffer = await buildReceiptBuffer(payload);
+          await sendToWifiPrinter(printer.ipAddress, printer.port, buffer);
+        } else if (printer.connectionType == 'bluetooth') {
+          await printViaBluetooth(
+            address: printer.bluetoothAddress ?? '',
+            receipt: payload,
+          );
         } else {
           await printViaUsb(
             // The name is what the operator reads; the key is what the platform
@@ -2722,6 +2832,13 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
           () async {
             if (printer.connectionType == 'lan') {
               await sendToLanPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'wifi') {
+              await sendToWifiPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'bluetooth') {
+              await sendRawToBluetooth(
+                address: printer.bluetoothAddress ?? '',
+                bytes: rawBytes,
+              );
             } else {
               await sendRawToUsb(
                 deviceName: printer.usbDeviceKey ?? printer.printerName,
@@ -2770,8 +2887,12 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       if (!p.isEnabled || p.isUsbLabelPrinterMode || !p.printReports) {
         return false;
       }
-      if (p.connectionType == 'lan') {
+      if (p.connectionType == 'lan' || p.connectionType == 'wifi') {
         return p.ipAddress != null && p.ipAddress!.trim().isNotEmpty;
+      }
+      if (p.connectionType == 'bluetooth') {
+        return p.bluetoothAddress != null &&
+            p.bluetoothAddress!.trim().isNotEmpty;
       }
       return true; // USB printer with printReports == true
     }).toList();
@@ -2795,6 +2916,13 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
               await reportPrintDispatcherOverride!(printer, rawBytes);
             } else if (printer.connectionType == 'lan') {
               await sendToLanPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'wifi') {
+              await sendToWifiPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'bluetooth') {
+              await sendRawToBluetooth(
+                address: printer.bluetoothAddress ?? '',
+                bytes: rawBytes,
+              );
             } else {
               await sendRawToUsb(
                 deviceName: printer.usbDeviceKey ?? printer.printerName,
@@ -2903,6 +3031,13 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
           () async {
             if (printer.connectionType == 'lan') {
               await sendToLanPrinter(printer.ipAddress, printer.port, buffer);
+            } else if (printer.connectionType == 'wifi') {
+              await sendToWifiPrinter(printer.ipAddress, printer.port, buffer);
+            } else if (printer.connectionType == 'bluetooth') {
+              await sendRawToBluetooth(
+                address: printer.bluetoothAddress ?? '',
+                bytes: buffer,
+              );
             } else {
               await sendRawToUsb(
                 deviceName: printer.usbDeviceKey ?? printer.printerName,

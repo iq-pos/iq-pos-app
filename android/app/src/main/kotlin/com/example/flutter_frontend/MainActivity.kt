@@ -71,10 +71,21 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             DeviceIdentityChannel.METHOD_CHANNEL
         ).setMethodCallHandler(DeviceIdentityChannel(applicationContext))
+
+        // Paired Bluetooth Classic (SPP/RFCOMM) thermal printers.
+        val bluetoothPrinter = BluetoothPrinterChannel(applicationContext)
+        bluetoothPrinter.activity = this
+        bluetoothPrinterChannel = bluetoothPrinter
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BluetoothPrinterChannel.METHOD_CHANNEL
+        ).setMethodCallHandler(bluetoothPrinter)
     }
 
     private var scannerChannel: ScannerChannel? = null
     private var appUpdateChannel: AppUpdateChannel? = null
+    private var bluetoothPrinterChannel: BluetoothPrinterChannel? = null
 
     /// Routed by hand rather than through a plugin registrar: this is an
     /// app-local channel, and without this the Bluetooth permission dialog's
@@ -87,6 +98,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         scannerChannel?.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        bluetoothPrinterChannel?.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     @Deprecated("Deprecated in Java")
@@ -102,6 +114,9 @@ class MainActivity : FlutterActivity() {
         scannerChannel = null
         appUpdateChannel?.activity = null
         appUpdateChannel = null
+        bluetoothPrinterChannel?.activity = null
+        bluetoothPrinterChannel?.dispose()
+        bluetoothPrinterChannel = null
         super.onDestroy()
     }
 }

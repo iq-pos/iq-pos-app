@@ -118,7 +118,10 @@ class PrinterSettings {
   final int id;
   final String businessName;
   final String printerName;
-  final String connectionType; // 'usb' | 'lan'
+  final String connectionType; // 'usb' | 'lan' | 'wifi' | 'bluetooth'
+
+  /// Bluetooth MAC address (`AA:BB:CC:DD:EE:FF`) when [connectionType] is `'bluetooth'`.
+  final String? bluetoothAddress;
 
   /// How the platform addresses this USB printer, when that differs from the
   /// name shown to the operator.
@@ -204,6 +207,7 @@ class PrinterSettings {
     this.businessName = '',
     required this.printerName,
     this.connectionType = 'usb',
+    this.bluetoothAddress,
     this.usbDeviceKey,
     this.ipAddress,
     this.port,
@@ -280,6 +284,12 @@ class PrinterSettings {
   bool get isUsb => connectionType.trim().toLowerCase() == 'usb';
 
   bool get isLan => connectionType.trim().toLowerCase() == 'lan';
+
+  bool get isWifi => connectionType.trim().toLowerCase() == 'wifi';
+
+  bool get isBluetooth => connectionType.trim().toLowerCase() == 'bluetooth';
+
+  bool get isNetwork => isLan || isWifi;
 
   /// True ONLY when this is a USB printer and its **Label Printer** toggle is OFF.
   ///
@@ -413,6 +423,7 @@ class PrinterSettings {
       businessName: j['business_name'] as String? ?? '',
       printerName: j['printer_name'] as String? ?? '',
       connectionType: rawConnectionType,
+      bluetoothAddress: j['bluetooth_address'] as String?,
       usbDeviceKey: j['usb_device_key'] as String?,
       ipAddress: j['ip_address'] as String?,
       port: j['port'] != null ? AppConstants.parseInt(j['port']) : null,
@@ -521,6 +532,7 @@ class PrinterSettings {
       'business_name': businessName,
       'printer_name': printerName,
       'connection_type': connectionType,
+      if (bluetoothAddress != null) 'bluetooth_address': bluetoothAddress,
       'usb_device_key': usbDeviceKey,
       'ip_address': ipAddress,
       'port': port,
@@ -562,6 +574,7 @@ class PrinterSettings {
     String? businessName,
     String? printerName,
     String? connectionType,
+    String? bluetoothAddress,
     String? usbDeviceKey,
     String? ipAddress,
     int? port,
@@ -676,6 +689,7 @@ class PrinterSettings {
       businessName: businessName ?? this.businessName,
       printerName: printerName ?? this.printerName,
       connectionType: nextConnectionType,
+      bluetoothAddress: bluetoothAddress ?? this.bluetoothAddress,
       usbDeviceKey: usbDeviceKey ?? this.usbDeviceKey,
       ipAddress: ipAddress ?? this.ipAddress,
       port: port ?? this.port,

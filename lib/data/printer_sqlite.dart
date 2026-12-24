@@ -316,10 +316,128 @@ class PrinterSqlite {
     }
   }
 
+  // ── Wi-Fi Printers (parallel helpers; LAN methods above stay untouched) ──
+
+  final Map<int, int> _inMemoryWifiReports = {};
+
+  /// Inserts or updates a Wi-Fi printer in the shared local SQLite `printers` table.
+  Future<void> saveWifiPrinter(
+    PrinterSettings printer, {
+    String? businessId,
+    int? locationId,
+  }) async {
+    if (printer.connectionType != 'wifi') return;
+
+    final locId = _effectiveLocationId(locationId);
+    _inMemoryWifiReports[printer.id] = printer.printReports ? 1 : 0;
+    await open();
+    if (_db != null) {
+      final now = DateTime.now().toIso8601String();
+      final groupIds = printer.effectivePrinterGroupIds;
+      await _db!.insert(
+        'printers',
+        {
+          'id': printer.id,
+          'business_id': businessId ?? '',
+          'location_id': locId,
+          'printer_name': printer.printerName,
+          'connection_type': 'wifi',
+          'ip_address': printer.ipAddress,
+          'port': printer.port ?? 9100,
+          'paper_size': printer.paperSize,
+          'is_enabled': printer.isEnabled ? 1 : 0,
+          'is_default': printer.isDefault ? 1 : 0,
+          'order_receipt_enabled': printer.orderReceiptEnabled ? 1 : 0,
+          'kitchen_receipt_enabled': printer.kitchenReceiptEnabled ? 1 : 0,
+          'print_reports': printer.printReports ? 1 : 0,
+          'store_logo_path': printer.storeLogoPath,
+          'addr_line1': printer.addrLine1,
+          'addr_line2': printer.addrLine2,
+          'addr_line3': printer.addrLine3,
+          'addr_line4': printer.addrLine4,
+          'phone_number': printer.phoneNumber,
+          'business_name': printer.businessName,
+          'printer_group_id':
+              groupIds.isNotEmpty ? groupIds.first : printer.printerGroupId,
+          'printer_group_ids': groupIds.isNotEmpty ? jsonEncode(groupIds) : null,
+          'created_at': now,
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  /// Retrieves the `print_reports` setting (1 or 0) for a Wi-Fi printer from SQLite.
+  Future<int?> getWifiPrintReports(int id) async {
+    await open();
+    if (_db != null) {
+      try {
+        final rows = await _db!.query(
+          'printers',
+          columns: ['print_reports'],
+          where: 'id = ? AND connection_type = ?',
+          whereArgs: [id, 'wifi'],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          final val = rows.first['print_reports'];
+          if (val is int) {
+            _inMemoryWifiReports[id] = val;
+            return val;
+          }
+        }
+      } catch (e) {
+        debugPrint('PrinterSqlite getWifiPrintReports warning: $e');
+      }
+    }
+    return _inMemoryWifiReports[id];
+  }
+
+  /// Updates the `print_reports` toggle for a Wi-Fi printer in SQLite.
+  Future<void> updateWifiPrintReports(int id, int printReports) async {
+    final cleanVal = printReports == 1 ? 1 : 0;
+    _inMemoryWifiReports[id] = cleanVal;
+    await open();
+    if (_db != null) {
+      try {
+        await _db!.update(
+          'printers',
+          {
+            'print_reports': cleanVal,
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ? AND connection_type = ?',
+          whereArgs: [id, 'wifi'],
+        );
+      } catch (e) {
+        debugPrint('PrinterSqlite updateWifiPrintReports warning: $e');
+      }
+    }
+  }
+
+  /// Removes a Wi-Fi printer from the SQLite table.
+  Future<void> deleteWifiPrinter(int id) async {
+    _inMemoryWifiReports.remove(id);
+    await open();
+    if (_db != null) {
+      try {
+        await _db!.delete(
+          'printers',
+          where: 'id = ? AND connection_type = ?',
+          whereArgs: [id, 'wifi'],
+        );
+      } catch (e) {
+        debugPrint('PrinterSqlite deleteWifiPrinter warning: $e');
+      }
+    }
+  }
+
   /// Reset internal state for test suites.
   @visibleForTesting
   Future<void> resetForTests() async {
     _inMemoryLanReports.clear();
+    _inMemoryWifiReports.clear();
     if (_db != null) {
       try {
         await _db!.close();
