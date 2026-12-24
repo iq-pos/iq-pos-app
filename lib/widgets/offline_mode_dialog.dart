@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../services/offline_sync_service.dart';
 import '../services/session.dart';
 import '../services/terminal_service.dart';
+import 'offline_sync_conflict_dialog.dart';
 import 'terminal_pairing_dialog.dart';
 
 /// Shared Online / Offline Mode switch pill used in [AppHeader],
@@ -325,14 +326,85 @@ Future<void> showSwitchPosModeDialog(
 
     onSwitchedToOnline?.call();
 
-    if (report.omittedCount > 0 ||
-        report.failedCount > 0 ||
-        report.outOfStockCount > 0) {
+    // Show the 3-option conflict resolution popup ONLY when actual
+    // Primary vs Sub-Terminal conflicts were detected.
+    final resolvableConflicts = report.omittedOrders
+        .where((o) => o.canResolveInteractively)
+        .toList();
+    final unresolvedOmitted = <OfflineOmittedOrderInfo>[
+      for (final o in report.omittedOrders)
+        if (!o.canResolveInteractively) o,
+    ];
+    int resolvedCount = 0;
+
+    for (var i = 0; i < resolvableConflicts.length; i++) {
+      final conflict = resolvableConflicts[i];
+      if (!context.mounted) break;
+      final choice = await OfflineSyncConflictDialog.show(
+        context,
+        conflict: conflict,
+        index: i + 1,
+        total: resolvableConflicts.length,
+      );
+      if (choice == null || !context.mounted) {
+        unresolvedOmitted.add(conflict);
+        continue;
+      }
+      final res = await OfflineSyncService.instance.resolveSyncConflict(
+        conflict: conflict,
+        resolution: choice,
+      );
+      if (res['success'] == true) {
+        resolvedCount++;
+      } else {
+        unresolvedOmitted.add(conflict);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  res['message']?.toString() ??
+                      'Failed to resolve conflict for ${conflict.tableName}.',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                backgroundColor: AppConstants.posRed,
+              ),
+            );
+        }
+      }
+    }
+
+    if (!context.mounted) return;
+
+    final adjustedReport = OfflineSyncReport(
+      ok: report.ok && unresolvedOmitted.isEmpty,
+      reachedServer: report.reachedServer,
+      switchedToOnline: report.switchedToOnline,
+      syncedCount: report.syncedCount + resolvedCount,
+      omittedCount: unresolvedOmitted.length,
+      outOfStockCount: report.outOfStockCount,
+      failedCount: report.failedCount,
+      removedLocalCount: report.removedLocalCount,
+      remainingPendingCount: report.remainingPendingCount,
+      omittedOrders: unresolvedOmitted,
+      outOfStockOrders: report.outOfStockOrders,
+      message: resolvedCount > 0 && unresolvedOmitted.isEmpty
+          ? 'Online Mode active. Synchronized ${report.syncedCount} order(s) and resolved $resolvedCount conflict(s).'
+          : report.message,
+    );
+
+    if (adjustedReport.omittedCount > 0 ||
+        adjustedReport.failedCount > 0 ||
+        adjustedReport.outOfStockCount > 0) {
       await showDialog<void>(
         context: context,
         barrierColor: Colors.black.withValues(alpha: 0.5),
         builder: (ctx) => OfflineSyncNoticesDialog(
-          report: report,
+          report: adjustedReport,
           onOpenOfflineHistory: onOpenOfflineHistory,
         ),
       );
@@ -342,7 +414,7 @@ Future<void> showSwitchPosModeDialog(
         ..showSnackBar(
           SnackBar(
             content: Text(
-              report.message,
+              adjustedReport.message,
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,

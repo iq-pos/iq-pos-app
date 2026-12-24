@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
 import '../services/app_update_service.dart';
 
 enum _UpdateUiPhase {
@@ -97,6 +98,11 @@ class _AppUpdateScreenState extends State<AppUpdateScreen>
 
   Future<void> _runUpdateCheck() async {
     if (!mounted || _service.isDownloading) return;
+    // Strict Offline Mode isolation: skip remote update API checks when offline.
+    if (AppModeController.instance.isOfflineMode) {
+      await _handleContinueToApp();
+      return;
+    }
     setState(() {
       _phase = _UpdateUiPhase.checking;
       _errorKind = null;

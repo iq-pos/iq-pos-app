@@ -46,6 +46,12 @@ class OfflineSyncProgress {
       totalOrders <= 0 ? 0.0 : (processedOrders / totalOrders).clamp(0.0, 1.0);
 }
 
+enum OrderConflictResolution {
+  merge,
+  acceptSub,
+  acceptPrimary,
+}
+
 class OfflineOmittedOrderInfo {
   final String clientOrderUuid;
   final String orderNumber;
@@ -56,6 +62,14 @@ class OfflineOmittedOrderInfo {
   final bool isOrderClosed;
   final String? conflictType;
   final Map<String, dynamic>? omittedChanges;
+  final int? serverOrderId;
+  final Map<String, dynamic>? serverOrder;
+  final Map<String, dynamic>? primaryOrder;
+  final int primaryItemCount;
+  final int subItemCount;
+  final int mergedItemCount;
+  final List<Map<String, dynamic>> primaryAddedItems;
+  final List<Map<String, dynamic>> subAddedItems;
 
   const OfflineOmittedOrderInfo({
     required this.clientOrderUuid,
@@ -67,7 +81,24 @@ class OfflineOmittedOrderInfo {
     this.isOrderClosed = false,
     this.conflictType,
     this.omittedChanges,
+    this.serverOrderId,
+    this.serverOrder,
+    this.primaryOrder,
+    this.primaryItemCount = 0,
+    this.subItemCount = 0,
+    this.mergedItemCount = 0,
+    this.primaryAddedItems = const [],
+    this.subAddedItems = const [],
   });
+
+  /// True only when an actual active server conflict can be resolved using
+  /// the 3-option popup (Merge / Accept Sub / Accept Primary).
+  bool get canResolveInteractively =>
+      !isOrderClosed &&
+      serverOrderId != null &&
+      serverOrderId! > 0 &&
+      serverOrder != null &&
+      primaryOrder != null;
 }
 
 class OfflineOutOfStockOrderInfo {
@@ -155,7 +186,6 @@ class OfflineSyncService {
   bool _autoSwitchEnabled = false;
   int _autoSwitchIntervalSeconds =
       SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
-  bool _isAutoSwitchChecking = false;
 
   bool get isAutoSwitchMonitorRunning => _autoSwitchTimer != null;
   bool get isAutoSwitchEnabled => _autoSwitchEnabled;
@@ -198,47 +228,13 @@ class OfflineSyncService {
   void _reconcileAutoSwitchTimer() {
     _autoSwitchTimer?.cancel();
     _autoSwitchTimer = null;
-
-    if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
-      return;
-    }
-
-    _autoSwitchTimer = Timer.periodic(
-      Duration(seconds: _autoSwitchIntervalSeconds),
-      (_) => unawaited(_onAutoSwitchTick()),
-    );
+    // Strict Offline Mode isolation: never poll backend APIs or auto-switch
+    // from Offline Mode to Online Mode in the background. Online transitions
+    // must be explicitly initiated by the operator.
   }
 
   Future<void> _onAutoSwitchTick() async {
-    if (!_autoSwitchEnabled ||
-        !AppModeController.instance.isOfflineMode ||
-        _isSyncing ||
-        _isAutoSwitchChecking) {
-      if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
-        _reconcileAutoSwitchTimer();
-      }
-      return;
-    }
-
-    _isAutoSwitchChecking = true;
-    try {
-      final healthy = await checkBackendHealth();
-      if (!healthy ||
-          !_autoSwitchEnabled ||
-          !AppModeController.instance.isOfflineMode ||
-          _isSyncing) {
-        return;
-      }
-
-      final report = await synchronizeAndSwitchOnline();
-      if (report.switchedToOnline) {
-        autoSwitchReportNotifier.value = report;
-      }
-    } catch (e) {
-      debugPrint('[OfflineSync] auto-switch tick warning: $e');
-    } finally {
-      _isAutoSwitchChecking = false;
-    }
+    _reconcileAutoSwitchTimer();
   }
 
   @visibleForTesting
@@ -249,12 +245,15 @@ class OfflineSyncService {
     _autoSwitchTimer?.cancel();
     _autoSwitchTimer = null;
     _autoSwitchEnabled = false;
-    _isAutoSwitchChecking = false;
     autoSwitchReportNotifier.value = null;
   }
 
   /// Pings unauthenticated health endpoint to confirm live API reachability.
-  Future<bool> checkBackendHealth() async {
+  /// Blocked in Offline Mode unless explicitly initiated by user sync ([allowOfflineProbe]).
+  Future<bool> checkBackendHealth({bool allowOfflineProbe = false}) async {
+    if (AppModeController.instance.isOfflineMode && !allowOfflineProbe) {
+      return false;
+    }
     try {
       final uri = Uri.parse('${AppConstants.baseUrl}/api/health');
       final res = await client.get(uri).timeout(const Duration(seconds: 5));
@@ -433,7 +432,7 @@ class OfflineSyncService {
         ),
       );
 
-      final healthy = await checkBackendHealth();
+      final healthy = await checkBackendHealth(allowOfflineProbe: true);
       if (!healthy) {
         if (previousMode == PosConnectionMode.offline) {
           await AppModeController.instance.setOfflineMode();
@@ -807,6 +806,36 @@ class OfflineSyncService {
                 'omitted_changes': rawOmittedChanges,
               },
             );
+            final resolvedServerOrderId = outcome?['server_order_id'] != null
+                ? AppConstants.parseInt(outcome?['server_order_id'])
+                : null;
+            final serverOrderMap = outcome?['server_order'] is Map
+                ? Map<String, dynamic>.from(outcome!['server_order'] as Map)
+                : null;
+            final primaryAddedList = (outcome?['primary_added_items'] as List? ?? const [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+            final subAddedList = (outcome?['sub_added_items'] as List? ?? const [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+            int sumQty(dynamic rawList) {
+              if (rawList is! List) return 0;
+              return rawList.fold<int>(
+                0,
+                (s, it) => s + (it is Map ? AppConstants.parseInt(it['quantity'], 1) : 0),
+              );
+            }
+            final primaryCount = outcome?['primary_item_count'] != null
+                ? AppConstants.parseInt(outcome!['primary_item_count'])
+                : sumQty(rawOrd['items']);
+            final subCount = outcome?['sub_item_count'] != null
+                ? AppConstants.parseInt(outcome!['sub_item_count'])
+                : sumQty(serverOrderMap?['items']);
+            final mergedCount = outcome?['merged_item_count'] != null
+                ? AppConstants.parseInt(outcome!['merged_item_count'])
+                : (primaryCount + subCount);
             omittedInfos.add(
               OfflineOmittedOrderInfo(
                 clientOrderUuid: uuid,
@@ -825,6 +854,16 @@ class OfflineSyncService {
                 isOrderClosed: isClosed,
                 conflictType: conflictType,
                 omittedChanges: rawOmittedChanges,
+                serverOrderId: (resolvedServerOrderId != null && resolvedServerOrderId > 0)
+                    ? resolvedServerOrderId
+                    : null,
+                serverOrder: serverOrderMap,
+                primaryOrder: Map<String, dynamic>.from(rawOrd),
+                primaryItemCount: primaryCount,
+                subItemCount: subCount,
+                mergedItemCount: mergedCount,
+                primaryAddedItems: primaryAddedList,
+                subAddedItems: subAddedList,
               ),
             );
             omittedCount++;
@@ -1033,6 +1072,71 @@ class OfflineSyncService {
       );
     } finally {
       _isSyncing = false;
+    }
+  }
+
+  /// Calls `POST /api/orders/resolve-sync-conflict` for an explicitly selected
+  /// resolution (`merge`, `acceptSub`, or `acceptPrimary`), updates local SQLite
+  /// with the authoritative server order, and refreshes floor/queue state.
+  Future<Map<String, dynamic>> resolveSyncConflict({
+    required OfflineOmittedOrderInfo conflict,
+    required OrderConflictResolution resolution,
+    Map<String, int> shiftIdMap = const {},
+  }) async {
+    try {
+      final user = await AuthService.instance.getStoredUser();
+      final bizId = user?.businessId.trim() ?? '';
+      final resKey = switch (resolution) {
+        OrderConflictResolution.merge => 'merge',
+        OrderConflictResolution.acceptSub => 'accept_sub',
+        OrderConflictResolution.acceptPrimary => 'accept_primary',
+      };
+
+      final uri =
+          Uri.parse('${AppConstants.baseUrl}/api/orders/resolve-sync-conflict');
+      final headers = await AuthService.instance.getAuthHeaders(isJson: true);
+      final response = await client
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              if (bizId.isNotEmpty) 'business_id': bizId,
+              'resolution': resKey,
+              'server_order_id': conflict.serverOrderId,
+              'client_order_uuid': conflict.clientOrderUuid,
+              'primary_order': conflict.primaryOrder ?? const {},
+              'shift_id_map': shiftIdMap,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          body['success'] != true) {
+        return {
+          'success': false,
+          'message':
+              body['message']?.toString() ?? 'Failed to resolve order conflict.',
+        };
+      }
+
+      final authoritativeOrder = body['order'] is Map
+          ? Map<String, dynamic>.from(body['order'] as Map)
+          : null;
+      await OrderSqlite.instance.resolveLocalConflictOrder(
+        clientOrderUuid: conflict.clientOrderUuid,
+        serverOrder: authoritativeOrder,
+        businessId: bizId,
+      );
+      unawaited(FloorPlanState.instance.refresh());
+      return {
+        'success': true,
+        'resolution': resKey,
+        'order': authoritativeOrder,
+      };
+    } catch (e) {
+      return ApiErrorHelper.fromException(e);
     }
   }
 

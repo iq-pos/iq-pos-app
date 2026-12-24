@@ -653,7 +653,8 @@ class OrderSqlite {
           'orders',
           where: clauses.join(' AND '),
           whereArgs: whereArgs,
-          orderBy: 'id DESC',
+          orderBy:
+              "CASE WHEN sync_status != 'synced' THEN 0 ELSE 1 END ASC, COALESCE(updated_at, created_at) DESC, CASE WHEN id < 0 THEN -id ELSE id END DESC",
           limit: 1,
         );
 
@@ -680,9 +681,12 @@ class OrderSqlite {
       }
     }
 
-    // 2. Fallback to in-memory cache (pick newest matching order by id DESC)
+    // 2. Fallback to in-memory cache (prioritize unsynced offline orders and newest timestamp;
+    //    handles negative local IDs like -1, -2, -3 correctly)
     Map<String, dynamic>? latestMatch;
-    int latestId = -1;
+    int latestOfflineRank = 2;
+    String latestTs = '';
+    int latestMag = -1;
     for (final order in _memoryOrders.values) {
       final tId = AppConstants.parseInt(order['table_id']);
       final status = order['order_status']?.toString();
@@ -699,9 +703,19 @@ class OrderSqlite {
           bizMatches &&
           locMatches &&
           (status == 'Pending' || status == 'KitchenIn')) {
+        final ss = order['sync_status']?.toString() ?? 'synced';
+        final rank = ss != 'synced' ? 0 : 1;
+        final ts = (order['updated_at'] ?? order['created_at'] ?? '').toString();
         final id = AppConstants.parseInt(order['id'] ?? order['order_id']);
-        if (id >= latestId) {
-          latestId = id;
+        final mag = id < 0 ? -id : id;
+        final isBetter = latestMatch == null ||
+            rank < latestOfflineRank ||
+            (rank == latestOfflineRank && ts.compareTo(latestTs) > 0) ||
+            (rank == latestOfflineRank && ts == latestTs && mag >= latestMag);
+        if (isBetter) {
+          latestOfflineRank = rank;
+          latestTs = ts;
+          latestMag = mag;
           latestMatch = order;
         }
       }
@@ -1780,6 +1794,70 @@ class OrderSqlite {
 
     await refreshAppModeQueueCounts(businessId: bizId);
     return normalized;
+  }
+
+  /// Clears any resolved local offline conflict record and persists the
+  /// authoritative [serverOrder] snapshot into SQLite (`sync_status = 'synced'`).
+  Future<void> resolveLocalConflictOrder({
+    required String clientOrderUuid,
+    Map<String, dynamic>? serverOrder,
+    String? businessId,
+  }) async {
+    final cleanUuid = clientOrderUuid.trim();
+    if (cleanUuid.isNotEmpty) {
+      _memoryOrders.removeWhere(
+        (_, o) => o['client_order_uuid']?.toString() == cleanUuid,
+      );
+    }
+
+    await open();
+    final db = _db;
+    if (db != null && cleanUuid.isNotEmpty) {
+      try {
+        final conflictRows = await db.query(
+          'orders',
+          columns: const ['id'],
+          where: 'client_order_uuid = ?',
+          whereArgs: [cleanUuid],
+        );
+        await db.transaction((txn) async {
+          for (final r in conflictRows) {
+            final oid = AppConstants.parseInt(r['id']);
+            if (oid != 0) await _deleteNormalizedOrderChildren(txn, oid);
+          }
+          await txn.delete(
+            'orders',
+            where: 'client_order_uuid = ?',
+            whereArgs: [cleanUuid],
+          );
+          await txn.delete(
+            'kitchen_tickets',
+            where: 'client_order_uuid = ?',
+            whereArgs: [cleanUuid],
+          );
+          await txn.delete(
+            'offline_sync_queue',
+            where: 'client_uuid = ?',
+            whereArgs: [cleanUuid],
+          );
+        });
+      } catch (e) {
+        debugPrint('OrderSqlite.resolveLocalConflictOrder error: $e');
+      }
+    }
+
+    if (serverOrder != null) {
+      final enriched = Map<String, dynamic>.from(serverOrder);
+      enriched['sync_status'] = 'synced';
+      if (businessId != null &&
+          businessId.trim().isNotEmpty &&
+          (enriched['business_id']?.toString().trim().isEmpty ?? true)) {
+        enriched['business_id'] = businessId.trim();
+      }
+      await saveOrderFromMap(enriched);
+    }
+
+    await refreshAppModeQueueCounts(businessId: businessId);
   }
 
   /// Refreshes AppModeController counters from SQLite `orders` / `offline_sync_queue`.

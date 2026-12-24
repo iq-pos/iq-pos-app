@@ -5,6 +5,7 @@ import '../constants/app_constants.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
 import '../models/product_model.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'terminal_service.dart';
@@ -803,6 +804,13 @@ class SocketService {
   /// Opens the connection using the stored session. Safe to call more than
   /// once; a second call while already connected to the same business+location is a no-op.
   Future<void> connect() async {
+    // Strict Offline Mode isolation: never open WebSocket or HTTP polling
+    // connections while Offline Mode is active.
+    if (AppModeController.instance.isOfflineMode) {
+      await disconnect();
+      return;
+    }
+
     final storedBizId = (await AuthService.instance.getBusinessId())?.trim();
     final targetBizId =
         (storedBizId != null && storedBizId.isNotEmpty) ? storedBizId : null;

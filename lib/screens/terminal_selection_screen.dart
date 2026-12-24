@@ -186,10 +186,10 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
       businessId: user?.businessId,
     );
 
-    // Always attempt the locations API regardless of Online / Offline Mode.
+    // Strict Offline Mode isolation: never call locations API when Offline Mode is active.
     final locResult = await LocationService.instance.fetchActiveLocations(
       businessId: user?.businessId,
-      bypassOfflineGuard: true,
+      bypassOfflineGuard: !AppModeController.instance.isOfflineMode,
     );
 
     if (!mounted || gen != _loadGeneration) return;
@@ -338,10 +338,10 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
   }
 
   Future<void> _fetchTerminalsForSelectedLocation({required int gen}) async {
-    // Always attempt the terminals API regardless of Online / Offline Mode.
+    // Strict Offline Mode isolation: never call terminals API when Offline Mode is active.
     final result = await TerminalService.instance.fetchTerminals(
       locationId: _selectedLocation?.id,
-      bypassOfflineGuard: true,
+      bypassOfflineGuard: !AppModeController.instance.isOfflineMode,
     );
 
     if (!mounted || gen != _loadGeneration) return;

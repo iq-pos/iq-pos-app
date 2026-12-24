@@ -56,7 +56,9 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
 
     unawaited(_syncModuleConfigForUsers(users, gen: gen));
 
-    if (refreshFromApi && users.isNotEmpty) {
+    if (refreshFromApi &&
+        users.isNotEmpty &&
+        !AppModeController.instance.isOfflineMode) {
       await _refreshUsersFromApi(users, gen: gen);
     }
   }
@@ -163,7 +165,12 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
     if (_validatingUserId != null) return;
     setState(() => _validatingUserId = record.user.id);
 
-    // Always attempt the backend validation API regardless of Online / Offline Mode.
+    // Strict Offline Mode isolation: never call user validation API while offline.
+    if (AppModeController.instance.isOfflineMode) {
+      await _selectUserOffline(record);
+      return;
+    }
+
     final result = await AuthService.instance.validateStoredUser(record);
     if (!mounted) return;
 
