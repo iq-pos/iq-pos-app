@@ -1006,13 +1006,13 @@ void main() {
       expect(find.byType(SalesHistoryScreen), findsOneWidget);
       final initialState = tester.state(find.byType(SalesHistoryScreen));
 
-      // Sales History displays only the Completed summary card
+      // Sales History displays no summary cards
       expect(
         find.descendant(
           of: find.byType(SalesHistoryScreen),
           matching: find.text('Completed'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(

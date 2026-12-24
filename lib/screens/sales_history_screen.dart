@@ -1305,11 +1305,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // 1. Summary Cards
-                        _buildSummaryCards(),
-                        const SizedBox(height: 20),
-
-                        // 2. Filter Bar Box
+                        // 1. Filter Bar Box
                         _buildFilterBox(),
                         const SizedBox(height: 20),
                       ],
@@ -1368,86 +1364,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   // ══════════════════════════════════════════════════
-  //  1. SUMMARY CARD (COMPLETED ORDERS ONLY)
-  // ══════════════════════════════════════════════════
-
-  Widget _buildSummaryCards() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
-        child: _summaryCard(
-          'Completed',
-          _formatNumber(_totalOrders),
-          Icons.check_circle_rounded,
-          const Color(0xFFECFDF5),
-          const Color(0xFF10B981),
-          countColor: const Color(0xFF10B981),
-        ),
-      ),
-    );
-  }
-
-  Widget _summaryCard(
-    String title,
-    String countStr,
-    IconData icon,
-    Color bg,
-    Color iconColor, {
-    Color? countColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppConstants.posGreen,
-          width: 2.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppConstants.posGreen.withValues(alpha: 0.12),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, size: 22, color: iconColor),
-          ),
-          const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                countStr,
-                style: GoogleFonts.inter(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: countColor ?? AppConstants.posTextDark,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ══════════════════════════════════════════════════
-  //  2. FILTER BOX
+  //  1. FILTER BOX
   // ══════════════════════════════════════════════════
 
   Widget _buildFilterBox() {

@@ -142,11 +142,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Initial batch fetches page 1 with limit 20 & status=Completed; no stats call or other cards
+      // 1. Initial batch fetches page 1 with limit 20 & status=Completed; no stats call or summary cards
       expect(statsCalls, 0);
       expect(requestedPages, ['page=1&limit=20&status=Completed']);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('44'), findsOneWidget);
+      expect(find.text('Completed'), findsNothing);
       expect(find.text('All Orders'), findsNothing);
       expect(find.text('Pending'), findsNothing);
       expect(find.text('Canceled'), findsNothing);
