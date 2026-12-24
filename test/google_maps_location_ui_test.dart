@@ -337,11 +337,49 @@ void main() {
     await tester.tap(printQrFinder);
     await tester.pumpAndSettle();
 
+    // First shows selection popup with Customer Delivery and Delivery Partner.
+    expect(find.byKey(const Key('delivery_qr_option_customer')), findsOneWidget);
+    expect(find.byKey(const Key('delivery_qr_option_partner')), findsOneWidget);
+    expect(find.text('Customer Delivery'), findsOneWidget);
+    expect(find.text('Delivery Partner'), findsOneWidget);
+
+    // 1. Selecting Customer Delivery shows existing customer delivery QR.
+    await tester.tap(find.byKey(const Key('delivery_qr_option_customer')));
+    await tester.pumpAndSettle();
+
     expect(find.text('Food Delivery · Smart Ordering QR'), findsOneWidget);
-    final qrView = tester.widget<QrCodeView>(find.byType(QrCodeView));
+    final customerQr = tester.widget<QrCodeView>(find.byType(QrCodeView));
     expect(
-      qrView.data,
+      customerQr.data,
       'https://smart-ordering.iqpos.in/?delivery=&business_id=500&location_id=7',
     );
+
+    // Close QR popup and open Print QR again.
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(printQrFinder);
+    await tester.pumpAndSettle();
+
+    // 2. Selecting Delivery Partner shows the Delivery Partner portal QR.
+    await tester.tap(find.byKey(const Key('delivery_qr_option_partner')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delivery Partner · Website QR'), findsOneWidget);
+    final partnerQr = tester.widget<QrCodeView>(find.byType(QrCodeView));
+    expect(
+      partnerQr.data,
+      'https://smart-ordering.iqpos.in/delivery-partner/500/7',
+    );
+    expect(find.text('Print QR Playcard'), findsOneWidget);
+
+    // Close and verify Cancel dismisses selection dialog without opening QR popup.
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(printQrFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrCodeView), findsNothing);
   });
 }

@@ -15,6 +15,8 @@ import '../widgets/smart_order_qr_dialog.dart';
 import '../widgets/smooth_sliding_toggle.dart';
 import 'delivery_detail_screen.dart';
 
+enum _DeliveryQrChoice { customerDelivery, deliveryPartner }
+
 class DeliveryScreen extends StatefulWidget {
   final VoidCallback? onMenuToggle;
 
@@ -97,31 +99,236 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   }
 
   Future<void> _showDeliveryQrDialog() async {
+    final choice = await _showDeliveryQrSelectionDialog();
+    if (choice == null || !mounted) return;
+
     final bizId = await SettingsService.resolveCurrentBusinessId();
     final locId = LocationService.instance.currentLocationId ??
         await AuthService.instance.getLocationId();
     final baseUrl = await SettingsService.instance.getSmartOrderingBaseUrl();
-    final deliveryUrl = SettingsService.buildSmartOrderingUrl(
+    if (!mounted) return;
+
+    if (choice == _DeliveryQrChoice.customerDelivery) {
+      final deliveryUrl = SettingsService.buildSmartOrderingUrl(
+        baseUrl: baseUrl,
+        mode: 'delivery=',
+        businessId: bizId,
+        locationId: locId,
+      );
+
+      SmartOrderQrDialog.show(
+        context: context,
+        title: 'Food Delivery · Smart Ordering QR',
+        subtitle: 'Scan to open the Food Delivery ordering website',
+        fetchQr: () => SettingsService.instance.getSmartOrderQR(mode: 'delivery', businessId: bizId),
+        defaultUrl: deliveryUrl,
+        forcedUrl: deliveryUrl,
+        placardTitle: 'FOOD DELIVERY',
+        placardSubtitle: 'Scan with your phone camera to order delivery',
+        placardType: 'SMART ORDERING DELIVERY PLACARD',
+        fileNamePrefix: 'food-delivery-qr',
+        infoText: 'Customers can scan this QR code to open the Food Delivery storefront directly for this branch.',
+        requireSmartOrderingModule: false,
+      );
+      return;
+    }
+
+    if (bizId.trim().isEmpty || locId == null || locId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a business location before generating the Delivery Partner QR.'),
+          backgroundColor: AppConstants.posRed,
+        ),
+      );
+      return;
+    }
+
+    final partnerUrl = SettingsService.buildDeliveryPartnerUrl(
       baseUrl: baseUrl,
-      mode: 'delivery=',
       businessId: bizId,
       locationId: locId,
     );
 
-    if (!mounted) return;
     SmartOrderQrDialog.show(
       context: context,
-      title: 'Food Delivery · Smart Ordering QR',
-      subtitle: 'Scan to open the Food Delivery ordering website',
-      fetchQr: () => SettingsService.instance.getSmartOrderQR(mode: 'delivery', businessId: bizId),
-      defaultUrl: deliveryUrl,
-      forcedUrl: deliveryUrl,
-      placardTitle: 'FOOD DELIVERY',
-      placardSubtitle: 'Scan with your phone camera to order delivery',
-      placardType: 'SMART ORDERING DELIVERY PLACARD',
-      fileNamePrefix: 'food-delivery-qr',
-      infoText: 'Customers can scan this QR code to open the Food Delivery storefront directly for this branch.',
+      title: 'Delivery Partner · Website QR',
+      subtitle: 'Scan to open the Delivery Partner login portal',
+      fetchQr: () async => null,
+      defaultUrl: partnerUrl,
+      forcedUrl: partnerUrl,
+      placardTitle: 'DELIVERY PARTNER',
+      placardSubtitle: 'Scan with your phone camera to open the rider portal',
+      placardType: 'DELIVERY PARTNER PORTAL PLACARD',
+      fileNamePrefix: 'delivery-partner-qr',
+      infoText: 'Delivery partners can scan this QR code to open the rider portal for this branch.',
       requireSmartOrderingModule: false,
+    );
+  }
+
+  Future<_DeliveryQrChoice?> _showDeliveryQrSelectionDialog() {
+    Widget optionTile({
+      required BuildContext ctx,
+      required Key key,
+      required _DeliveryQrChoice choice,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required Color accentColor,
+      required Color bgColor,
+    }) {
+      return InkWell(
+        key: key,
+        onTap: () => Navigator.pop(ctx, choice),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accentColor, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        color: AppConstants.posTextMedium,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, color: accentColor, size: 20),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return showDialog<_DeliveryQrChoice>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(20, 18, 14, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppConstants.posGreenLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.qr_code_2_rounded,
+                size: 22,
+                color: AppConstants.posGreenDark,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Print QR',
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppConstants.posTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Select which delivery QR code to display and print',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppConstants.posTextMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 20, color: AppConstants.posTextMedium),
+              onPressed: () => Navigator.pop(ctx),
+              splashRadius: 18,
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 390,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              optionTile(
+                ctx: ctx,
+                key: const Key('delivery_qr_option_customer'),
+                choice: _DeliveryQrChoice.customerDelivery,
+                icon: Icons.storefront_rounded,
+                title: 'Customer Delivery',
+                subtitle: 'Smart Ordering website for customers to place delivery orders',
+                accentColor: AppConstants.posGreenDark,
+                bgColor: AppConstants.posGreenLight,
+              ),
+              const SizedBox(height: 10),
+              optionTile(
+                ctx: ctx,
+                key: const Key('delivery_qr_option_partner'),
+                choice: _DeliveryQrChoice.deliveryPartner,
+                icon: Icons.two_wheeler_rounded,
+                title: 'Delivery Partner',
+                subtitle: 'Delivery Partner portal login for riders at this location',
+                accentColor: const Color(0xFF1D4ED8),
+                bgColor: const Color(0xFFEFF6FF),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppConstants.posTextMedium,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

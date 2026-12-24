@@ -2136,6 +2136,24 @@ class SettingsService {
     return '$cleanBase/$query';
   }
 
+  /// Builds the business/location-specific Delivery Partner website URL:
+  /// `https://smart-ordering.iqpos.in/delivery-partner/<business_id>/<location_id>`.
+  static String buildDeliveryPartnerUrl({
+    String baseUrl = AppConstants.dynamicQrBaseUrl,
+    required String businessId,
+    int? locationId,
+  }) {
+    final cleanBase = normalizeSmartOrderingBaseUrl(baseUrl);
+    final encodedBiz = Uri.encodeComponent(businessId.trim());
+    if (encodedBiz.isEmpty) {
+      return '$cleanBase/delivery-partner';
+    }
+    if (locationId != null && locationId > 0) {
+      return '$cleanBase/delivery-partner/$encodedBiz/$locationId';
+    }
+    return '$cleanBase/delivery-partner/$encodedBiz';
+  }
+
   /// Fetch static table QR details from backend with dynamic business_id
   Future<Map<String, dynamic>?> getTableQR(int tableId, {String? businessId}) async {
     try {
