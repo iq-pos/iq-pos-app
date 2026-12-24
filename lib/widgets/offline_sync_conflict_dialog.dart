@@ -353,7 +353,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Merging combines both orders (${conflict.primaryItemCount} Primary + ${conflict.subItemCount} Sub-Terminal = ${conflict.mergedItemCount} total product(s)).',
+                              'Merging combines both orders without duplicates (${conflict.mergedItemCount} total product(s)).',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,

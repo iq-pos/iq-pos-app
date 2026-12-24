@@ -128,16 +128,16 @@ void main() {
         'grand_total': 800.0,
         'items': const [],
       },
-      primaryItemCount: 6,
-      subItemCount: 8,
-      mergedItemCount: 14,
+      primaryItemCount: 4,
+      subItemCount: 4,
+      mergedItemCount: 6,
       primaryAddedItems: const [
         {'product_name': 'Pizza', 'quantity': 1},
         {'product_name': 'Juice', 'quantity': 1},
       ],
       subAddedItems: const [
-        {'product_name': 'Soup', 'quantity': 2},
-        {'product_name': 'Tea', 'quantity': 2},
+        {'product_name': 'Soup', 'quantity': 1},
+        {'product_name': 'Tea', 'quantity': 1},
       ],
     );
 
@@ -145,9 +145,9 @@ void main() {
       await tester.tap(find.text('OpenConflict'));
       await tester.pumpAndSettle();
       expect(find.text('Order Conflict Detected'), findsOneWidget);
-      expect(find.text('Merge Orders (14 products)'), findsOneWidget);
-      expect(find.text('Accept Sub-Terminal (8)'), findsOneWidget);
-      expect(find.text('Accept Primary (6)'), findsOneWidget);
+      expect(find.text('Merge Orders (6 products)'), findsOneWidget);
+      expect(find.text('Accept Sub-Terminal (4)'), findsOneWidget);
+      expect(find.text('Accept Primary (4)'), findsOneWidget);
       await tester.tap(find.byKey(key));
       await tester.pumpAndSettle();
     }
