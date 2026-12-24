@@ -1256,6 +1256,12 @@ class OrderSqlite {
         line['base_price'] = ir['base_price'];
         line['modifiers_total'] = ir['modifiers_total'];
         line['total'] = ir['line_subtotal'];
+        final unitPriceVal = AppConstants.parseDouble(ir['unit_price']);
+        final basePriceVal = AppConstants.parseDouble(ir['base_price']);
+        final modsTotalVal = AppConstants.parseDouble(ir['modifiers_total']);
+        if ((unitPriceVal - (basePriceVal + modsTotalVal)).abs() >= 0.005) {
+          line['is_price_overridden'] = true;
+        }
         line['notes'] = ir['item_notes'];
         line['kitchen_status'] = ir['kitchen_status'];
         if (modsByItem.containsKey(iid)) {

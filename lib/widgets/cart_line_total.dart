@@ -162,11 +162,15 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
   void _onKeyPress(String key) {
     setState(() {
       _error = null;
-      _controller.text = CustomNumericKeypad.appendKey(
+      final next = CustomNumericKeypad.appendKey(
         _controller.text,
         key,
         isFirstInput: _isFirstInput,
         maxDecimalPlaces: 2,
+      );
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
       );
       _isFirstInput = false;
     });
@@ -175,7 +179,11 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
   void _onBackspace() {
     setState(() {
       _error = null;
-      _controller.text = CustomNumericKeypad.handleBackspace(_controller.text);
+      final next = CustomNumericKeypad.handleBackspace(_controller.text);
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
       _isFirstInput = false;
     });
   }

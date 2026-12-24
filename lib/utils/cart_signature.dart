@@ -83,6 +83,7 @@ String cartSignatureV2({
   required List<ModifierModel> allModifiers,
   required List<ModifierSetModel> allModifierSets,
   required ProductModel? Function(int id) productLookup,
+  bool isPriceOverridden = false,
 }) {
   final latestProd = productLookup(product.id);
   final nextProd = latestProd ?? product;
@@ -171,14 +172,16 @@ String cartSignatureV2({
   }).toList(growable: false);
 
   double nextCustomPrice = currentCustomPrice;
-  if (modifierEntries.isNotEmpty || nextEntries.isNotEmpty) {
-    nextCustomPrice = baseAfter +
-        nextEntries.fold<double>(0.0, (s, m) => s + m.totalPerParentUnit);
-  } else if (comboSelections.isNotEmpty || nextCombos.isNotEmpty) {
-    nextCustomPrice = baseAfter +
-        nextCombos.fold<double>(0.0, (s, c) => s + c.modifiersTotal);
-  } else if (priceDelta != 0) {
-    nextCustomPrice = currentCustomPrice + priceDelta;
+  if (!isPriceOverridden) {
+    if (modifierEntries.isNotEmpty || nextEntries.isNotEmpty) {
+      nextCustomPrice = baseAfter +
+          nextEntries.fold<double>(0.0, (s, m) => s + m.totalPerParentUnit);
+    } else if (comboSelections.isNotEmpty || nextCombos.isNotEmpty) {
+      nextCustomPrice = baseAfter +
+          nextCombos.fold<double>(0.0, (s, c) => s + c.modifiersTotal);
+    } else if (priceDelta != 0) {
+      nextCustomPrice = currentCustomPrice + priceDelta;
+    }
   }
 
   if (nextCustomPrice != currentCustomPrice) {

@@ -68,6 +68,7 @@ class _DineInCartItem {
   final ProductVariationModel? selectedVariation;
   int quantity;
   double customPrice;
+  bool isPriceOverridden;
   List<ProductModifierModel> selectedModifiers;
   final List<SelectedModifierEntry> modifierEntries;
   final List<SelectedComboItemConfig> comboSelections;
@@ -81,6 +82,7 @@ class _DineInCartItem {
     this.selectedVariation,
     int quantity = 1,
     double? customPrice,
+    this.isPriceOverridden = false,
     List<ProductModifierModel>? selectedModifiers,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
@@ -117,6 +119,15 @@ class _DineInCartItem {
   double get total => unitPrice * quantity;
   double get basePrice =>
       explicitBasePrice ?? selectedVariation?.price ?? product.price;
+  double get modifiersPerUnit {
+    if (modifierEntries.isNotEmpty) {
+      return modifierEntries.fold(0.0, (s, m) => s + m.totalPerParentUnit);
+    }
+    if (comboSelections.isNotEmpty) {
+      return comboSelections.fold(0.0, (s, c) => s + c.modifiersTotal);
+    }
+    return selectedModifiers.fold(0.0, (s, m) => s + m.price);
+  }
 
   String get signature {
     final baseSig = cartSignatureV2(
@@ -179,6 +190,12 @@ class _DineInCartItem {
       selectedModifiers: selectedModifiers,
     );
 
+    final effectiveBasePrice = isPriceOverridden
+        ? ((unitPrice - modifiersPerUnit) > 0
+            ? unitPrice - modifiersPerUnit
+            : 0.0)
+        : basePrice;
+
     return {
       'product_id': product.id,
       if (selectedVariation != null) ...{
@@ -192,9 +209,10 @@ class _DineInCartItem {
       },
       'product_name': formattedName,
       'product_type': product.productType,
-      'base_price': basePrice,
+      'base_price': effectiveBasePrice,
       'quantity': quantity,
       'price': unitPrice,
+      if (isPriceOverridden) 'is_price_overridden': true,
       if (isHistoricalSnapshot) 'preserve_snapshot': true,
       if (historicalTaxSnapshot != null)
         'tax_breakdown': historicalTaxSnapshot!.toJson(),
@@ -289,6 +307,7 @@ class _TableCartState {
   /// ringing — "is the cart empty" cannot tell those apart, because a cart
   /// loaded from an existing order is not empty either.
   bool hasLocalEdits = false;
+  bool hasPriceEdits = false;
   int? expectedOrderId;
   int expectedRevisionNumber = 0;
   Map<String, dynamic>? remoteConflictOrder;
@@ -551,6 +570,7 @@ class _DineInScreenState extends State<DineInScreen>
         allModifiers: allMods,
         allModifierSets: allSets,
         productLookup: _catalog.productById,
+        isPriceOverridden: item.isPriceOverridden,
       );
       if (res.changed) {
         items[idx] = _DineInCartItem(
@@ -558,6 +578,7 @@ class _DineInScreenState extends State<DineInScreen>
           selectedVariation: res.selectedVariation,
           quantity: item.quantity,
           customPrice: res.customPrice,
+          isPriceOverridden: item.isPriceOverridden,
           selectedModifiers: item.selectedModifiers,
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
@@ -1410,6 +1431,7 @@ class _DineInScreenState extends State<DineInScreen>
         // This cart is now exactly the server's copy, so a later live update for
         // this table is free to replace it.
         nextState.hasLocalEdits = false;
+        nextState.hasPriceEdits = false;
         nextState.expectedOrderId = nextState.activeOrderId;
         nextState.expectedRevisionNumber =
             AppConstants.parseInt(validatedExisting['revision_number'], 1);
@@ -2878,6 +2900,7 @@ class _DineInScreenState extends State<DineInScreen>
 
         if (res['success'] == true) {
           cartState.serverHadCoupon = cartState.appliedCoupons.isNotEmpty;
+          cartState.hasPriceEdits = false;
           final savedTotal = res['grand_total'] != null
               ? AppConstants.parseDouble(res['grand_total'])
               : _grandTotal;
@@ -3276,9 +3299,10 @@ class _DineInScreenState extends State<DineInScreen>
         final existingOrderId = cartState.activeOrderId;
         int orderId = existingOrderId ?? 0;
 
-        // If the table was already sent to Kitchen In and has no pending unsent kitchen items:
+        // If the table was already sent to Kitchen In and has no pending unsent kitchen items or price edits:
         final alreadySentToKitchen = (existingOrderId != null && existingOrderId > 0) &&
-            !cartState.hasPendingKitchenWork;
+            !cartState.hasPendingKitchenWork &&
+            !cartState.hasPriceEdits;
 
         if (!alreadySentToKitchen) {
           // Direct checkout or table with newly added items: save changes.
@@ -3331,6 +3355,7 @@ class _DineInScreenState extends State<DineInScreen>
           }
 
           cartState.serverHadCoupon = cartState.appliedCoupons.isNotEmpty;
+          cartState.hasPriceEdits = false;
           orderId = AppConstants.parseInt(saveRes['order_id']);
           cartState.activeOrderId = orderId != 0 ? orderId : cartState.activeOrderId;
           orderNum = saveRes['order_number'] as String? ??
@@ -6080,10 +6105,36 @@ class _DineInScreenState extends State<DineInScreen>
               onIncrement: () => _incrementLine(item),
               onQuantityChanged: (newQty) => _setLineQuantity(item, newQty),
               onTotalChanged: (newTotal) {
+                if (item.quantity <= 0) return;
                 setState(() {
-                  item.customPrice = newTotal / item.quantity;
+                  final oldKey = item.kitchenKey;
+                  final newUnitPrice = newTotal / item.quantity;
+                  item.customPrice = newUnitPrice;
+                  item.isPriceOverridden = true;
+                  final newKey = item.kitchenKey;
                   if (_cartTable != null) {
-                    _stateFor(_cartTable!.id).hasLocalEdits = true;
+                    final tableState = _stateFor(_cartTable!.id);
+                    tableState.hasLocalEdits = true;
+                    if (oldKey != newKey &&
+                        tableState.kitchenSent.containsKey(oldKey)) {
+                      final prevSent = tableState.kitchenSent[oldKey] ?? 0;
+                      final moveQty =
+                          prevSent < item.quantity ? prevSent : item.quantity;
+                      if (moveQty > 0) {
+                        final remaining = prevSent - moveQty;
+                        if (remaining <= 0) {
+                          tableState.kitchenSent.remove(oldKey);
+                        } else {
+                          tableState.kitchenSent[oldKey] = remaining;
+                        }
+                        tableState.kitchenSent[newKey] =
+                            (tableState.kitchenSent[newKey] ?? 0) + moveQty;
+                      }
+                    }
+                    if (tableState.activeOrderId != null &&
+                        tableState.activeOrderId! > 0) {
+                      tableState.hasPriceEdits = true;
+                    }
                   }
                 });
                 if (_cartTable != null) {

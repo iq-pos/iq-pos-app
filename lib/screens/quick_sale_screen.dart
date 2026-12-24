@@ -54,6 +54,7 @@ class _CartItem {
   final ProductVariationModel? selectedVariation;
   int quantity;
   double customPrice;
+  bool isPriceOverridden;
   List<ProductModifierModel> selectedModifiers;
   final List<SelectedModifierEntry> modifierEntries;
   final List<SelectedComboItemConfig> comboSelections;
@@ -63,6 +64,7 @@ class _CartItem {
     this.selectedVariation,
     int quantity = 1,
     double? customPrice,
+    this.isPriceOverridden = false,
     List<ProductModifierModel>? selectedModifiers,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
@@ -91,6 +93,15 @@ class _CartItem {
   double get unitPrice => customPrice;
   double get total => unitPrice * quantity;
   double get basePrice => selectedVariation?.price ?? product.price;
+  double get modifiersPerUnit {
+    if (modifierEntries.isNotEmpty) {
+      return modifierEntries.fold(0.0, (s, m) => s + m.totalPerParentUnit);
+    }
+    if (comboSelections.isNotEmpty) {
+      return comboSelections.fold(0.0, (s, c) => s + c.modifiersTotal);
+    }
+    return selectedModifiers.fold(0.0, (s, m) => s + m.price);
+  }
 
   String get signature => cartSignatureV2(
         product: product,
@@ -283,6 +294,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         allModifiers: allMods,
         allModifierSets: allSets,
         productLookup: _catalog.productById,
+        isPriceOverridden: item.isPriceOverridden,
       );
       if (res.changed) {
         _cart[idx] = _CartItem(
@@ -290,6 +302,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           selectedVariation: res.selectedVariation,
           quantity: item.quantity,
           customPrice: res.customPrice,
+          isPriceOverridden: item.isPriceOverridden,
           selectedModifiers: item.selectedModifiers,
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
@@ -2151,7 +2164,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
               onIncrement: () => _incrementLine(item),
               onQuantityChanged: (newQty) => _setLineQuantity(item, newQty),
               onTotalChanged: (newTotal) {
-                setState(() => item.customPrice = newTotal / item.quantity);
+                if (item.quantity <= 0) return;
+                setState(() {
+                  item.customPrice = newTotal / item.quantity;
+                  item.isPriceOverridden = true;
+                });
                 _revalidateAppliedCoupon();
               },
               onRemove: () => _removeLine(item),
@@ -2425,6 +2442,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         selectedModifiers: i.selectedModifiers,
       );
 
+      final effectiveBasePrice = i.isPriceOverridden
+          ? ((i.unitPrice - i.modifiersPerUnit) > 0
+              ? i.unitPrice - i.modifiersPerUnit
+              : 0.0)
+          : i.basePrice;
+
       return {
         'product_id': i.product.id,
         if (i.selectedVariation != null) ...{
@@ -2438,9 +2461,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         },
         'product_name': formattedName,
         'product_type': i.product.productType,
-        'base_price': i.basePrice,
+        'base_price': effectiveBasePrice,
         'quantity': i.quantity,
         'price': i.unitPrice,
+        if (i.isPriceOverridden) 'is_price_overridden': true,
         if (modifiersPayload != null) 'modifiers': modifiersPayload,
         if (i.product.isCombo && i.comboSelections.isNotEmpty)
           'combo_selections':
