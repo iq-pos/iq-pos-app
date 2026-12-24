@@ -248,11 +248,15 @@ MockClient _buildSalesHistoryClient() {
     }
 
     if (path.endsWith('/api/orders')) {
+      final status = request.url.queryParameters['status'];
+      final filtered = (status != null && status.isNotEmpty)
+          ? allOrders.where((o) => o['order_status'] == status).toList()
+          : allOrders;
       return http.Response(
         jsonEncode({
           'success': true,
-          'orders': allOrders,
-          'pagination': {'total': allOrders.length, 'page': 1, 'totalPages': 1},
+          'orders': filtered,
+          'pagination': {'total': filtered.length, 'page': 1, 'totalPages': 1},
         }),
         200,
       );
@@ -519,10 +523,9 @@ void main() {
           expect(find.text('VOUCH100'), findsOneWidget);
           expect(find.text('Voucher'), findsOneWidget);
 
-          expect(find.text('Lunch Promo'), findsOneWidget);
-          expect(find.text('PROMO15'), findsOneWidget);
-          expect(find.text('Promo Code'), findsOneWidget);
-          expect(find.text('Manual: -₹10.00'), findsOneWidget);
+          // Pending orders (#ORD-700103) are excluded from Sales History
+          expect(find.text('#ORD-700103'), findsNothing);
+          expect(find.text('Lunch Promo'), findsNothing);
 
           // Open Before-GST Order Details modal (#ORD-700101)
           await tester.tap(find.text('#ORD-700101'));
@@ -563,22 +566,6 @@ void main() {
 
           await tester.tap(find.text('Close'));
           await tester.pumpAndSettle();
-
-          // Open Pending combined Promo Code Order modal (#ORD-700103)
-          await tester.tap(find.text('#ORD-700103'));
-          await tester.pumpAndSettle();
-          _assertNoException(tester, 'open Pending Order modal at $size');
-
-          expect(find.text('Pending Order — #ORD-700103'), findsOneWidget);
-          expect(find.text('Normal Discount'), findsOneWidget);
-          expect(find.text('Total Including GST'), findsOneWidget);
-          expect(
-            find.descendant(
-              of: find.byType(AlertDialog),
-              matching: find.text('Lunch Promo'),
-            ),
-            findsWidgets,
-          );
         },
       );
     }

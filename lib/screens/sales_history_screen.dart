@@ -8,19 +8,14 @@ import '../services/order_pdf_service.dart';
 import '../services/order_service.dart';
 import '../services/print_gate.dart';
 import '../services/printer_service.dart';
-import '../services/receipt_auto_print.dart';
 import '../services/receipt_service.dart';
 import '../services/report_email_service.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/refund_calculator.dart';
 import '../widgets/api_error_toaster.dart';
-import '../widgets/app_dropdown.dart';
 import '../widgets/date_range_picker_popup.dart';
-import '../widgets/payment_method_dialog.dart';
 import '../widgets/receipt_preview_dialog.dart';
 import '../widgets/refund_dialog.dart';
-import '../widgets/cash_float/register_closed_dialog.dart';
-import '../widgets/product_sync_required_dialog.dart';
 
 enum _SalesHistoryPrintChoice { orderReceipt, kitchenReceipt, bothReceipts }
 
@@ -41,18 +36,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   bool _isLoading = true;
 
   // Filter state
-  String _selectedStatusFilter = 'All'; // 'All' | 'Completed' | 'Pending' | 'Canceled'
   DateTime? _startDate;
   DateTime? _endDate;
 
-  // Data state
+  // Data state (Completed orders fetched directly from the orders table)
   List<dynamic> _orders = [];
-  Map<String, dynamic> _stats = {
-    'all': 0,
-    'completed': 0,
-    'pending': 0,
-    'cancelled': 0,
-  };
 
   // Infinite scroll pagination state (20 orders per batch)
   static const int _pageSize = 20;
@@ -105,11 +93,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return 'obj:${identityHashCode(raw)}';
   }
 
-  String _currentStatusQuery() {
-    if (_selectedStatusFilter == 'Completed') return OrderService.statusCompleted;
-    if (_selectedStatusFilter == 'Pending') return OrderService.statusPending;
-    if (_selectedStatusFilter == 'Canceled') return OrderService.statusCancelled;
-    return '';
+  bool _isCompletedOrder(dynamic raw) {
+    if (raw is! Map) return false;
+    return (raw['order_status']?.toString().trim() ?? '') ==
+        OrderService.statusCompleted;
   }
 
   bool _computeHasMore({
@@ -160,35 +147,25 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     // Format dates for API query (yyyy-MM-dd)
     final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
     final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
-    final statusQuery = _currentStatusQuery();
 
-    // Fetch stats + first batch of orders in parallel
-    final results = await Future.wait([
-      OrderService.instance.getOrderStats(),
-      OrderService.instance.getOrders(
-        page: 1,
-        limit: _pageSize,
-        status: statusQuery,
-        startDate: startStr,
-        endDate: endStr,
-      ),
-    ]);
+    // Single Orders API call constrained to Completed orders (orders table only).
+    final ordersRes = await OrderService.instance.getOrders(
+      page: 1,
+      limit: _pageSize,
+      status: OrderService.statusCompleted,
+      startDate: startStr,
+      endDate: endStr,
+    );
 
     if (!mounted || gen != _loadGeneration) return;
 
-    final statsRes = results[0];
-    final ordersRes = results[1];
-
     setState(() {
-      if (statsRes['success'] == true && statsRes['stats'] != null) {
-        _stats = statsRes['stats'] as Map<String, dynamic>;
-      }
-
       if (ordersRes['success'] == true) {
         final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
         _seenOrderKeys.clear();
         final deduped = <dynamic>[];
         for (final ord in rawOrders) {
+          if (!_isCompletedOrder(ord)) continue;
           final key = _orderUniqueKey(ord);
           if (_seenOrderKeys.add(key)) {
             deduped.add(ord);
@@ -227,7 +204,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     final nextPage = _currentPage + 1;
     final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
     final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
-    final statusQuery = _currentStatusQuery();
 
     setState(() {
       _isLoadingMore = true;
@@ -237,7 +213,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     final ordersRes = await OrderService.instance.getOrders(
       page: nextPage,
       limit: _pageSize,
-      status: statusQuery,
+      status: OrderService.statusCompleted,
       startDate: startStr,
       endDate: endStr,
     );
@@ -249,6 +225,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
         final added = <dynamic>[];
         for (final ord in rawOrders) {
+          if (!_isCompletedOrder(ord)) continue;
           final key = _orderUniqueKey(ord);
           if (_seenOrderKeys.add(key)) {
             added.add(ord);
@@ -289,7 +266,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
   void _clearFilter() {
     setState(() {
-      _selectedStatusFilter = 'All';
       _startDate = null;
       _endDate = null;
     });
@@ -330,74 +306,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     _fetchData(reset: true);
   }
 
-  // ── DELETE CANCELED ORDERS ────────────────────────────────────
-
-  Future<void> _confirmDeleteCanceledOrders() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(color: AppConstants.posRedLight, borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.delete_forever_rounded, color: AppConstants.posRed, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Text('Delete Canceled Orders', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: AppConstants.posTextDark)),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to permanently delete ALL canceled orders? This action cannot be undone.',
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppConstants.posRed,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: Text('Delete All', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      final res = await OrderService.instance.deleteCancelledOrders();
-      if (!mounted) return;
-
-      if (res['success'] == true) {
-        _showSnackBar(res['message'] ?? 'Canceled orders deleted successfully.');
-        _fetchData(reset: true);
-      } else {
-        _showSnackBar(res['message'] ?? 'Failed to delete canceled orders', isError: true);
-      }
-    }
-  }
-
-  // ── PENDING ORDER ACTIONS ─────────────────────────────────────
-
-  /// Immediately shows the Pending Order dialog with fixed dimensions and only
-  /// a loader inside until the full order details are retrieved.
-  Future<void> _showPendingOrderActionsModal(Map<String, dynamic> rawOrder) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => _PendingOrderActionsDialog(
-        rawOrder: rawOrder,
-        state: this,
-      ),
-    );
-  }
-
   // ── ORDER DETAILS MODAL ───────────────────────────────────────
 
   /// Sends an order's receipt to every enabled USB / LAN printer, using the
@@ -405,19 +313,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   ///
   /// Immediately displays the Receipt Preview popup with its fixed dimensions
   /// and shows a loader while fetching the order data and preparing the print job.
-  Future<void> _printReceiptFor(Map<String, dynamic> order) =>
-      _openOrderReceiptPreview(order, includeKitchen: true, useClaimedKitchen: true);
-
   Future<void> _openOrderReceiptPreview(
     Map<String, dynamic> order, {
     bool includeKitchen = false,
     bool useClaimedKitchen = false,
   }) async {
-    final orderId = AppConstants.parseInt(order['id']);
-    if (orderId != 0) {
-      ReceiptAutoPrint.instance.markAsPrinted(orderId);
-    }
-
     await showReceiptPreview(
       context: context,
       forceShowPreview: true,
@@ -707,97 +607,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         state: this,
       ),
     );
-  }
-
-  Future<void> _handlePendingOrderCompletion({
-    required Map<String, dynamic> order,
-    required String orderNum,
-    required String orderType,
-    required String? tableName,
-    required double grandTotal,
-    required int? customerId,
-    required String? customerName,
-    required double? customerCredits,
-    int? customerPoints,
-    required int orderId,
-  }) async {
-    // Call GET /api/products/sync-status before Complete Order
-    final syncResult = await checkProductSyncBeforeProceeding(
-      context,
-      actionTitle: 'Complete Order',
-    );
-    if (syncResult == ProductSyncGateResult.synced ||
-        syncResult == ProductSyncGateResult.cancelled) {
-      return;
-    }
-
-    final selection = await showPaymentMethodSelectionDialog(
-      context,
-      orderNumber: orderNum,
-      subtitle: orderType == OrderService.typeDineIn
-          ? 'Dine-In · ${tableName ?? ''}'
-          : 'Quick Sale · Pending Order',
-      grandTotal: grandTotal,
-      customerId: customerId,
-      customerName: customerName,
-      customerCredits: customerCredits,
-      customerPoints: customerPoints,
-    );
-    if (selection == null || !mounted) return;
-    final chosenPayment = selection.paymentMethod;
-    final splitPayments = selection.splitPayments;
-
-    if (!RegisterClosedDialog.checkCanTransact(
-      context: context,
-      paymentMethod: chosenPayment,
-    )) {
-      return;
-    }
-    final res = await OrderService.instance.updateOrderStatus(
-      orderId,
-      OrderService.statusCompleted,
-      paymentMethod: chosenPayment,
-      splitPayments: splitPayments,
-    );
-    if (res['success'] == true && mounted) {
-      final completedOrder = Map<String, dynamic>.from(order)
-        ..['payment_method'] = chosenPayment
-        ..['order_status'] = OrderService.statusCompleted;
-      if (splitPayments != null && splitPayments.isNotEmpty) {
-        completedOrder['split_payments'] = splitPayments;
-      }
-      for (final key in [
-        'subtotal',
-        'discount_amount',
-        'tax_amount',
-        'tax_percentage',
-        'grand_total',
-        'applied_coupon_id',
-        'applied_coupon_code',
-        'coupon_discount_amount',
-        'coupon_deduction_mode',
-        'coupon_details',
-        'customer_credits',
-        'customer_points',
-        'points_earned',
-        'points_redeemed',
-      ]) {
-        if (res[key] != null) completedOrder[key] = res[key];
-      }
-      _showSnackBar('Order #$orderNum marked as Completed ($chosenPayment).');
-      await _printReceiptFor(completedOrder);
-      if (!mounted) return;
-      _fetchData();
-    } else if (mounted) {
-      if (res['register_closed'] == true) {
-        RegisterClosedDialog.handleRegisterClosedResponse(
-          context,
-          customMessage: res['message'] as String?,
-        );
-      } else {
-        _showSnackBar(res['message'] as String? ?? 'Failed to complete order.', isError: true);
-      }
-    }
   }
 
   Future<void> _handleRefundForOrder(Map<String, dynamic> order) async {
@@ -1559,83 +1368,80 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   // ══════════════════════════════════════════════════
-  //  1. SUMMARY CARDS
+  //  1. SUMMARY CARD (COMPLETED ORDERS ONLY)
   // ══════════════════════════════════════════════════
 
   Widget _buildSummaryCards() {
-    final allCnt       = AppConstants.parseInt(_stats['all']);
-    final completedCnt = AppConstants.parseInt(_stats['completed']);
-    final pendingCnt   = AppConstants.parseInt(_stats['pending']);
-    final cancelledCnt = AppConstants.parseInt(_stats['cancelled']);
-
-    return Row(
-      children: [
-        Expanded(child: _summaryCard('All Orders', _formatNumber(allCnt), Icons.grid_view_rounded, const Color(0xFFEEF2FF), const Color(0xFF4F46E5), 'All')),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Completed', _formatNumber(completedCnt), Icons.check_circle_rounded, const Color(0xFFECFDF5), const Color(0xFF10B981), 'Completed', countColor: const Color(0xFF10B981))),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Pending', _formatNumber(pendingCnt), Icons.pending_actions_rounded, const Color(0xFFEFF6FF), const Color(0xFF3B82F6), 'Pending')),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Canceled', _formatNumber(cancelledCnt), Icons.cancel_rounded, const Color(0xFFFEF2F2), const Color(0xFFEF4444), 'Canceled')),
-      ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
+        child: _summaryCard(
+          'Completed',
+          _formatNumber(_totalOrders),
+          Icons.check_circle_rounded,
+          const Color(0xFFECFDF5),
+          const Color(0xFF10B981),
+          countColor: const Color(0xFF10B981),
+        ),
+      ),
     );
   }
 
-  Widget _summaryCard(String title, String countStr, IconData icon, Color bg, Color iconColor, String statusKey, {Color? countColor}) {
-    final isSelected = _selectedStatusFilter == statusKey;
-
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedStatusFilter = statusKey);
-        _fetchData(reset: true);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected ? AppConstants.posGreen : const Color(0xFFE5E7EB),
-            width: isSelected ? 2.0 : 1.0,
+  Widget _summaryCard(
+    String title,
+    String countStr,
+    IconData icon,
+    Color bg,
+    Color iconColor, {
+    Color? countColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppConstants.posGreen,
+          width: 2.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppConstants.posGreen.withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected ? AppConstants.posGreen.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, size: 22, color: iconColor),
-            ),
-            const SizedBox(width: 14),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, size: 22, color: iconColor),
+          ),
+          const SizedBox(width: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                countStr,
+                style: GoogleFonts.inter(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: countColor ?? AppConstants.posTextDark,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  countStr,
-                  style: GoogleFonts.inter(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: countColor ?? AppConstants.posTextDark,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1645,8 +1451,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   // ══════════════════════════════════════════════════
 
   Widget _buildFilterBox() {
-    final showDeleteBtn = _selectedStatusFilter == 'Canceled';
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1666,7 +1470,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               const Icon(Icons.filter_list_rounded, size: 18, color: AppConstants.posTextDark),
               const SizedBox(width: 8),
               Text(
-                'FILTER BY DATE & STATUS',
+                'FILTER BY DATE',
                 style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: AppConstants.posTextDark, letterSpacing: 0.5),
               ),
             ],
@@ -1679,13 +1483,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.end,
             children: [
-              // 1. Status Filter Button Popup
-              _buildStatusFilterDropdown(),
-
-              // 2. Date Range Field
+              // 1. Date Range Field
               _buildDateRangeField(),
 
-              // 3. Apply Filter Button
+              // 2. Apply Filter Button
               SizedBox(
                 height: 46,
                 child: ElevatedButton(
@@ -1700,7 +1501,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 ),
               ),
 
-              // 4. Clear Filter Button
+              // 3. Clear Filter Button
               SizedBox(
                 height: 46,
                 child: OutlinedButton(
@@ -1714,55 +1515,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   child: Text('Clear Filter', style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
               ),
-
-              // Delete Canceled Orders Button (ONLY visible when Canceled filter selected)
-              if (showDeleteBtn)
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: _confirmDeleteCanceledOrders,
-                    icon: const Icon(Icons.delete_forever_rounded, size: 16, color: Colors.white),
-                    label: Text('Delete Canceled Orders', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppConstants.posRed,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      elevation: 0,
-                    ),
-                  ),
-                ),
             ],
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildStatusFilterDropdown() {
-    // Four fixed options, so no search box — the same control as everywhere
-    // else, just without the filter field.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('STATUS', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppConstants.posTextMedium)),
-        const SizedBox(height: 4),
-        AppDropdown<String>(
-          value: _selectedStatusFilter,
-          width: 190,
-          hint: 'All Orders',
-          icon: Icons.tune_rounded,
-          items: const [
-            AppDropdownItem(value: 'All', label: 'All Orders'),
-            AppDropdownItem(value: 'Completed', label: 'Completed Orders'),
-            AppDropdownItem(value: 'Pending', label: 'Pending Orders'),
-            AppDropdownItem(value: 'Canceled', label: 'Canceled Orders'),
-          ],
-          onChanged: (val) {
-            setState(() => _selectedStatusFilter = val);
-            _fetchData(reset: true);
-          },
-        ),
-      ],
     );
   }
 
@@ -1938,9 +1694,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           children: [
             const Icon(Icons.search_off_rounded, size: 44, color: AppConstants.posTextLight),
             const SizedBox(height: 12),
-            Text('No orders found matching filters', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
+            Text('No completed orders found', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
             const SizedBox(height: 4),
-            Text('Try clearing or adjusting date/status filters', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight)),
+            Text('Try clearing or adjusting the date filter', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight)),
           ],
         ),
       ),
@@ -1965,14 +1721,13 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     final tableName    = ord['table_name']   as String?;
     final customerName = ord['customer_name'] as String?;
     final customerPhone = ord['customer_phone'] as String?;
-    final status       = ord['order_status'] as String? ?? 'Pending';
+    final status       = ord['order_status'] as String? ?? OrderService.statusCompleted;
     final refundStatus = ord['refund_status'] as String? ?? 'No Refund';
     final refundedAmt  = AppConstants.parseDouble(ord['total_refunded_amount']);
     final grandTotal   = AppConstants.parseDouble(ord['grand_total']);
     final netAmount    = (grandTotal - refundedAmt).clamp(0.0, double.infinity);
     final normalDisc   = AppConstants.parseDouble(ord['discount_amount']);
     final couponInfo   = ReceiptOrder.fromOrderMap(ord);
-    final isPending    = (status == 'Pending');
 
     String tableCustomerText = 'Takeaway';
     if (orderType == 'DineIn') {
@@ -1986,13 +1741,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     }
 
     return InkWell(
-      onTap: () {
-        if (isPending) {
-          _showPendingOrderActionsModal(ord);
-        } else {
-          _showOrderDetailsModal(ord);
-        }
-      },
+      onTap: () => _showOrderDetailsModal(ord),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
@@ -2351,371 +2100,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             color: AppConstants.posTextLight,
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════
-//  IMMEDIATE PENDING ORDER ACTIONS DIALOG
-// ══════════════════════════════════════════════════════
-
-class _PendingOrderActionsDialog extends StatefulWidget {
-  final Map<String, dynamic> rawOrder;
-  final _SalesHistoryScreenState state;
-
-  const _PendingOrderActionsDialog({
-    required this.rawOrder,
-    required this.state,
-  });
-
-  @override
-  State<_PendingOrderActionsDialog> createState() => _PendingOrderActionsDialogState();
-}
-
-class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> {
-  bool _isLoading = true;
-  String? _errorMessage;
-  Map<String, dynamic>? _order;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOrder();
-  }
-
-  Future<void> _loadOrder() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final order = await ReceiptService.fetchFullOrder(widget.rawOrder);
-      if (!mounted) return;
-      setState(() {
-        _order = order;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      final sanitized = ApiErrorHelper.sanitizeFailureMessage(
-        e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''),
-      );
-      ApiErrorToaster.showIfStandardFailure(context, message: sanitized);
-      setState(() {
-        _isLoading = false;
-        _errorMessage = sanitized;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final orderNum = _order?['order_number'] as String? ??
-        widget.rawOrder['order_number'] as String? ??
-        'ORD-0000';
-
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.pending_actions_rounded, color: Color(0xFF3B82F6), size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Pending Order — #$orderNum',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 450,
-        height: 480,
-        child: _buildBody(context),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBody(BuildContext context) {
-    if (_isLoading) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 38,
-              height: 38,
-              child: CircularProgressIndicator(
-                strokeWidth: 3.0,
-                color: AppConstants.posGreen,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading pending order...',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.posTextMedium,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppConstants.posRedLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.error_outline_rounded, color: AppConstants.posRed, size: 28),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Failed to load pending order',
-                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton.icon(
-                onPressed: _loadOrder,
-                icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
-                label: Text('Retry', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppConstants.posGreen,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final order = _order!;
-    final orderId = AppConstants.parseInt(order['id']);
-    final orderNum = order['order_number'] as String? ?? 'ORD-0000';
-    final items = order['items'] as List<dynamic>? ?? [];
-    final subtotal = AppConstants.parseDouble(order['subtotal']);
-    final discount = AppConstants.parseDouble(order['discount_amount']);
-    final taxAmount = AppConstants.parseDouble(order['tax_amount']);
-    final taxPct = AppConstants.parseDouble(order['tax_percentage']);
-    final grandTotal = AppConstants.parseDouble(order['grand_total']);
-    final receiptInfo = ReceiptOrder.fromOrderMap(order);
-    final createdAt = order['created_at'] as String? ?? '';
-    final orderType = order['order_type'] as String? ?? 'QuickSale';
-    final floorName = order['floor_name'] as String?;
-    final tableName = order['table_name'] as String?;
-    final customerId = order['customer_id'] != null ? AppConstants.parseInt(order['customer_id']) : null;
-    final customerName = order['customer_name'] as String?;
-    final customerCredits = order['customer_credits'] != null ? AppConstants.parseDouble(order['customer_credits']) : null;
-    final customerPoints = order['customer_points'] != null ? AppConstants.parseInt(order['customer_points']) : null;
-
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              widget.state._statusBadge('Pending'),
-              const Spacer(),
-              Text(widget.state._formatDateTime(createdAt), style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black87)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            orderType == OrderService.typeDineIn
-                ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
-                : (orderType == OrderService.typeDelivery
-                    ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
-                    : 'Quick Sale · Takeaway'),
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
-          ),
-          const SizedBox(height: 14),
-          if (items.isNotEmpty) ...[
-            Text('Items (${items.length}):', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black)),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 180),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: items.length,
-                itemBuilder: (_, i) {
-                  final it = items[i] as Map<String, dynamic>;
-                  final rawName = it['product_name'] as String? ?? 'Product';
-                  final qty = AppConstants.parseInt(it['quantity'], 1);
-                  final price = AppConstants.parseDouble(it['price']);
-                  final total = price * qty;
-
-                  final nameLines = rawName.split('\n');
-                  final mainName = nameLines.first;
-                  final subLines = ReceiptItem.buildOrderItemSubLines(it);
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                mainName,
-                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black),
-                              ),
-                            ),
-                            Text('x$qty', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
-                            const SizedBox(width: 12),
-                            Text('₹${total.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black)),
-                          ],
-                        ),
-                        if (subLines.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8, top: 2),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: subLines.map((line) {
-                                return Text(
-                                  line,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            const Divider(height: 16),
-            if (receiptInfo.hasCoupon) ...[
-              widget.state._couponDetailsBanner(receiptInfo),
-              const SizedBox(height: 10),
-            ],
-            ...widget.state._buildFinancialBreakdownRows(
-              subtotal: subtotal,
-              normalDiscount: discount,
-              taxAmount: taxAmount,
-              taxPct: taxPct,
-              receiptOrder: receiptInfo,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text('Grand Total:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black)),
-                const Spacer(),
-                Text('₹${grandTotal.toStringAsFixed(2)}',
-                    style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Complete Order Button
-          GestureDetector(
-            onTap: () {
-              Navigator.pop(context);
-              widget.state._handlePendingOrderCompletion(
-                order: order,
-                orderNum: orderNum,
-                orderType: orderType,
-                tableName: tableName,
-                grandTotal: grandTotal,
-                customerId: customerId,
-                customerName: customerName,
-                customerCredits: customerCredits,
-                customerPoints: customerPoints,
-                orderId: orderId,
-              );
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppConstants.posGreen,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Text('Complete Order', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Cancel Order Button
-          GestureDetector(
-            onTap: () async {
-              Navigator.pop(context);
-              final res = await OrderService.instance.updateOrderStatus(orderId, OrderService.statusCancelled);
-              if (res['success'] == true && widget.state.mounted) {
-                widget.state._showSnackBar('Order #$orderNum canceled.');
-                widget.state._fetchData();
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppConstants.posRedLight,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppConstants.posRed.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.cancel_rounded, color: AppConstants.posRed, size: 18),
-                  const SizedBox(width: 8),
-                  Text('Cancel Order', style: GoogleFonts.inter(color: AppConstants.posRed, fontWeight: FontWeight.w700, fontSize: 13)),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -84,27 +84,22 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final requestedPages = <String>[];
+      var statsCalls = 0;
 
       final client = MockClient((request) async {
         final path = request.url.path;
         if (path.endsWith('/api/orders/stats')) {
+          statsCalls++;
           return http.Response(
-            jsonEncode({
-              'success': true,
-              'stats': {
-                'all': 44,
-                'completed': 44,
-                'pending': 0,
-                'cancelled': 0,
-              },
-            }),
+            jsonEncode({'success': true, 'stats': {}}),
             200,
           );
         }
         if (path == '/api/orders') {
           final page = int.parse(request.url.queryParameters['page'] ?? '1');
           final limit = int.parse(request.url.queryParameters['limit'] ?? '0');
-          requestedPages.add('page=$page&limit=$limit');
+          final status = request.url.queryParameters['status'] ?? '';
+          requestedPages.add('page=$page&limit=$limit&status=$status');
 
           List<Map<String, dynamic>> batch;
           if (page == 1) {
@@ -147,8 +142,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Initial batch fetches page 1 with limit 20, no pagination buttons
-      expect(requestedPages, ['page=1&limit=20']);
+      // 1. Initial batch fetches page 1 with limit 20 & status=Completed; no stats call or other cards
+      expect(statsCalls, 0);
+      expect(requestedPages, ['page=1&limit=20&status=Completed']);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('44'), findsOneWidget);
+      expect(find.text('All Orders'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('Canceled'), findsNothing);
       expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.text('#ORD-0001'), findsOneWidget);
@@ -162,7 +163,10 @@ void main() {
       scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
       await tester.pumpAndSettle();
 
-      expect(requestedPages, ['page=1&limit=20', 'page=2&limit=20']);
+      expect(requestedPages, [
+        'page=1&limit=20&status=Completed',
+        'page=2&limit=20&status=Completed',
+      ]);
 
       // Verify #ORD-0020 is not duplicated when scrolled into view
       scrollable.position.jumpTo(0);
@@ -186,7 +190,11 @@ void main() {
 
       expect(
         requestedPages,
-        ['page=1&limit=20', 'page=2&limit=20', 'page=3&limit=20'],
+        [
+          'page=1&limit=20&status=Completed',
+          'page=2&limit=20&status=Completed',
+          'page=3&limit=20&status=Completed',
+        ],
       );
       expect(find.text('#ORD-0044'), findsOneWidget);
       expect(find.text('All 44 orders loaded'), findsOneWidget);
@@ -196,18 +204,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(requestedPages.length, 3);
 
-      // 5. Refresh resets cleanly to page 1 with limit 20
+      // 5. Refresh resets cleanly to page 1 with limit 20 & status=Completed
       await tester.tap(find.byTooltip('Refresh'));
       await tester.pumpAndSettle();
       expect(
         requestedPages,
         [
-          'page=1&limit=20',
-          'page=2&limit=20',
-          'page=3&limit=20',
-          'page=1&limit=20',
+          'page=1&limit=20&status=Completed',
+          'page=2&limit=20&status=Completed',
+          'page=3&limit=20&status=Completed',
+          'page=1&limit=20&status=Completed',
         ],
       );
+      expect(statsCalls, 0);
       expect(find.text('#ORD-0001'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

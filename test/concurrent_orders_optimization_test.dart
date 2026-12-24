@@ -1006,17 +1006,35 @@ void main() {
       expect(find.byType(SalesHistoryScreen), findsOneWidget);
       final initialState = tester.state(find.byType(SalesHistoryScreen));
 
-      // Cashier selects the 'Canceled' summary filter card in Sales History
-      final canceledCard = find.descendant(
-        of: find.byType(SalesHistoryScreen),
-        matching: find.text('Canceled'),
+      // Sales History displays only the Completed summary card
+      expect(
+        find.descendant(
+          of: find.byType(SalesHistoryScreen),
+          matching: find.text('Completed'),
+        ),
+        findsOneWidget,
       );
-      expect(canceledCard, findsAtLeastNWidgets(1));
-      await tester.tap(canceledCard.first);
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(find.text('Delete Canceled Orders'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SalesHistoryScreen),
+          matching: find.text('All Orders'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SalesHistoryScreen),
+          matching: find.text('Pending'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SalesHistoryScreen),
+          matching: find.text('Canceled'),
+        ),
+        findsNothing,
+      );
       final fetchesBeforeBurst = ordersListFetches;
 
       // Fire 15 simultaneous Socket.IO live orders while cashier views Sales History
@@ -1044,8 +1062,6 @@ void main() {
       );
       // Zero extra GET /api/orders calls triggered by Socket.IO
       expect(ordersListFetches, equals(fetchesBeforeBurst));
-      // Active status filter selection preserved
-      expect(find.text('Delete Canceled Orders'), findsOneWidget);
     });
   });
 
