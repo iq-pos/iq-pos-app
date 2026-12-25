@@ -363,7 +363,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   int? _customerPoints;
 
   // Tax from settings (active business/cart Tax Group or fallback single rate)
-  double _taxPercentage = 5.0;
+  double _taxPercentage = 0.0;
   TaxGroupModel? _activeTaxGroup;
   bool _productBasedTaxEnabled = false;
   List<TaxItemModel> _availableTaxes = const [];

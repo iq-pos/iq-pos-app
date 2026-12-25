@@ -571,7 +571,7 @@ class SettingsService {
     syncRevision.value++;
   }
 
-  /// Get tax percentage from local cache (default 5.0%) without hitting the network
+  /// Get tax percentage from local cache (default 0.0%) without hitting the network
   Future<double> getTaxPercentage() async {
     // 1. Try SQLite first
     final sqliteVal =
@@ -590,7 +590,7 @@ class SettingsService {
       if (tax != null) return tax;
     } catch (_) {}
 
-    return 5.0;
+    return 0.0;
   }
 
   /// Save configured tax percentage to SQLite, local cache, and backend MySQL
@@ -2641,10 +2641,10 @@ class SettingsService {
 
           if (body['tax_percentage'] != null) {
             tax = double.tryParse(body['tax_percentage'].toString()) ??
-                AppConstants.parseDouble(body['tax_percentage'], 5.0);
+                AppConstants.parseDouble(body['tax_percentage'], 0.0);
           } else if (settingsObj != null) {
-            final taxStr = settingsObj['tax_percentage']?.toString() ?? '5.0';
-            tax = double.tryParse(taxStr) ?? 5.0;
+            final taxStr = settingsObj['tax_percentage']?.toString() ?? '0.0';
+            tax = double.tryParse(taxStr) ?? 0.0;
           }
 
           // Round-Off Configuration from sync endpoint
@@ -2837,8 +2837,8 @@ class SettingsService {
                 ? Map<String, dynamic>.from(body['settings'] as Map)
                 : <String, dynamic>{};
             settingsObj ??= s;
-            final taxStr = s['tax_percentage']?.toString() ?? '5.0';
-            tax = double.tryParse(taxStr) ?? 5.0;
+            final taxStr = s['tax_percentage']?.toString() ?? '0.0';
+            tax = double.tryParse(taxStr) ?? 0.0;
             final rawOt = body['order_type'] ??
                 body['qr_order_type'] ??
                 s['qr_order_type'];
@@ -3673,7 +3673,7 @@ class SettingsService {
 
   /// Returns the most recently synced tax percentage from local storage.
   ///
-  /// Falls back to 5.0 when no sync or tax save has ever been run.
+  /// Falls back to 0.0 when no sync or tax save has ever been run.
   Future<double> getLocalTax() async {
     final sqliteVal =
         await _getSqliteValue('synced_tax_percentage') ??
@@ -3686,9 +3686,9 @@ class SettingsService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getDouble(prefSyncedTaxKey) ??
           prefs.getDouble(prefTaxKey) ??
-          5.0;
+          0.0;
     } catch (_) {
-      return 5.0;
+      return 0.0;
     }
   }
 

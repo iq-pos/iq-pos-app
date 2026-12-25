@@ -230,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── Card 3: Tax percentage ──────────────────────────────
   bool _isLoadingTax = true;
   bool _isSavingTax = false;
-  double _savedTaxPercentage = 5.0;
+  double _savedTaxPercentage = 0.0;
   bool _taxAllowed = false;
   bool _savedProductBasedTaxEnabled = false;
   bool _draftProductBasedTaxEnabled = false;

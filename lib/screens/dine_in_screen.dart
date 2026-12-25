@@ -610,7 +610,7 @@ class _DineInScreenState extends State<DineInScreen>
   List<CategoryModel> get _categories => _catalog.categories;
 
   // Global tax & active business/cart Tax Group from settings
-  double _taxPercentage = 5.0;
+  double _taxPercentage = 0.0;
   TaxGroupModel? _activeTaxGroup;
   bool _productBasedTaxEnabled = false;
   List<TaxItemModel> _availableTaxes = const [];
