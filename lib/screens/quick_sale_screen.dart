@@ -28,9 +28,9 @@ import '../widgets/product_image.dart';
 import '../widgets/product_search_bar.dart';
 import '../widgets/variation_selection_dialog.dart';
 import '../services/order_service.dart';
+import '../services/post_payment_receipt_coordinator.dart';
 import '../services/product_service.dart';
 import '../services/receipt_auto_print.dart';
-import '../services/receipt_service.dart';
 import '../models/receipt_model.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
@@ -3007,6 +3007,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         final finalRoType = serverRoType ?? (_pricing.hasRoundOff ? _roundOffType : null);
 
         final completedId = AppConstants.parseInt(res['order_id'] ?? res['id']);
+        Map<String, dynamic>? kitchenSnapshot;
         if (completedId != 0) {
           ReceiptAutoPrint.instance.markAsPrinted(completedId);
           final fullOrderMap = Map<String, dynamic>.from(
@@ -3017,12 +3018,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           if (!fullOrderMap.containsKey('items') ||
               (fullOrderMap['items'] is List &&
                   (fullOrderMap['items'] as List).isEmpty)) {
-            fullOrderMap['items'] = itemsPayload;
+            fullOrderMap['items'] = [
+              for (final item in itemsPayload) Map<String, dynamic>.from(item),
+            ];
           }
-          await ReceiptService.printKitchenTicket(order: fullOrderMap);
+          kitchenSnapshot = fullOrderMap;
         }
 
-        final businessName = await ReceiptService.resolveBusinessName();
+        // Display preview immediately with cached business name while all
+        // remaining metadata, kitchen claim/detail fetch/print, and customer
+        // thermal printing execute independently in the background.
+        final cachedBusinessName =
+            PostPaymentReceiptCoordinator.resolveCachedBusinessName();
 
         completedOrderNumber = orderNum;
         completedGrandTotal = paidTotal;
@@ -3081,10 +3088,20 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         );
         final receiptItems = _buildReceiptItems();
 
+        final postPaymentJob =
+            PostPaymentReceiptCoordinator.instance.startQuickSalePostPayment(
+          order: receiptOrder,
+          items: receiptItems,
+          kitchenOrderSnapshot: kitchenSnapshot ?? const <String, dynamic>{},
+          shouldPrintKitchen: kitchenSnapshot != null,
+          initialBusinessName: cachedBusinessName,
+        );
+
         return ReceiptLoadPayload(
           order: receiptOrder,
           items: receiptItems,
-          businessName: businessName,
+          businessName: cachedBusinessName,
+          externalJob: postPaymentJob,
         );
       },
     );

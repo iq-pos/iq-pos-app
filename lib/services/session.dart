@@ -18,6 +18,7 @@ import 'cash_float_service.dart';
 import 'kitchen_auto_print.dart';
 import 'location_service.dart';
 import 'notification_center.dart';
+import 'post_payment_receipt_coordinator.dart';
 import 'printer_service.dart';
 import 'product_lookup_service.dart';
 import 'receipt_auto_print.dart';
@@ -153,6 +154,7 @@ Future<void> startActiveTerminalServices() async {
   unawaited(ProductCatalog.instance.ensureLoaded());
   unawaited(SettingsService.instance.getLabelPrintingSettings());
   unawaited(SettingsService.instance.getBarcodeLabelPrintingSettings());
+  unawaited(PostPaymentReceiptCoordinator.instance.recoverPendingJobs());
 }
 
 /// Transitions the running POS from Online Mode to Offline Mode in place

@@ -337,11 +337,13 @@ class ReceiptService {
   static Future<PrintResult?> printKitchenTicket({
     required Map<String, dynamic> order,
     String? businessName,
+    Future<void> Function(int batchId)? onBatchClaimed,
   }) =>
       _dispatchKitchenTicket(
         order: order,
         businessName: businessName,
         requireServerClaim: true,
+        onBatchClaimed: onBatchClaimed,
       );
 
   /// Reprints a kitchen ticket directly (for Sales History manual reprints),
@@ -361,6 +363,7 @@ class ReceiptService {
     required Map<String, dynamic> order,
     String? businessName,
     required bool requireServerClaim,
+    Future<void> Function(int batchId)? onBatchClaimed,
   }) async {
     if (!PrintGate.allowed) return null;
 
@@ -400,42 +403,53 @@ class ReceiptService {
     }
 
     final isOfflineOrder = AppModeController.instance.isOfflineMode || orderId < 0;
+    int? claimedBatchId;
     if (requireServerClaim && isOfflineOrder) {
       final cached = await OrderSqlite.instance.getOrderById(orderId);
       if (cached != null && cached['kitchen_already_printed'] == true) {
         return null;
       }
-    } else if (requireServerClaim &&
-        !await OrderService.instance.claimKitchenPrint(orderId)) {
-      return null;
+    } else if (requireServerClaim) {
+      final claim = await OrderService.instance.claimKitchenPrintTwoPhase(orderId);
+      if (!claim.claimed) {
+        return null;
+      }
+      claimedBatchId = claim.batchId;
+      if (claimedBatchId != null) {
+        await onBatchClaimed?.call(claimedBatchId);
+      }
     }
 
-    final full = await fetchFullOrder(order);
-    final resolvedName = businessName ?? await resolveBusinessName();
+    var printed = false;
+    PrintResult? printRes;
+    try {
+      final full = await fetchFullOrder(order);
+      final resolvedName = businessName ?? await resolveBusinessName();
 
-    final printRes = await PrinterService.instance.printKitchenReceipt(
-      ReceiptData(
-        businessName: resolvedName,
-        order: ReceiptOrder.fromOrderMap(full),
-        items: ReceiptData.itemsFromOrderMap(full),
-        // A placeholder: the ticket goes to every printer set to take one, and
-        // each stamps its own width on the way out (sendReceiptToPrinter).
-        // Naming one printer's paper size here would be wrong the moment a
-        // second printer with a different roll is switched on.
-        paperSize: PaperSize.mm80,
-        document: PrintDocument.kitchenTicket,
-      ),
-    );
-    if (isOfflineOrder && printRes.success && orderId != 0) {
-      final existing = await OrderSqlite.instance.getOrderById(orderId);
-      if (existing != null) {
-        existing['kitchen_already_printed'] = true;
-        await OrderSqlite.instance.saveOfflineOrder(
-          existing,
-          syncStatus: existing['sync_status']?.toString() ?? 'pending',
-          syncPayload: existing,
-        );
+      printRes = await PrinterService.instance.printKitchenReceipt(
+        ReceiptData(
+          businessName: resolvedName,
+          order: ReceiptOrder.fromOrderMap(full),
+          items: ReceiptData.itemsFromOrderMap(full),
+          // A placeholder: the ticket goes to every printer set to take one, and
+          // each stamps its own width on the way out (sendReceiptToPrinter).
+          // Naming one printer's paper size here would be wrong the moment a
+          // second printer with a different roll is switched on.
+          paperSize: PaperSize.mm80,
+          document: PrintDocument.kitchenTicket,
+        ),
+      );
+      printed = printRes.success;
+    } finally {
+      if (claimedBatchId != null) {
+        // Settle two-phase Quick Sale claim: marks 'Printed' on success or
+        // 'Abandoned' on failure so retries / restarts never lose the ticket.
+        await OrderService.instance
+            .settleKitchenBatch(orderId, claimedBatchId, printed: printed);
       }
+    }
+    if (isOfflineOrder && printed && orderId != 0) {
+      await OrderSqlite.instance.markKitchenAlreadyPrinted(orderId);
     }
     return printRes;
   }
@@ -460,6 +474,7 @@ class ReceiptService {
   static Future<KitchenDeltaResult> printKitchenDelta({
     required Map<String, dynamic> order,
     String? businessName,
+    Future<void> Function(int batchId)? onBatchClaimed,
   }) async {
     final orderId = AppConstants.parseInt(order['id']);
     if (orderId == 0) return const KitchenDeltaResult.nothingPending();
@@ -580,6 +595,7 @@ class ReceiptService {
 
     final batch = await OrderService.instance.claimKitchenBatch(orderId);
     if (batch == null) return const KitchenDeltaResult.nothingPending();
+    await onBatchClaimed?.call(batch.batchId);
 
     if (batch.delta.isEmpty) {
       await OrderService.instance

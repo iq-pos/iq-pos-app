@@ -22,7 +22,7 @@ class OrderSqlite {
   bool _opened = false;
 
   static const String _fileName = 'pos_orders.db';
-  static const int _schemaVersion = 4;
+  static const int _schemaVersion = 5;
 
   /// Temporary directory override for tests.
   @visibleForTesting
@@ -35,6 +35,8 @@ class OrderSqlite {
 
   /// In-memory cache fallback for environments without SQLite (e.g. web or mocked unit tests).
   final Map<int, Map<String, dynamic>> _memoryOrders = {};
+  final Map<int, Map<String, dynamic>> _memoryPrintJobs = {};
+  int _nextMemoryPrintJobId = 1;
 
   bool get isPersistent => _db != null;
 
@@ -381,6 +383,34 @@ class OrderSqlite {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_orders_biz_loc_user ON orders(business_id, location_id, user_id)',
+    );
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS print_jobs (
+        id               INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_key          TEXT    NOT NULL UNIQUE,
+        order_id         INTEGER NOT NULL,
+        order_number     TEXT    NOT NULL,
+        order_type       TEXT    NOT NULL,
+        job_type         TEXT    NOT NULL,
+        business_id      TEXT    NOT NULL,
+        location_id      INTEGER NOT NULL DEFAULT 0,
+        terminal_id      INTEGER NOT NULL DEFAULT 0,
+        payload_json     TEXT    NOT NULL,
+        business_name    TEXT,
+        batch_id         INTEGER,
+        status           TEXT    NOT NULL DEFAULT 'pending',
+        retry_count      INTEGER NOT NULL DEFAULT 0,
+        max_retries      INTEGER NOT NULL DEFAULT 3,
+        last_error       TEXT,
+        next_retry_at    TEXT,
+        is_offline_order INTEGER NOT NULL DEFAULT 0,
+        created_at       TEXT    NOT NULL,
+        updated_at       TEXT    NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_print_jobs_scope_status ON print_jobs(business_id, location_id, terminal_id, status, created_at)',
     );
   }
 
@@ -774,34 +804,80 @@ class OrderSqlite {
     if (db == null) return;
 
     try {
-      final rows = await db.query(
-        'orders',
-        columns: ['payload'],
-        where: 'id = ?',
-        whereArgs: [orderId],
-        limit: 1,
-      );
-      if (rows.isEmpty || rows.first['payload'] == null) return;
+      await db.transaction((txn) async {
+        final rows = await txn.query(
+          'orders',
+          columns: ['payload'],
+          where: 'id = ?',
+          whereArgs: [orderId],
+          limit: 1,
+        );
+        if (rows.isEmpty || rows.first['payload'] == null) return;
 
-      final pMap = jsonDecode(rows.first['payload'] as String) as Map<String, dynamic>;
-      if (kitchenSentItems != null) {
-        pMap['kitchen_sent_items'] = kitchenSentItems;
-      }
-      if (voidItems != null) {
-        pMap['void_items'] = voidItems;
-      }
+        final pMap = jsonDecode(rows.first['payload'] as String) as Map<String, dynamic>;
+        if (kitchenSentItems != null) {
+          pMap['kitchen_sent_items'] = kitchenSentItems;
+        }
+        if (voidItems != null) {
+          pMap['void_items'] = voidItems;
+        }
 
-      await db.update(
-        'orders',
-        {
-          'payload': jsonEncode(pMap),
-          'updated_at': DateTime.now().toIso8601String(),
-        },
-        where: 'id = ?',
-        whereArgs: [orderId],
-      );
+        await txn.update(
+          'orders',
+          {
+            'payload': jsonEncode(pMap),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [orderId],
+        );
+      });
     } catch (e) {
       debugPrint('OrderSqlite.updateOrderKitchenState error: $e');
+    }
+  }
+
+  /// Atomically sets `kitchen_already_printed = true` inside `orders.payload`
+  /// without overwriting concurrent columns such as `order_status` or `sync_status`.
+  Future<void> markKitchenAlreadyPrinted(int orderId) async {
+    if (orderId == 0) return;
+
+    if (_memoryOrders.containsKey(orderId)) {
+      _memoryOrders[orderId]!['kitchen_already_printed'] = true;
+    }
+
+    await open();
+    final db = _db;
+    if (db == null) return;
+
+    try {
+      await db.transaction((txn) async {
+        final rows = await txn.query(
+          'orders',
+          columns: ['payload'],
+          where: 'id = ?',
+          whereArgs: [orderId],
+          limit: 1,
+        );
+        if (rows.isEmpty || rows.first['payload'] == null) return;
+
+        final pMap = Map<String, dynamic>.from(
+          jsonDecode(rows.first['payload'] as String) as Map,
+        );
+        pMap['kitchen_already_printed'] = true;
+
+        await txn.update(
+          'orders',
+          {
+            'payload': jsonEncode(pMap),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [orderId],
+        );
+      });
+    } catch (e) {
+      debugPrint('OrderSqlite.markKitchenAlreadyPrinted error: $e');
     }
   }
 
@@ -2870,5 +2946,365 @@ class OrderSqlite {
       } catch (_) {}
     }
     return out;
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  DURABLE PRINT JOBS QUEUE (`print_jobs`)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Inserts a durable post-payment print job with status `'pending'` (or
+  /// returns the existing job id when `job_key` already exists).
+  Future<int> enqueuePrintJob({
+    required String jobKey,
+    required int orderId,
+    required String orderNumber,
+    required String orderType,
+    required String jobType,
+    required String businessId,
+    required int locationId,
+    required int terminalId,
+    required Map<String, dynamic> payload,
+    String? businessName,
+    bool isOfflineOrder = false,
+    int maxRetries = 3,
+  }) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final payloadJson = jsonEncode(payload);
+
+    await open();
+    final db = _db;
+    if (db == null) {
+      for (final existing in _memoryPrintJobs.values) {
+        if (existing['job_key'] == jobKey) {
+          return AppConstants.parseInt(existing['id']);
+        }
+      }
+      final id = _nextMemoryPrintJobId++;
+      _memoryPrintJobs[id] = {
+        'id': id,
+        'job_key': jobKey,
+        'order_id': orderId,
+        'order_number': orderNumber,
+        'order_type': orderType,
+        'job_type': jobType,
+        'business_id': businessId,
+        'location_id': locationId,
+        'terminal_id': terminalId,
+        'payload_json': payloadJson,
+        'business_name': businessName,
+        'batch_id': null,
+        'status': 'pending',
+        'retry_count': 0,
+        'max_retries': maxRetries,
+        'last_error': null,
+        'next_retry_at': null,
+        'is_offline_order': isOfflineOrder ? 1 : 0,
+        'created_at': nowIso,
+        'updated_at': nowIso,
+      };
+      return id;
+    }
+
+    try {
+      await db.insert(
+        'print_jobs',
+        {
+          'job_key': jobKey,
+          'order_id': orderId,
+          'order_number': orderNumber,
+          'order_type': orderType,
+          'job_type': jobType,
+          'business_id': businessId,
+          'location_id': locationId,
+          'terminal_id': terminalId,
+          'payload_json': payloadJson,
+          'business_name': businessName,
+          'batch_id': null,
+          'status': 'pending',
+          'retry_count': 0,
+          'max_retries': maxRetries,
+          'last_error': null,
+          'next_retry_at': null,
+          'is_offline_order': isOfflineOrder ? 1 : 0,
+          'created_at': nowIso,
+          'updated_at': nowIso,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      final rows = await db.query(
+        'print_jobs',
+        columns: ['id'],
+        where: 'job_key = ?',
+        whereArgs: [jobKey],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) return AppConstants.parseInt(rows.first['id']);
+    } catch (e) {
+      debugPrint('OrderSqlite.enqueuePrintJob error: $e');
+    }
+    return 0;
+  }
+
+  Future<void> markPrintJobInProgress(int id) async {
+    if (id <= 0) return;
+    final nowIso = DateTime.now().toIso8601String();
+    if (_memoryPrintJobs.containsKey(id)) {
+      _memoryPrintJobs[id]!['status'] = 'in_progress';
+      _memoryPrintJobs[id]!['updated_at'] = nowIso;
+    }
+    await open();
+    final db = _db;
+    if (db == null) return;
+    try {
+      await db.update(
+        'print_jobs',
+        {'status': 'in_progress', 'updated_at': nowIso},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    } catch (e) {
+      debugPrint('OrderSqlite.markPrintJobInProgress error: $e');
+    }
+  }
+
+  Future<void> updatePrintJobBatchId(int id, int? batchId) async {
+    if (id <= 0) return;
+    final nowIso = DateTime.now().toIso8601String();
+    if (_memoryPrintJobs.containsKey(id)) {
+      _memoryPrintJobs[id]!['batch_id'] = batchId;
+      _memoryPrintJobs[id]!['updated_at'] = nowIso;
+    }
+    await open();
+    final db = _db;
+    if (db == null) return;
+    try {
+      await db.update(
+        'print_jobs',
+        {'batch_id': batchId, 'updated_at': nowIso},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    } catch (e) {
+      debugPrint('OrderSqlite.updatePrintJobBatchId error: $e');
+    }
+  }
+
+  Future<void> markPrintJobCompleted(int id) async {
+    if (id <= 0) return;
+    final nowIso = DateTime.now().toIso8601String();
+    if (_memoryPrintJobs.containsKey(id)) {
+      _memoryPrintJobs[id]!['status'] = 'completed';
+      _memoryPrintJobs[id]!['last_error'] = null;
+      _memoryPrintJobs[id]!['next_retry_at'] = null;
+      _memoryPrintJobs[id]!['updated_at'] = nowIso;
+    }
+    await open();
+    final db = _db;
+    if (db == null) return;
+    try {
+      await db.update(
+        'print_jobs',
+        {
+          'status': 'completed',
+          'last_error': null,
+          'next_retry_at': null,
+          'updated_at': nowIso,
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    } catch (e) {
+      debugPrint('OrderSqlite.markPrintJobCompleted error: $e');
+    }
+  }
+
+  Future<void> markPrintJobDismissed(int id) async {
+    if (id <= 0) return;
+    final nowIso = DateTime.now().toIso8601String();
+    if (_memoryPrintJobs.containsKey(id)) {
+      _memoryPrintJobs[id]!['status'] = 'dismissed';
+      _memoryPrintJobs[id]!['updated_at'] = nowIso;
+    }
+    await open();
+    final db = _db;
+    if (db == null) return;
+    try {
+      await db.update(
+        'print_jobs',
+        {'status': 'dismissed', 'updated_at': nowIso},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    } catch (e) {
+      debugPrint('OrderSqlite.markPrintJobDismissed error: $e');
+    }
+  }
+
+  Future<({int retryCount, int maxRetries, DateTime? nextRetryAt})>
+      markPrintJobFailed(
+    int id,
+    String error, {
+    bool retryable = true,
+  }) async {
+    if (id <= 0) {
+      return (retryCount: 0, maxRetries: 0, nextRetryAt: null);
+    }
+    final now = DateTime.now();
+    final nowIso = now.toIso8601String();
+
+    Duration backoffFor(int count) {
+      if (count <= 1) return const Duration(seconds: 5);
+      if (count == 2) return const Duration(seconds: 15);
+      return const Duration(seconds: 45);
+    }
+
+    await open();
+    final db = _db;
+    if (db == null) {
+      final row = _memoryPrintJobs[id];
+      if (row == null) {
+        return (retryCount: 0, maxRetries: 0, nextRetryAt: null);
+      }
+      final nextCount = AppConstants.parseInt(row['retry_count']) + 1;
+      final maxRetries = AppConstants.parseInt(row['max_retries'], 3);
+      final nextRetryAt = (retryable && nextCount < maxRetries)
+          ? now.add(backoffFor(nextCount))
+          : null;
+      row['retry_count'] = nextCount;
+      row['last_error'] = error;
+      row['status'] = 'failed';
+      row['next_retry_at'] = nextRetryAt?.toIso8601String();
+      row['updated_at'] = nowIso;
+      return (
+        retryCount: nextCount,
+        maxRetries: maxRetries,
+        nextRetryAt: nextRetryAt,
+      );
+    }
+
+    try {
+      return await db.transaction((txn) async {
+        final rows = await txn.query(
+          'print_jobs',
+          columns: ['retry_count', 'max_retries'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (rows.isEmpty) {
+          return (retryCount: 0, maxRetries: 0, nextRetryAt: null);
+        }
+        final nextCount = AppConstants.parseInt(rows.first['retry_count']) + 1;
+        final maxRetries = AppConstants.parseInt(rows.first['max_retries'], 3);
+        final nextRetryAt = (retryable && nextCount < maxRetries)
+            ? now.add(backoffFor(nextCount))
+            : null;
+        await txn.update(
+          'print_jobs',
+          {
+            'retry_count': nextCount,
+            'last_error': error,
+            'status': 'failed',
+            'next_retry_at': nextRetryAt?.toIso8601String(),
+            'updated_at': nowIso,
+          },
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        return (
+          retryCount: nextCount,
+          maxRetries: maxRetries,
+          nextRetryAt: nextRetryAt,
+        );
+      });
+    } catch (e) {
+      debugPrint('OrderSqlite.markPrintJobFailed error: $e');
+      return (retryCount: 0, maxRetries: 0, nextRetryAt: null);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getUnfinishedPrintJobs({
+    required String businessId,
+    required int locationId,
+    required int terminalId,
+  }) async {
+    await open();
+    final db = _db;
+    if (db == null) {
+      final out = _memoryPrintJobs.values
+          .where((r) =>
+              r['business_id'] == businessId &&
+              AppConstants.parseInt(r['location_id']) == locationId &&
+              AppConstants.parseInt(r['terminal_id']) == terminalId &&
+              (r['status'] == 'pending' ||
+                  r['status'] == 'in_progress' ||
+                  r['status'] == 'failed'))
+          .map((r) => Map<String, dynamic>.from(r))
+          .toList();
+      out.sort((a, b) => (a['created_at'] as String)
+          .compareTo(b['created_at'] as String));
+      return out;
+    }
+    try {
+      final rows = await db.query(
+        'print_jobs',
+        where:
+            "business_id = ? AND location_id = ? AND terminal_id = ? AND status IN ('pending', 'in_progress', 'failed')",
+        whereArgs: [businessId, locationId, terminalId],
+        orderBy: 'created_at ASC, id ASC',
+      );
+      return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+    } catch (e) {
+      debugPrint('OrderSqlite.getUnfinishedPrintJobs error: $e');
+      return const [];
+    }
+  }
+
+  Future<void> purgeOldPrintJobs({int olderThanDays = 7}) async {
+    final cutoff =
+        DateTime.now().subtract(Duration(days: olderThanDays)).toIso8601String();
+    _memoryPrintJobs.removeWhere((_, r) {
+      final s = r['status']?.toString();
+      final updated = r['updated_at']?.toString() ?? '';
+      return (s == 'completed' || s == 'dismissed') &&
+          updated.compareTo(cutoff) < 0;
+    });
+    await open();
+    final db = _db;
+    if (db == null) return;
+    try {
+      await db.delete(
+        'print_jobs',
+        where: "status IN ('completed', 'dismissed') AND updated_at < ?",
+        whereArgs: [cutoff],
+      );
+    } catch (e) {
+      debugPrint('OrderSqlite.purgeOldPrintJobs error: $e');
+    }
+  }
+
+  @visibleForTesting
+  void clearMemoryPrintJobsForTest() {
+    _memoryPrintJobs.clear();
+    _nextMemoryPrintJobId = 1;
+  }
+
+  @visibleForTesting
+  Future<void> insertRawPrintJobForTest(Map<String, dynamic> row) async {
+    await open();
+    final db = _db;
+    if (db == null) {
+      final id = AppConstants.parseInt(row['id'], _nextMemoryPrintJobId++);
+      _memoryPrintJobs[id] = {
+        ...row,
+        'id': id,
+      };
+      return;
+    }
+    await db.insert(
+      'print_jobs',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 }

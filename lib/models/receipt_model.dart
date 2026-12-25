@@ -606,6 +606,64 @@ class ReceiptOrder {
     this.couponAfterGstDiscountOverride,
   });
 
+  /// Returns a copy with updated loyalty points values (used when the async
+  /// points settings read finishes after the receipt preview is already open).
+  ReceiptOrder copyWithPoints({
+    int? pointsEarned,
+    int? pointsRedeemed,
+  }) {
+    return ReceiptOrder(
+      orderNumber: orderNumber,
+      status: status,
+      subtotal: subtotal,
+      discount: discount,
+      taxAmount: taxAmount,
+      taxPercentage: taxPercentage,
+      total: total,
+      originalAmount: originalAmount,
+      roundOffAmount: roundOffAmount,
+      payableAmount: payableAmount,
+      roundOffType: roundOffType,
+      roundOffEnabled: roundOffEnabled,
+      roundOffValue: roundOffValue,
+      remainingSummaryData: remainingSummaryData,
+      totalRefundedAmount: totalRefundedAmount,
+      refundedSubtotal: refundedSubtotal,
+      refundedDiscountAmount: refundedDiscountAmount,
+      refundedCouponAmount: refundedCouponAmount,
+      refundedTaxAmount: refundedTaxAmount,
+      refundStatus: refundStatus,
+      createdAt: createdAt,
+      taxBreakdown: taxBreakdown,
+      remainingTaxBreakdown: remainingTaxBreakdown,
+      refundedTaxBreakdown: refundedTaxBreakdown,
+      orderType: orderType,
+      tableName: tableName,
+      pax: pax,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      deliveryAddress: deliveryAddress,
+      deliveryPartnerName: deliveryPartnerName,
+      deliveryPartnerPhone: deliveryPartnerPhone,
+      deliveryFee: deliveryFee,
+      terminalName: terminalName,
+      paymentMethod: paymentMethod,
+      splitPayments: splitPayments,
+      pointsEarned: pointsEarned ?? this.pointsEarned,
+      pointsRedeemed: pointsRedeemed ?? this.pointsRedeemed,
+      refundDestinationTotals: refundDestinationTotals,
+      couponName: couponName,
+      couponCode: couponCode,
+      couponType: couponType,
+      couponDiscount: couponDiscount,
+      couponDeductionMode: couponDeductionMode,
+      couponAppliedAt: couponAppliedAt,
+      coupons: coupons,
+      couponBeforeGstDiscountOverride: couponBeforeGstDiscountOverride,
+      couponAfterGstDiscountOverride: couponAfterGstDiscountOverride,
+    );
+  }
+
   bool get isSplitPayment =>
       paymentMethod?.trim().toLowerCase() == 'split' ||
       (splitPayments != null && splitPayments!.length > 1);

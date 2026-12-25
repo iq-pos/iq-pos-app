@@ -27,6 +27,7 @@ import '../widgets/variation_selection_dialog.dart';
 import '../data/order_sqlite.dart';
 import '../services/app_mode_controller.dart';
 import '../services/order_service.dart';
+import '../services/post_payment_receipt_coordinator.dart';
 import '../services/product_service.dart';
 import '../services/settings_service.dart';
 import '../services/receipt_auto_print.dart';
@@ -3742,13 +3743,6 @@ class _DineInScreenState extends State<DineInScreen>
             committed[k] = (committed[k] ?? 0) + item.quantity;
           }
           cartState.committedScopeQty = committed;
-
-          // Print any pending unsent items for the kitchen
-          if (orderId != 0) {
-            await ReceiptService.printKitchenDelta(
-              order: {'id': orderId, 'order_number': orderNum},
-            );
-          }
         }
 
         final finalOrderId = cartState.activeOrderId ?? orderId;
@@ -3756,7 +3750,20 @@ class _DineInScreenState extends State<DineInScreen>
           ReceiptAutoPrint.instance.markAsPrinted(finalOrderId);
         }
 
-        final businessName = await ReceiptService.resolveBusinessName();
+        // Display preview immediately with cached business name & points while
+        // full settings/points/business reads, kitchen delta batch (claim ->
+        // fetchFullOrder -> print -> settle), and customer thermal printing
+        // execute independently in the background.
+        final cachedBusinessName =
+            PostPaymentReceiptCoordinator.resolveCachedBusinessName();
+        final cachedPointsValue = SettingsService.instance.cachedPointsValue;
+        final cachedMinOrderAmount =
+            SettingsService.instance.cachedPointsMinOrderAmount;
+        final cachedRedeemAmount =
+            SettingsService.instance.cachedPointsRedeemAmount;
+        final splitSnapshot = splitPayments
+            ?.map((e) => Map<String, dynamic>.from(e))
+            .toList(growable: false);
 
         final pricingRo = _pricing.roundOffAmount;
         final finalRo = _pricing.hasRoundOff ? pricingRo : 0.0;
@@ -3781,18 +3788,17 @@ class _DineInScreenState extends State<DineInScreen>
         final primaryDineCoupon = cartState.appliedCoupons.isNotEmpty
             ? cartState.appliedCoupons.first.coupon
             : null;
-        final pointsCfg = await SettingsService.instance.getPointsSettings();
         final previewPointsEarned = SettingsService.calculateEarnedPoints(
           orderStatus: OrderService.statusCompleted,
           customerId: cartState.customerId,
           qualifyingAmount: finalPayableAmt,
           paymentMethod: selectedPaymentMethod,
-          splitPayments: splitPayments,
-          pointsValue: pointsCfg.pointsValue,
-          minOrderAmount: pointsCfg.minOrderAmount,
+          splitPayments: splitSnapshot,
+          pointsValue: cachedPointsValue,
+          minOrderAmount: cachedMinOrderAmount,
         );
         final previewPointsRedeemed = paymentSelection.pointsUsed ??
-            ((splitPayments ?? const <Map<String, dynamic>>[]).fold<int>(
+            ((splitSnapshot ?? const <Map<String, dynamic>>[]).fold<int>(
               0,
               (acc, sp) {
                 final pm =
@@ -3804,7 +3810,7 @@ class _DineInScreenState extends State<DineInScreen>
                         ? explicitPts
                         : SettingsService.computePointsRequiredForCurrency(
                             AppConstants.parseDouble(sp['amount']),
-                            redeemAmount: pointsCfg.redeemAmount,
+                            redeemAmount: cachedRedeemAmount,
                           ));
               },
             ));
@@ -3828,7 +3834,7 @@ class _DineInScreenState extends State<DineInScreen>
           customerName: cartState.customerName,
           customerPhone: cartState.customerPhone,
           paymentMethod: selectedPaymentMethod,
-          splitPayments: splitPayments,
+          splitPayments: splitSnapshot,
           pointsEarned: previewPointsEarned,
           pointsRedeemed: previewPointsRedeemed,
           couponName: receiptCoupons.isNotEmpty
@@ -3844,10 +3850,28 @@ class _DineInScreenState extends State<DineInScreen>
         );
         final receiptItems = _buildReceiptItems();
 
+        final postPaymentJob =
+            PostPaymentReceiptCoordinator.instance.startDineInPostPayment(
+          order: receiptOrder,
+          items: receiptItems,
+          orderId: orderId,
+          orderNumber: orderNum,
+          shouldPrintKitchenDelta: !alreadySentToKitchen && orderId != 0,
+          pointsInputs: DineInPointsPreviewInputs(
+            customerId: cartState.customerId,
+            qualifyingAmount: finalPayableAmt,
+            paymentMethod: selectedPaymentMethod,
+            splitPayments: splitSnapshot,
+            explicitPointsUsed: paymentSelection.pointsUsed,
+          ),
+          initialBusinessName: cachedBusinessName,
+        );
+
         return ReceiptLoadPayload(
           order: receiptOrder,
           items: receiptItems,
-          businessName: businessName,
+          businessName: cachedBusinessName,
+          externalJob: postPaymentJob,
         );
       },
     );

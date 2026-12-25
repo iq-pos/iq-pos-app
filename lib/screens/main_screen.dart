@@ -20,6 +20,7 @@ import '../widgets/cash_float/close_shift_dialog.dart';
 import '../widgets/cash_float/drawer_status_pill.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/offline_module_restricted_card.dart';
+import '../widgets/pending_print_jobs_banner.dart';
 import '../widgets/sidebar_widget.dart';
 import '../widgets/today_report_notification_banner.dart';
 import '../screens/barcode_scanner_screen.dart';
@@ -422,6 +423,7 @@ class _MainScreenState extends State<MainScreen> {
                               );
                             },
                           ),
+                          const PendingPrintJobsBanner(),
                           Expanded(
                             child: ValueListenableBuilder<PosConnectionMode>(
                               valueListenable:

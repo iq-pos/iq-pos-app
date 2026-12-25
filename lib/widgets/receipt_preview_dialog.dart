@@ -7,9 +7,8 @@ import '../constants/app_constants.dart';
 import '../models/printer_settings_model.dart';
 import '../models/receipt_model.dart';
 import '../printing/esc_pos.dart';
-import '../services/auth_service.dart';
+import '../services/post_payment_receipt_coordinator.dart';
 import '../services/print_gate.dart';
-import '../services/printer_service.dart';
 import '../services/product_service.dart';
 import '../services/settings_service.dart';
 import '../services/terminal_service.dart';
@@ -29,11 +28,13 @@ class ReceiptLoadPayload {
   final ReceiptOrder order;
   final List<ReceiptItem> items;
   final String? businessName;
+  final PostPaymentReceiptJob? externalJob;
 
   const ReceiptLoadPayload({
     required this.order,
     required this.items,
     this.businessName,
+    this.externalJob,
   });
 }
 
@@ -118,10 +119,70 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
   String? _loggedInUserName;
   String? _loggedInUserRole;
 
+  PostPaymentReceiptJob? _attachedJob;
+  VoidCallback? _jobListener;
+
   @override
   void initState() {
     super.initState();
     _syncFromWidget();
+  }
+
+  @override
+  void dispose() {
+    // Detach UI listener only — NEVER cancel/dispose the background job so
+    // customer receipt printing, kitchen printing, and settlement always finish.
+    _detachJobListener();
+    super.dispose();
+  }
+
+  void _detachJobListener() {
+    if (_attachedJob != null && _jobListener != null) {
+      _attachedJob!.liveState.removeListener(_jobListener!);
+    }
+    _attachedJob = null;
+    _jobListener = null;
+  }
+
+  void _applyLiveState(ReceiptPreviewLiveState s) {
+    _state = switch (s.printState) {
+      PostPaymentPrintState.printing => _PrintState.printing,
+      PostPaymentPrintState.ok => _PrintState.ok,
+      PostPaymentPrintState.noPrinter => _PrintState.noPrinter,
+      PostPaymentPrintState.error => _PrintState.error,
+    };
+    _statusPrinterName = s.statusPrinterName;
+    _statusMessage = s.statusMessage;
+    if (s.defaultPrinter != null) _defaultPrinter = s.defaultPrinter;
+    if (s.logoBytes != null) _logoBytes = s.logoBytes;
+    _receiptDisplay = s.receiptDisplay;
+    _loggedInUserName = s.loggedInUserName;
+    _loggedInUserRole = s.loggedInUserRole;
+    if (s.businessName != null && s.businessName!.trim().isNotEmpty) {
+      _resolvedBusinessName = s.businessName;
+    }
+    if (_order != null &&
+        ((s.pointsEarned != null && s.pointsEarned != _order!.pointsEarned) ||
+            (s.pointsRedeemed != null &&
+                s.pointsRedeemed != _order!.pointsRedeemed))) {
+      _order = _order!.copyWithPoints(
+        pointsEarned: s.pointsEarned,
+        pointsRedeemed: s.pointsRedeemed,
+      );
+    }
+  }
+
+  void _attachJob(PostPaymentReceiptJob job) {
+    _detachJobListener();
+    _attachedJob = job;
+    _applyLiveState(job.liveState.value);
+    _jobListener = () {
+      if (!mounted) return;
+      setState(() {
+        _applyLiveState(job.liveState.value);
+      });
+    };
+    job.liveState.addListener(_jobListener!);
   }
 
   @override
@@ -136,6 +197,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
   }
 
   void _syncFromWidget() {
+    _detachJobListener();
     if (widget.loadReceipt != null) {
       _isLoadingReceipt = true;
       _receiptError = null;
@@ -160,8 +222,13 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
         _order = payload.order;
         _items = payload.items;
         _resolvedBusinessName = payload.businessName ?? widget.businessName;
+        if (payload.externalJob != null) {
+          _attachJob(payload.externalJob!);
+        }
       });
-      _run();
+      if (payload.externalJob == null) {
+        _run();
+      }
     } on ProductSyncRequiredException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -216,94 +283,16 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
     }
   }
 
-  Future<void> _loadDisplayMetadata() async {
-    final displaySettings =
-        await SettingsService.instance.getOrderReceiptDisplaySettings();
-    String? userName;
-    String? userRole;
-    if (displaySettings.showUserName) {
-      final user = await AuthService.instance.getStoredUser();
-      if (user != null) {
-        userName = user.username.trim().isNotEmpty
-            ? user.username.trim()
-            : user.ownerName.trim();
-        userRole = user.role.trim();
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _receiptDisplay = displaySettings;
-      _loggedInUserName = userName;
-      _loggedInUserRole = userRole;
-    });
-  }
-
-  Future<void> _run() async {
-    await _loadDisplayMetadata();
-    if (!mounted) return;
-
-    if (!PrintGate.allowed ||
-        !TerminalService.instance.isCurrentTerminalReceiptPrintEnabled()) {
-      if (mounted) {
-        setState(() {
-          _state = _PrintState.noPrinter;
-          _statusMessage = 'The printer is no longer connected.';
-        });
-      }
-      return;
-    }
-
-    try {
-      // Load the default printer's branding for the on-screen preview.
-      final defaultPrinter = await PrinterService.instance.getDefaultPrinterInfo();
-      final logoBytes =
-          await PrinterService.instance.readLogoBytes(defaultPrinter?.storeLogoPath);
-
-      if (!mounted) return;
-      setState(() {
-        _defaultPrinter = defaultPrinter;
-        _logoBytes = logoBytes;
-      });
-
-      final currentOrder = _order;
-      final currentItems = _items;
-      if (currentOrder == null || currentItems == null) return;
-
-      final receipt = ReceiptData(
-        businessName: _businessName,
-        order: currentOrder,
-        items: currentItems,
-        paperSize: defaultPrinter?.paperSize ?? PaperSize.mm80,
-        showUserNameOnReceipt: _receiptDisplay.showUserName,
-        showUserRoleOnReceipt: _receiptDisplay.effectiveShowUserRole,
-        showCustomerDetailsOnReceipt: _receiptDisplay.showCustomerName,
-        receiptUserName: _loggedInUserName,
-        receiptUserRole: _loggedInUserRole,
-        showProductTaxInSummary: _receiptDisplay.showProductTaxInSummary,
-        productWiseTaxPrint: _receiptDisplay.productWiseTaxPrint,
-      );
-
-      final result = await PrinterService.instance.printReceipt(receipt);
-      if (!mounted) return;
-
-      setState(() {
-        if (result.success) {
-          _state = _PrintState.ok;
-          _statusPrinterName = result.printerName;
-        } else {
-          // If printer is disconnected or no longer available, display clear message
-          _state = _PrintState.error;
-          _statusMessage = 'The printer is no longer connected.';
-        }
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _state = _PrintState.error;
-          _statusMessage = 'The printer is no longer connected.';
-        });
-      }
-    }
+  void _run() {
+    final currentOrder = _order;
+    final currentItems = _items;
+    if (currentOrder == null || currentItems == null) return;
+    final job = PostPaymentReceiptCoordinator.instance.startCustomerReceiptJob(
+      order: currentOrder,
+      items: currentItems,
+      initialBusinessName: _resolvedBusinessName ?? widget.businessName,
+    );
+    _attachJob(job);
   }
 
   String? get _businessName {

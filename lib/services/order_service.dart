@@ -810,6 +810,47 @@ class OrderService {
     }
   }
 
+  /// Two-phase claim for Quick Sale kitchen tickets: asks the backend to
+  /// insert a `'Claimed'` row (instead of `'Printed'`) and return its
+  /// `batch_id`, so [settleKitchenBatch] marks it `'Printed'` only after
+  /// physical printing succeeds (or `'Abandoned'` on failure / 120s crash TTL).
+  Future<({bool claimed, bool busy, int? batchId})> claimKitchenPrintTwoPhase(
+    int orderId,
+  ) async {
+    if (AppModeController.instance.isOfflineMode || orderId < 0) {
+      return (claimed: false, busy: false, batchId: null);
+    }
+    try {
+      final bId = await _resolveBusinessId();
+      final uri =
+          Uri.parse('${AppConstants.baseUrl}/api/orders/$orderId/kitchen-print');
+      final response = await client
+          .post(
+            uri,
+            headers: await _authedJsonHeaders(),
+            body: jsonEncode({
+              if (bId.isNotEmpty) 'business_id': bId,
+              'two_phase': true,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final claimed = body['claimed'] == true;
+      final busy = body['busy'] == true;
+      final rawBatchId = body['batch_id'];
+      final batchId = rawBatchId != null
+          ? int.tryParse('$rawBatchId')
+          : null;
+      return (
+        claimed: claimed,
+        busy: busy,
+        batchId: (batchId != null && batchId > 0) ? batchId : null,
+      );
+    } catch (_) {
+      return (claimed: false, busy: false, batchId: null);
+    }
+  }
+
   // ── INCREMENTAL KITCHEN IN ────────────────────────────────────
   //
   // [claimKitchenPrint] above is the one-shot claim: an order's kitchen copy
