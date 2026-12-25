@@ -490,6 +490,8 @@ class _TableCartState {
   activeOrderId; // Existing KitchenIn order id for this table (null if new)
   String?
   activeOrderNumber; // Order number of that order — printed on the receipt
+  String? orderSource;
+  String? paymentMethod;
   String? businessId;
   int? customerId;
   String? customerName;
@@ -499,6 +501,13 @@ class _TableCartState {
   int? pax;
 
   bool get isMovedToKitchenIn => activeOrderId != null && activeOrderId! > 0;
+
+  bool get isStaticQrPayAtCounter {
+    final src = (orderSource ?? '').trim().toLowerCase();
+    final pm = (paymentMethod ?? '').trim().toLowerCase();
+    return src == 'smart ordering' &&
+        (pm == 'pay at counter' || pm == 'pay_at_counter');
+  }
 
   /// Whether this cart holds changes the server has not seen.
   ///
@@ -1712,6 +1721,9 @@ class _DineInScreenState extends State<DineInScreen>
             : null;
         nextState.activeOrderNumber =
             validatedExisting['order_number'] as String?;
+        nextState.orderSource = validatedExisting['order_source']?.toString();
+        nextState.paymentMethod =
+            validatedExisting['payment_method']?.toString();
         nextState.businessId = validatedExisting['business_id']?.toString();
         final rawPax = validatedExisting['pax'];
         final existingPax =
@@ -1827,6 +1839,14 @@ class _DineInScreenState extends State<DineInScreen>
   /// If Available, shows the TablePaxSelectionDialog to configure pax count before opening.
   /// Retrieves the table's Pax value directly from locally stored table data with zero API requests.
   Future<void> _handleTableTap(TableModel table) async {
+    if (table.isPaymentCompleted) {
+      setState(() {
+        _cartState = _TableCartState();
+        _cartTable = table;
+      });
+      return;
+    }
+
     if (table.isInKitchen) {
       await _openTableCart(table);
       return;
@@ -3940,9 +3960,10 @@ class _DineInScreenState extends State<DineInScreen>
           if (finalOrderId != 0) {
             ReceiptAutoPrint.instance.markAsPrinted(finalOrderId);
           }
-          // Mark the table as Available immediately in shared state + SQLite.
-          await FloorTableService.instance.updateTableStatus(table.id, 'Available');
-          await FloorPlanState.instance.onTableReleased(tableId: table.id);
+          // Mark the table as Completed (Red "Paid") immediately in shared state + SQLite
+          // until staff explicitly click Close Table.
+          await FloorTableService.instance.updateTableStatus(table.id, 'Completed');
+          await FloorPlanState.instance.onTablePaymentCompleted(tableId: table.id);
           // Clear temporary cart state for this table
           _cartState = _TableCartState();
         }
@@ -4315,6 +4336,7 @@ class _DineInScreenState extends State<DineInScreen>
   Widget _buildTablesCard() {
     final availableCount = _tables.where((t) => t.isAvailable).length;
     final reservedCount = _tables.where((t) => t.isReserved).length;
+    final paidCount = _tables.where((t) => t.isPaymentCompleted).length;
 
     return Container(
       width: double.infinity,
@@ -4334,7 +4356,7 @@ class _DineInScreenState extends State<DineInScreen>
               iconBackground: const Color(0xFFFFF7ED),
               title: 'Tables — ${_selectedFloor!.name}',
               subtitle:
-                  '${_tables.length} tables  •  $availableCount available${reservedCount > 0 ? '  •  $reservedCount reserved' : ''}',
+                  '${_tables.length} tables  •  $availableCount available${reservedCount > 0 ? '  •  $reservedCount reserved' : ''}${paidCount > 0 ? '  •  $paidCount paid' : ''}',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -4343,6 +4365,8 @@ class _DineInScreenState extends State<DineInScreen>
                   _legendDot(const Color(0xFF2563EB), 'Reserved'),
                   const SizedBox(width: 14),
                   _legendDot(const Color(0xFFF97316), 'Occupied'),
+                  const SizedBox(width: 14),
+                  _legendDot(const Color(0xFFEF4444), 'Paid'),
                 ],
               ),
             ),
@@ -4412,6 +4436,7 @@ class _DineInScreenState extends State<DineInScreen>
     final availableCount = _tables.where((t) => t.isAvailable).length;
     final occupiedCount = _tables.where((t) => t.hasActiveOrder).length;
     final reservedCount = _tables.where((t) => t.isReserved).length;
+    final paidCount = _tables.where((t) => t.isPaymentCompleted).length;
 
     final double canvasWidth =
         floor.canvasWidth > 0 ? floor.canvasWidth.toDouble() : 1200.0;
@@ -4503,7 +4528,7 @@ class _DineInScreenState extends State<DineInScreen>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${_tables.length} tables  •  $availableCount available${occupiedCount > 0 ? '  •  $occupiedCount occupied' : ''}${reservedCount > 0 ? '  •  $reservedCount reserved' : ''}',
+                            '${_tables.length} tables  •  $availableCount available${occupiedCount > 0 ? '  •  $occupiedCount occupied' : ''}${reservedCount > 0 ? '  •  $reservedCount reserved' : ''}${paidCount > 0 ? '  •  $paidCount paid' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -4533,6 +4558,10 @@ class _DineInScreenState extends State<DineInScreen>
                     _legendDot(
                       const Color(0xFFF97316),
                       'Occupied ($occupiedCount)',
+                    ),
+                    _legendDot(
+                      const Color(0xFFEF4444),
+                      'Paid ($paidCount)',
                     ),
                     InkWell(
                       onTap: () async {
@@ -4707,27 +4736,36 @@ class _DineInScreenState extends State<DineInScreen>
   Widget _buildFloorPlanTableWidget(TableModel table, {double scale = 1.0}) {
     final bool isCircle = table.shape.toLowerCase() == 'circle';
     final isInKitchen = table.isInKitchen;
+    final isPaid = table.isPaymentCompleted;
     final isReserved = table.isReserved;
 
     final Color statusColor = isInKitchen
         ? const Color(0xFFF97316)
-        : (isReserved ? const Color(0xFF2563EB) : const Color(0xFF10B981));
+        : (isPaid
+            ? const Color(0xFFEF4444)
+            : (isReserved ? const Color(0xFF2563EB) : const Color(0xFF10B981)));
 
     final Color statusBg = isInKitchen
         ? const Color(0xFFFFF7ED)
-        : (isReserved ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDF4));
+        : (isPaid
+            ? const Color(0xFFFEF2F2)
+            : (isReserved ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDF4)));
 
     final Color pillBg = isInKitchen
         ? const Color(0xFFFFEDD5)
-        : (isReserved ? const Color(0xFFDBEAFE) : const Color(0xFFDCFCE7));
+        : (isPaid
+            ? const Color(0xFFFEE2E2)
+            : (isReserved ? const Color(0xFFDBEAFE) : const Color(0xFFDCFCE7)));
 
     final Color pillFg = isInKitchen
         ? const Color(0xFFC2410C)
-        : (isReserved ? const Color(0xFF1D4ED8) : const Color(0xFF15803D));
+        : (isPaid
+            ? const Color(0xFFB91C1C)
+            : (isReserved ? const Color(0xFF1D4ED8) : const Color(0xFF15803D)));
 
     final String statusLabel = isInKitchen
         ? 'Occupied'
-        : (isReserved ? 'Reserved' : 'Available');
+        : (isPaid ? 'Paid' : (isReserved ? 'Reserved' : 'Available'));
 
     final double radius = (12.0 * scale).clamp(6.0, 14.0);
     final double borderW = (2.0 * scale).clamp(1.2, 2.5);
@@ -4826,29 +4864,38 @@ class _DineInScreenState extends State<DineInScreen>
 
   Widget _buildTableCard(TableModel table) {
     final bool isInKitchen = table.isInKitchen;
+    final bool isPaid = table.isPaymentCompleted;
     final bool isReserved = table.isReserved;
 
     final Color statusColor = isInKitchen
         ? const Color(0xFFF97316)
-        : isReserved
-            ? const Color(0xFF2563EB)
-            : const Color(0xFF10B981);
+        : isPaid
+            ? const Color(0xFFEF4444)
+            : isReserved
+                ? const Color(0xFF2563EB)
+                : const Color(0xFF10B981);
 
     final Color statusBg = isInKitchen
         ? const Color(0xFFFFF7ED)
-        : isReserved
-            ? const Color(0xFFEFF6FF)
-            : AppConstants.posGreenLight;
+        : isPaid
+            ? const Color(0xFFFEF2F2)
+            : isReserved
+                ? const Color(0xFFEFF6FF)
+                : AppConstants.posGreenLight;
 
     final String statusLabel = isInKitchen
         ? 'Occupied'
-        : isReserved
-            ? 'Reserved'
-            : 'Available';
+        : isPaid
+            ? 'Paid'
+            : isReserved
+                ? 'Reserved'
+                : 'Available';
 
     final String actionLabel = isInKitchen
         ? 'View Order'
-        : 'Open Table';
+        : isPaid
+            ? 'Close Table'
+            : 'Open Table';
     final bool isOpening = _openingTableId == table.id;
 
     final hasCart =
@@ -5009,6 +5056,7 @@ class _DineInScreenState extends State<DineInScreen>
 
   void _showTableActionDialog(TableModel table) {
     final bool isInKitchen = table.isInKitchen;
+    final bool isPaid = table.isPaymentCompleted;
     final bool isReserved = table.isReserved;
 
     showDialog(
@@ -5028,22 +5076,28 @@ class _DineInScreenState extends State<DineInScreen>
               decoration: BoxDecoration(
                 color: isInKitchen
                     ? const Color(0xFFFFF7ED)
-                    : isReserved
-                        ? const Color(0xFFEFF6FF)
-                        : const Color(0xFFECFDF5),
+                    : isPaid
+                        ? const Color(0xFFFEF2F2)
+                        : isReserved
+                            ? const Color(0xFFEFF6FF)
+                            : const Color(0xFFECFDF5),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 isInKitchen
                     ? Icons.kitchen_rounded
-                    : isReserved
-                        ? Icons.bookmark_added_rounded
-                        : Icons.table_restaurant_rounded,
+                    : isPaid
+                        ? Icons.check_circle_outline_rounded
+                        : isReserved
+                            ? Icons.bookmark_added_rounded
+                            : Icons.table_restaurant_rounded,
                 color: isInKitchen
                     ? const Color(0xFFF97316)
-                    : isReserved
-                        ? const Color(0xFF2563EB)
-                        : const Color(0xFF10B981),
+                    : isPaid
+                        ? const Color(0xFFEF4444)
+                        : isReserved
+                            ? const Color(0xFF2563EB)
+                            : const Color(0xFF10B981),
                 size: 22,
               ),
             ),
@@ -5115,6 +5169,68 @@ class _DineInScreenState extends State<DineInScreen>
                       ),
                     ),
                   ],
+                ),
+              ),
+            ] else if (isPaid) ...[
+              // If table is Paid (Red): show Close Table button
+              InkWell(
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _closePaidTable(table);
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.cleaning_services_rounded,
+                          color: Color(0xFF10B981),
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Close Table',
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF047857),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Reset table to Available (Green) for the next guests.',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: const Color(0xFF059669),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 14,
+                        color: Color(0xFF10B981),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ] else if (isReserved) ...[
@@ -5307,27 +5423,225 @@ class _DineInScreenState extends State<DineInScreen>
 
   /// Search bar, then category cards, then the product grid — with the cart
   /// panel alongside.
-  Widget _buildCartView() {
-    return Row(
-      children: [
-        // Menu section: 75% width.
-        Expanded(
-          flex: 60,
-          child: Container(
-            color: AppConstants.posBackground,
-            child: Column(
+  Future<void> _closePaidTable(TableModel table) async {
+    final res = await FloorTableService.instance.updateTableStatus(table.id, 'Available');
+    if (!mounted) return;
+    if (res['success'] == true) {
+      await FloorPlanState.instance.onTableReleased(tableId: table.id);
+      if (_selectedFloor != null) {
+        _loadTablesForFloor(_selectedFloor!.id);
+      }
+      if (_cartTable?.id == table.id) {
+        _closeCart();
+      }
+      _showSnackBar('${table.tableName} is now Available.');
+    } else {
+      _showSnackBar(
+        res['message'] ?? 'Failed to close table.',
+        isError: true,
+      );
+    }
+  }
+
+  Widget _buildCloseTablePanel(TableModel table) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(left: BorderSide(color: Color(0xFFFECACA))),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEF2F2),
+              border: Border(bottom: BorderSide(color: Color(0xFFFECACA))),
+            ),
+            child: Row(
               children: [
-                _buildSearchBar(),
-                _buildCategorySection(),
-                Expanded(child: _buildProductGrid()),
+                Tooltip(
+                  message: 'Back to tables',
+                  child: InkWell(
+                    onTap: _closeCart,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        size: 18,
+                        color: Color(0xFFB91C1C),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        table.tableName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFB91C1C),
+                        ),
+                      ),
+                      Text(
+                        '${table.floorName ?? _selectedFloor?.name ?? ""}  •  ID: #${table.id}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: const Color(0xFF7F1D1D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                  ),
+                  child: Text(
+                    'Paid',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFB91C1C),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFEF4444), width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        size: 36,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      '${table.tableName} — Paid',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Payment for the previous order is complete.\nClear the table and press Close Table to make it Available again.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: AppConstants.posTextMedium,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        key: ValueKey('close_table_btn_${table.id}'),
+                        onPressed: () => _closePaidTable(table),
+                        icon: const Icon(Icons.cleaning_services_rounded, size: 18, color: Colors.white),
+                        label: Text(
+                          'Close Table',
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppConstants.posGreen,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton(
+                      onPressed: _closeCart,
+                      child: Text(
+                        'Back to Tables',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppConstants.posTextMedium,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCartView() {
+    final bool isPaidTable = _cartTable?.isPaymentCompleted == true;
+    return Row(
+      children: [
+        // Menu section: 60% width (blocked while viewing a Paid table awaiting Close Table).
+        Expanded(
+          flex: 60,
+          child: IgnorePointer(
+            ignoring: isPaidTable,
+            child: Opacity(
+              opacity: isPaidTable ? 0.45 : 1.0,
+              child: Container(
+                color: AppConstants.posBackground,
+                child: Column(
+                  children: [
+                    _buildSearchBar(),
+                    _buildCategorySection(),
+                    Expanded(child: _buildProductGrid()),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        // Cart section: 35% width.
+        // Cart section: 40% width.
         Expanded(
           flex: 40,
-          child: _buildCartPanel(),
+          child: isPaidTable
+              ? _buildCloseTablePanel(_cartTable!)
+              : _buildCartPanel(),
         ),
       ],
     );
@@ -6296,18 +6610,21 @@ class _DineInScreenState extends State<DineInScreen>
                       });
                     },
                   ),
-                  // Kitchen In + Complete Order buttons (hidden only when cart is empty)
+                  // Kitchen In + Complete Order buttons (hidden only when cart is empty).
+                  // For Static QR Pay at Counter orders, hide Kitchen In and show only Complete Order.
                   if (_currentCart.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        // Kitchen In
-                        Expanded(
-                          child: _buildKitchenInButton(
-                            pending: cartState.hasPendingKitchenWork,
+                        if (!cartState.isStaticQrPayAtCounter) ...[
+                          // Kitchen In
+                          Expanded(
+                            child: _buildKitchenInButton(
+                              pending: cartState.hasPendingKitchenWork,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         // Complete Order
                         Expanded(
                           child: GestureDetector(
@@ -6338,7 +6655,9 @@ class _DineInScreenState extends State<DineInScreen>
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      'Complete',
+                                      cartState.isStaticQrPayAtCounter
+                                          ? 'Complete Order'
+                                          : 'Complete',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.inter(

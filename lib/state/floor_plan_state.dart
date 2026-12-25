@@ -431,7 +431,31 @@ class FloorPlanState extends ChangeNotifier {
         );
       });
 
-  /// Called after a Dine-In order is completed / payment done / table released.
+  /// Called after a Dine-In order is completed / paid.
+  ///
+  /// Marks the table as Completed (displayed as Red "Paid") locally and in
+  /// SQLite until staff explicitly click Close Table. No API call.
+  Future<void> onTablePaymentCompleted({required int tableId}) =>
+      _enqueueForTable(tableId, () async {
+        await _mutateTable(tableId, (t) => t.copyWith(
+              status: 'Completed',
+              hasActiveOrder: false,
+              clearActiveOrder: true,
+            ));
+
+        await _persistTableStatus(
+          tableId: tableId,
+          status: 'Completed',
+          hasActiveOrder: false,
+        );
+
+        await OrderSqlite.instance.clearActiveOrdersForTable(
+          tableId,
+          businessId: _businessId,
+        );
+      });
+
+  /// Called after a Dine-In order is cancelled or staff clicks Close Table.
   ///
   /// Marks the table as Available locally and in SQLite. No API call.
   Future<void> onTableReleased({required int tableId}) =>
@@ -519,6 +543,7 @@ class FloorPlanState extends ChangeNotifier {
         );
 
         if (status == 'Available' ||
+            status == 'Completed' ||
             (data.containsKey('has_active_order') && !hasActiveOrder)) {
           await OrderSqlite.instance.clearActiveOrdersForTable(
             tableId,
@@ -541,7 +566,9 @@ class FloorPlanState extends ChangeNotifier {
 
     await _enqueueForTable(tableId, () async {
       final isClosed = event.isCompleted || event.orderStatus == 'Cancelled';
-      final targetStatus = isClosed ? 'Available' : 'Reserved';
+      final targetStatus = event.orderStatus == 'Cancelled'
+          ? 'Available'
+          : (event.isCompleted ? 'Completed' : 'Reserved');
       final hasActive = !isClosed;
       final activeId = isClosed ? null : event.orderId;
       final activeNum = isClosed ? null : event.orderNumber;

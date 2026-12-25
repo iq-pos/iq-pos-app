@@ -11,12 +11,14 @@ import '../services/auth_service.dart';
 import '../services/cash_float_service.dart';
 import '../services/floor_table_service.dart';
 import '../services/order_service.dart';
+import '../services/post_payment_receipt_coordinator.dart';
 import '../services/printer_service.dart';
 import '../services/product_service.dart';
 import '../services/receipt_auto_print.dart';
 import '../services/receipt_service.dart';
 import '../services/settings_service.dart';
 import '../services/socket_service.dart';
+import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
@@ -551,9 +553,10 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
           throw Exception(res['message'] as String? ?? 'Failed to complete order.');
         }
 
-        // Free the table so it appears green/available immediately
+        // Mark the table Red (Paid) until staff explicitly click Close Table.
         if (tableId != null) {
-          await FloorTableService.instance.updateTableStatus(tableId, 'Available');
+          await FloorTableService.instance.updateTableStatus(tableId, 'Completed');
+          await FloorPlanState.instance.onTablePaymentCompleted(tableId: tableId);
         }
 
         ReceiptAutoPrint.instance.markAsPrinted(orderId);
@@ -567,11 +570,26 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
 
         final full = await ReceiptService.fetchFullOrder(completedOrder);
         final resolvedName = await ReceiptService.resolveBusinessName();
+        final receiptOrder = ReceiptOrder.fromOrderMap(full);
+        final receiptItems = ReceiptData.itemsFromOrderMap(full);
+
+        // Print BOTH the Kitchen Ticket (two-phase claimed; skips automatically
+        // if this Dynamic QR order already sent items to the kitchen) AND the
+        // Customer Order Receipt in the background without blocking the preview.
+        final postPaymentJob =
+            PostPaymentReceiptCoordinator.instance.startQuickSalePostPayment(
+          order: receiptOrder,
+          items: receiptItems,
+          kitchenOrderSnapshot: full,
+          shouldPrintKitchen: true,
+          initialBusinessName: resolvedName,
+        );
 
         return ReceiptLoadPayload(
-          order: ReceiptOrder.fromOrderMap(full),
-          items: ReceiptData.itemsFromOrderMap(full),
+          order: receiptOrder,
+          items: receiptItems,
           businessName: resolvedName,
+          externalJob: postPaymentJob,
         );
       },
     );
@@ -1232,6 +1250,10 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     final elapsed = _formatElapsed(createdAt);
 
     final isPending = orderStatus == OrderService.statusPending;
+    final rawPaymentMethod = (order['payment_method']?.toString() ?? '').trim();
+    final isPayAtCounter =
+        RegExp(r'^pay[\s_]+at[\s_]+counter$', caseSensitive: false)
+            .hasMatch(rawPaymentMethod);
     final accentColor = isPending ? const Color(0xFF8B5CF6) : const Color(0xFFF59E0B);
     final bgColor = isPending ? const Color(0xFFF3E8FF) : const Color(0xFFFFF7ED);
     final borderColor = isPending ? const Color(0xFFE9D5FF) : const Color(0xFFFFE0A3);
@@ -1440,6 +1462,15 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     ],
                     if (tableName != '—') ...[
                       _infoChip(Icons.table_bar_rounded, tableName, AppConstants.posGreenLight, AppConstants.posGreen),
+                      const SizedBox(width: 8),
+                    ],
+                    if (isPayAtCounter) ...[
+                      _infoChip(
+                        Icons.payments_outlined,
+                        'Pay at Counter',
+                        const Color(0xFFFFFBEB),
+                        const Color(0xFFB45309),
+                      ),
                       const SizedBox(width: 8),
                     ],
                     if (customerName != null && customerName.isNotEmpty) ...[

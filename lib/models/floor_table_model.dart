@@ -194,5 +194,6 @@ class TableModel {
 
   bool get isAvailable => status == 'Available' && !hasActiveOrder;
   bool get isReserved => status == 'Reserved' && !hasActiveOrder;
+  bool get isPaymentCompleted => status == 'Completed' && !hasActiveOrder;
   bool get isInKitchen => hasActiveOrder;
 }
