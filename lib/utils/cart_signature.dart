@@ -136,7 +136,8 @@ String cartSignatureV2({
           continue;
         }
         final nextName = matchedMod?.name ?? e.modifierName;
-        final nextUnitPrice = matchedMod?.price ?? e.unitPrice;
+        final nextUnitPrice =
+            isPriceOverridden ? e.unitPrice : (matchedMod?.price ?? e.unitPrice);
         final nextSetName = matchedSet?.name ?? e.modifierSetName;
         if (nextName != e.modifierName ||
             nextUnitPrice != e.unitPrice ||

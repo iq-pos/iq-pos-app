@@ -37,6 +37,7 @@ import '../utils/api_error_helper.dart';
 import '../utils/cart_signature.dart';
 import '../utils/kitchen_delta.dart';
 import '../utils/order_pricing.dart';
+import '../utils/proportional_price.dart';
 import '../widgets/api_error_dialog.dart';
 import '../widgets/api_error_toaster.dart';
 import '../utils/order_void_helper.dart';
@@ -70,11 +71,16 @@ class _DineInCartItem {
   double customPrice;
   bool isPriceOverridden;
   List<ProductModifierModel> selectedModifiers;
-  final List<SelectedModifierEntry> modifierEntries;
-  final List<SelectedComboItemConfig> comboSelections;
+  List<SelectedModifierEntry> modifierEntries;
+  List<SelectedComboItemConfig> comboSelections;
   final bool isHistoricalSnapshot;
-  final String? historicalFormattedName;
+  String? historicalFormattedName;
   final double? explicitBasePrice;
+  double? originalBasePrice;
+  double? adjustedBasePrice;
+  List<SelectedModifierEntry>? originalModifierEntries;
+  List<SelectedComboItemConfig>? originalComboSelections;
+  List<ProductModifierModel>? originalLegacyModifiers;
   final ItemTaxBreakdown? historicalTaxSnapshot;
 
   _DineInCartItem({
@@ -89,6 +95,11 @@ class _DineInCartItem {
     this.isHistoricalSnapshot = false,
     this.historicalFormattedName,
     this.explicitBasePrice,
+    this.originalBasePrice,
+    this.adjustedBasePrice,
+    this.originalModifierEntries,
+    this.originalComboSelections,
+    this.originalLegacyModifiers,
     this.historicalTaxSnapshot,
   }) : quantity = quantity,
        selectedModifiers =
@@ -96,8 +107,8 @@ class _DineInCartItem {
            ((modifierEntries == null && product.isModifier)
                ? List.from(product.modifiers)
                : []),
-       modifierEntries = modifierEntries ?? const [],
-       comboSelections = comboSelections ?? const [],
+       modifierEntries = List<SelectedModifierEntry>.from(modifierEntries ?? const []),
+       comboSelections = List<SelectedComboItemConfig>.from(comboSelections ?? const []),
        customPrice =
            customPrice ??
            ((selectedVariation?.price ?? product.price) +
@@ -116,9 +127,10 @@ class _DineInCartItem {
                            .fold(0.0, (s, m) => s + m.price)));
 
   double get unitPrice => customPrice;
-  double get total => unitPrice * quantity;
+  double get total => roundMoney2(unitPrice * quantity);
   double get basePrice =>
       explicitBasePrice ?? selectedVariation?.price ?? product.price;
+  double get effectiveOriginalBasePrice => originalBasePrice ?? basePrice;
   double get modifiersPerUnit {
     if (modifierEntries.isNotEmpty) {
       return modifierEntries.fold(0.0, (s, m) => s + m.totalPerParentUnit);
@@ -127,6 +139,187 @@ class _DineInCartItem {
       return comboSelections.fold(0.0, (s, c) => s + c.modifiersTotal);
     }
     return selectedModifiers.fold(0.0, (s, m) => s + m.price);
+  }
+
+  /// Inputs representing the immutable original modifiers for proportional
+  /// price scaling and live preview inside the Update Price dialog.
+  List<ProportionalModInput> get originalProportionalModifiers {
+    if (originalComboSelections != null && originalComboSelections!.isNotEmpty) {
+      return [
+        for (final ci in originalComboSelections!)
+          for (final m in ci.selectedModifiers)
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+      ];
+    }
+    if (comboSelections.isNotEmpty) {
+      return [
+        for (final ci in comboSelections)
+          for (final m in ci.selectedModifiers)
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+      ];
+    }
+    if (originalModifierEntries != null && originalModifierEntries!.isNotEmpty) {
+      return [
+        for (final m in originalModifierEntries!)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+    }
+    if (modifierEntries.isNotEmpty) {
+      return [
+        for (final m in modifierEntries)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+    }
+    final legacySrc = (originalLegacyModifiers != null &&
+            originalLegacyModifiers!.isNotEmpty)
+        ? originalLegacyModifiers!
+        : selectedModifiers;
+    if (legacySrc.isEmpty) return const [];
+    final counts = <String, ({double price, int qty})>{};
+    for (final m in legacySrc) {
+      final prev = counts[m.name];
+      counts[m.name] = (price: m.price, qty: (prev?.qty ?? 0) + 1);
+    }
+    return [
+      for (final e in counts.entries)
+        ProportionalModInput(
+          name: e.key,
+          originalUnitPrice: e.value.price,
+          quantity: e.value.qty,
+        ),
+    ];
+  }
+
+  /// Captures immutable original prices on first override and distributes
+  /// [newTotal] proportionally across the base product and all modifiers.
+  void applyProportionalPrice(double newTotal) {
+    if (quantity <= 0) return;
+    originalBasePrice ??= basePrice;
+    originalComboSelections ??= comboSelections
+        .map(
+          (ci) => ci.copyWith(
+            selectedModifiers: ci.selectedModifiers
+                .map((m) => m.copyWith(unitPrice: m.effectiveOriginalUnitPrice))
+                .toList(),
+          ),
+        )
+        .toList();
+    originalModifierEntries ??= modifierEntries
+        .map((m) => m.copyWith(unitPrice: m.effectiveOriginalUnitPrice))
+        .toList();
+    originalLegacyModifiers ??= selectedModifiers
+        .map((m) => ProductModifierModel(id: m.id, productId: m.productId, name: m.name, price: m.price))
+        .toList();
+
+    final targetUnit = roundMoney2(newTotal / quantity);
+
+    if (originalComboSelections!.isNotEmpty) {
+      final flatInputs = <ProportionalModInput>[];
+      for (final ci in originalComboSelections!) {
+        for (final m in ci.selectedModifiers) {
+          flatInputs.add(
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+          );
+        }
+      }
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: flatInputs,
+        targetUnitPrice: targetUnit,
+      );
+      var flatIdx = 0;
+      comboSelections = [
+        for (final ci in originalComboSelections!)
+          ci.copyWith(
+            selectedModifiers: [
+              for (final m in ci.selectedModifiers)
+                m.copyWith(
+                  unitPrice: split.modifierUnitPrices[flatIdx++],
+                  originalUnitPrice: m.effectiveOriginalUnitPrice,
+                ),
+            ],
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else if (originalModifierEntries!.isNotEmpty) {
+      final inputs = [
+        for (final m in originalModifierEntries!)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: inputs,
+        targetUnitPrice: targetUnit,
+      );
+      modifierEntries = [
+        for (var i = 0; i < originalModifierEntries!.length; i++)
+          originalModifierEntries![i].copyWith(
+            unitPrice: split.modifierUnitPrices[i],
+            originalUnitPrice: originalModifierEntries![i].effectiveOriginalUnitPrice,
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else if (originalLegacyModifiers!.isNotEmpty) {
+      final inputs = [
+        for (final m in originalLegacyModifiers!)
+          ProportionalModInput(
+            name: m.name,
+            originalUnitPrice: m.price,
+            quantity: 1,
+          ),
+      ];
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: inputs,
+        targetUnitPrice: targetUnit,
+      );
+      selectedModifiers = [
+        for (var i = 0; i < originalLegacyModifiers!.length; i++)
+          ProductModifierModel(
+            id: originalLegacyModifiers![i].id,
+            productId: originalLegacyModifiers![i].productId,
+            name: originalLegacyModifiers![i].name,
+            price: split.modifierUnitPrices[i],
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else {
+      adjustedBasePrice = targetUnit;
+      customPrice = targetUnit;
+    }
+
+    isPriceOverridden = true;
+    // Clear stale historical label so formattedName shows updated modifier prices.
+    if (modifierEntries.isNotEmpty || comboSelections.isNotEmpty || selectedModifiers.isNotEmpty) {
+      historicalFormattedName = null;
+    }
   }
 
   String get signature {
@@ -188,12 +381,15 @@ class _DineInCartItem {
       isCombo: product.isCombo,
       modifierEntries: modifierEntries,
       selectedModifiers: selectedModifiers,
+      originalLegacyModifiers:
+          isPriceOverridden ? originalLegacyModifiers : null,
     );
 
     final effectiveBasePrice = isPriceOverridden
-        ? ((unitPrice - modifiersPerUnit) > 0
-            ? unitPrice - modifiersPerUnit
-            : 0.0)
+        ? (adjustedBasePrice ??
+            ((unitPrice - modifiersPerUnit) > 0
+                ? roundMoney2(unitPrice - modifiersPerUnit)
+                : 0.0))
         : basePrice;
 
     return {
@@ -210,10 +406,14 @@ class _DineInCartItem {
       'product_name': formattedName,
       'product_type': product.productType,
       'base_price': effectiveBasePrice,
+      'modifiers_total': roundMoney2(modifiersPerUnit),
       'quantity': quantity,
-      'price': unitPrice,
-      if (isPriceOverridden) 'is_price_overridden': true,
-      if (isHistoricalSnapshot) 'preserve_snapshot': true,
+      'price': roundMoney2(unitPrice),
+      if (isPriceOverridden) ...{
+        'is_price_overridden': true,
+        'original_base_price': effectiveOriginalBasePrice,
+      },
+      if (isHistoricalSnapshot && !isPriceOverridden) 'preserve_snapshot': true,
       if (historicalTaxSnapshot != null)
         'tax_breakdown': historicalTaxSnapshot!.toJson(),
       if (modifiersPayload != null) 'modifiers': modifiersPayload,
@@ -583,6 +783,11 @@ class _DineInScreenState extends State<DineInScreen>
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
           explicitBasePrice: res.selectedVariation?.price ?? res.product.price,
+          originalBasePrice: item.originalBasePrice,
+          adjustedBasePrice: item.adjustedBasePrice,
+          originalModifierEntries: item.originalModifierEntries,
+          originalComboSelections: item.originalComboSelections,
+          originalLegacyModifiers: item.originalLegacyModifiers,
         );
       }
     }
@@ -1580,6 +1785,11 @@ class _DineInScreenState extends State<DineInScreen>
     final price = (rawPrice > 0 || rawTotal <= 0) ? rawPrice : (rawTotal / qty);
     final explicitBase =
         oi['base_price'] != null ? AppConstants.parseDouble(oi['base_price']) : null;
+    final isOverridden =
+        oi['is_price_overridden'] == true || oi['is_price_overridden'] == 1;
+    final origBase = oi['original_base_price'] != null
+        ? AppConstants.parseDouble(oi['original_base_price'])
+        : null;
 
     final rawModList = (oi['modifiers'] is List) ? oi['modifiers'] as List : const [];
     final structuredMods = rawModList
@@ -1728,10 +1938,13 @@ class _DineInScreenState extends State<DineInScreen>
               : targetProduct.copyWith(productType: 'combo'),
           quantity: qty,
           customPrice: price,
+          isPriceOverridden: isOverridden,
           comboSelections: comboConfigs,
           isHistoricalSnapshot: true,
-          historicalFormattedName: productName,
+          historicalFormattedName: isOverridden ? null : productName,
           explicitBasePrice: explicitBase,
+          originalBasePrice: origBase,
+          adjustedBasePrice: isOverridden ? explicitBase : null,
           historicalTaxSnapshot: parsedTaxSnap,
         );
       }
@@ -1748,10 +1961,13 @@ class _DineInScreenState extends State<DineInScreen>
         selectedVariation: restoredVar,
         quantity: qty,
         customPrice: price,
+        isPriceOverridden: isOverridden,
         modifierEntries: structuredMods,
         isHistoricalSnapshot: true,
-        historicalFormattedName: productName,
+        historicalFormattedName: isOverridden ? null : productName,
         explicitBasePrice: explicitBase,
+        originalBasePrice: origBase,
+        adjustedBasePrice: isOverridden ? explicitBase : null,
         historicalTaxSnapshot: parsedTaxSnap,
       );
     }
@@ -1762,9 +1978,12 @@ class _DineInScreenState extends State<DineInScreen>
         selectedVariation: restoredVar,
         quantity: qty,
         customPrice: price,
+        isPriceOverridden: isOverridden,
         selectedModifiers: _modifiersFromStoredName(match, productName),
         historicalFormattedName: restoredVar != null ? productName : null,
         explicitBasePrice: explicitBase ?? restoredVar?.price,
+        originalBasePrice: origBase,
+        adjustedBasePrice: isOverridden ? explicitBase : null,
         historicalTaxSnapshot: parsedTaxSnap,
       );
     }
@@ -6104,13 +6323,13 @@ class _DineInScreenState extends State<DineInScreen>
               onDecrement: () => _decrementLine(item),
               onIncrement: () => _incrementLine(item),
               onQuantityChanged: (newQty) => _setLineQuantity(item, newQty),
+              originalBasePrice: item.effectiveOriginalBasePrice,
+              proportionalModifiers: item.originalProportionalModifiers,
               onTotalChanged: (newTotal) {
                 if (item.quantity <= 0) return;
                 setState(() {
                   final oldKey = item.kitchenKey;
-                  final newUnitPrice = newTotal / item.quantity;
-                  item.customPrice = newUnitPrice;
-                  item.isPriceOverridden = true;
+                  item.applyProportionalPrice(newTotal);
                   final newKey = item.kitchenKey;
                   if (_cartTable != null) {
                     final tableState = _stateFor(_cartTable!.id);

@@ -1259,13 +1259,32 @@ class OrderSqlite {
         final unitPriceVal = AppConstants.parseDouble(ir['unit_price']);
         final basePriceVal = AppConstants.parseDouble(ir['base_price']);
         final modsTotalVal = AppConstants.parseDouble(ir['modifiers_total']);
-        if ((unitPriceVal - (basePriceVal + modsTotalVal)).abs() >= 0.005) {
+        final hasExplicitOverride = line['is_price_overridden'] == true ||
+            line['is_price_overridden'] == 1;
+        if (hasExplicitOverride ||
+            (unitPriceVal - (basePriceVal + modsTotalVal)).abs() >= 0.005) {
           line['is_price_overridden'] = true;
         }
         line['notes'] = ir['item_notes'];
         line['kitchen_status'] = ir['kitchen_status'];
         if (modsByItem.containsKey(iid)) {
-          line['modifiers'] = modsByItem[iid];
+          final dbMods = modsByItem[iid]!;
+          final existingPayloadMods = line['modifiers'];
+          if (existingPayloadMods is List &&
+              existingPayloadMods.length == dbMods.length) {
+            final mergedMods = <Map<String, dynamic>>[];
+            for (var mIdx = 0; mIdx < dbMods.length; mIdx++) {
+              final rawExisting = existingPayloadMods[mIdx];
+              final merged = rawExisting is Map
+                  ? Map<String, dynamic>.from(rawExisting)
+                  : <String, dynamic>{};
+              merged.addAll(dbMods[mIdx]);
+              mergedMods.add(merged);
+            }
+            line['modifiers'] = mergedMods;
+          } else {
+            line['modifiers'] = dbMods;
+          }
         }
         items.add(line);
       }

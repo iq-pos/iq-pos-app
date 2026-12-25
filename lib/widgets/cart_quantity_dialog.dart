@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../utils/currency.dart';
+import '../utils/proportional_price.dart';
 import 'cart_line_total.dart';
 import 'custom_numeric_keypad.dart';
 
@@ -74,6 +75,8 @@ class CartItemControls extends StatelessWidget {
     required this.onTotalChanged,
     required this.onRemove,
     this.maxQuantity,
+    this.originalBasePrice,
+    this.proportionalModifiers = const [],
   });
 
   final String productName;
@@ -86,6 +89,8 @@ class CartItemControls extends StatelessWidget {
   final ValueChanged<double> onTotalChanged;
   final VoidCallback onRemove;
   final int? maxQuantity;
+  final double? originalBasePrice;
+  final List<ProportionalModInput> proportionalModifiers;
 
   Future<void> _openQuantityDialog(BuildContext context) async {
     final updatedQty = await showQuantityUpdateDialog(
@@ -175,6 +180,8 @@ class CartItemControls extends StatelessWidget {
             productName: productName,
             quantity: quantity,
             onTotalChanged: onTotalChanged,
+            originalBasePrice: originalBasePrice,
+            proportionalModifiers: proportionalModifiers,
           ),
           const SizedBox(width: 4),
           _buildIconBtn(

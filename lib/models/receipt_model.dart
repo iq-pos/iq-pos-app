@@ -201,47 +201,9 @@ class ReceiptItem {
       }
     }
 
-    for (var i = 1; i < lines.length; i++) {
-      final preserved = lines[i].trimRight();
-      final trimmed = preserved.trim();
-      if (trimmed.isEmpty) continue;
-      subLines.add(preserved);
-
-      if (hasStructuredCombos) continue;
-
-      if (trimmed.startsWith('>')) {
-        combos.add(ReceiptSubItem(
-          id: combos.length,
-          name: trimmed.substring(1).trim(),
-        ));
-        comboModBuffers.add(<ReceiptSubItem>[]);
-      } else {
-        final cleaned = (trimmed.startsWith('•') || trimmed.startsWith('*'))
-            ? trimmed.substring(1).trim()
-            : trimmed;
-        if (preserved.startsWith('  ') && comboModBuffers.isNotEmpty) {
-          final target = comboModBuffers.last;
-          target.add(ReceiptSubItem(id: target.length, name: cleaned));
-        } else {
-          modifiers.add(ReceiptSubItem(id: modifiers.length, name: cleaned));
-        }
-      }
-    }
-
-    if (!hasStructuredCombos && comboModBuffers.isNotEmpty) {
-      for (var i = 0; i < combos.length && i < comboModBuffers.length; i++) {
-        if (comboModBuffers[i].isNotEmpty) {
-          combos[i] = ReceiptSubItem(
-            id: combos[i].id,
-            name: combos[i].name,
-            modifiers: comboModBuffers[i],
-          );
-        }
-      }
-    }
-
     final rawMods = raw['modifiers'];
-    if (combos.isEmpty && modifiers.isEmpty && rawMods is List) {
+    final structuredNormalMods = <ReceiptSubItem>[];
+    if (!hasStructuredCombos && rawMods is List) {
       for (final m in rawMods) {
         if (m is! Map) continue;
         if (m['included_product_id'] != null) continue;
@@ -251,9 +213,9 @@ class ReceiptItem {
           m['unit_price'] ?? m['price'],
         );
         if (label.isNotEmpty) {
-          modifiers.add(
+          structuredNormalMods.add(
             ReceiptSubItem(
-              id: modifiers.length,
+              id: structuredNormalMods.length,
               name: label,
               price: unitPrice * qty,
               quantity: qty < 1 ? 1 : qty,
@@ -262,16 +224,56 @@ class ReceiptItem {
         }
       }
     }
+    final hasStructuredNormalMods = structuredNormalMods.isNotEmpty;
 
-    if (subLines.isEmpty) {
+    if (hasStructuredCombos) {
       for (final ci in combos) {
         subLines.add('> ${ci.name}');
         for (final m in ci.modifiers) {
           subLines.add('  • ${m.name}');
         }
       }
+    } else if (hasStructuredNormalMods) {
+      modifiers.addAll(structuredNormalMods);
       for (final m in modifiers) {
         subLines.add('• ${m.name}');
+      }
+    } else {
+      for (var i = 1; i < lines.length; i++) {
+        final preserved = lines[i].trimRight();
+        final trimmed = preserved.trim();
+        if (trimmed.isEmpty) continue;
+        subLines.add(preserved);
+
+        if (trimmed.startsWith('>')) {
+          combos.add(ReceiptSubItem(
+            id: combos.length,
+            name: trimmed.substring(1).trim(),
+          ));
+          comboModBuffers.add(<ReceiptSubItem>[]);
+        } else {
+          final cleaned = (trimmed.startsWith('•') || trimmed.startsWith('*'))
+              ? trimmed.substring(1).trim()
+              : trimmed;
+          if (preserved.startsWith('  ') && comboModBuffers.isNotEmpty) {
+            final target = comboModBuffers.last;
+            target.add(ReceiptSubItem(id: target.length, name: cleaned));
+          } else {
+            modifiers.add(ReceiptSubItem(id: modifiers.length, name: cleaned));
+          }
+        }
+      }
+
+      if (comboModBuffers.isNotEmpty) {
+        for (var i = 0; i < combos.length && i < comboModBuffers.length; i++) {
+          if (comboModBuffers[i].isNotEmpty) {
+            combos[i] = ReceiptSubItem(
+              id: combos[i].id,
+              name: combos[i].name,
+              modifiers: comboModBuffers[i],
+            );
+          }
+        }
       }
     }
 

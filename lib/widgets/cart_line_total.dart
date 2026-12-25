@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../utils/currency.dart';
+import '../utils/proportional_price.dart';
 import 'custom_numeric_keypad.dart';
 
 /// The tappable line total shown at the right of a cart row, plus the popup it
@@ -34,6 +35,11 @@ class CartLineTotal extends StatelessWidget {
 
   final double fontSize;
 
+  /// Optional original base price & modifiers used solely to render a live
+  /// proportional breakdown preview inside the Update Price popup.
+  final double? originalBasePrice;
+  final List<ProportionalModInput> proportionalModifiers;
+
   const CartLineTotal({
     super.key,
     required this.total,
@@ -41,6 +47,8 @@ class CartLineTotal extends StatelessWidget {
     required this.productName,
     required this.quantity,
     this.fontSize = 16.5,
+    this.originalBasePrice,
+    this.proportionalModifiers = const [],
   });
 
   @override
@@ -55,6 +63,8 @@ class CartLineTotal extends StatelessWidget {
             productName: productName,
             quantity: quantity,
             currentTotal: total,
+            originalBasePrice: originalBasePrice,
+            proportionalModifiers: proportionalModifiers,
           );
           if (updated != null) onTotalChanged(updated);
         },
@@ -104,6 +114,8 @@ Future<double?> showPriceUpdateDialog(
   required String productName,
   required int quantity,
   required double currentTotal,
+  double? originalBasePrice,
+  List<ProportionalModInput> proportionalModifiers = const [],
 }) {
   return showDialog<double>(
     context: context,
@@ -111,6 +123,8 @@ Future<double?> showPriceUpdateDialog(
       productName: productName,
       quantity: quantity,
       currentTotal: currentTotal,
+      originalBasePrice: originalBasePrice,
+      proportionalModifiers: proportionalModifiers,
     ),
   );
 }
@@ -119,11 +133,15 @@ class _PriceUpdateDialog extends StatefulWidget {
   final String productName;
   final int quantity;
   final double currentTotal;
+  final double? originalBasePrice;
+  final List<ProportionalModInput> proportionalModifiers;
 
   const _PriceUpdateDialog({
     required this.productName,
     required this.quantity,
     required this.currentTotal,
+    this.originalBasePrice,
+    this.proportionalModifiers = const [],
   });
 
   @override
@@ -368,26 +386,64 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: const Color(0xFFF3F4F6)),
                             ),
-                            child: Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 16,
-                                  color: AppConstants.posGreen,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    derivedUnit == null
-                                        ? 'Enter the new total for this line.'
-                                        : '${formatCurrency(derivedUnit)} each × $qty',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppConstants.posTextDark,
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 16,
+                                      color: AppConstants.posGreen,
                                     ),
-                                  ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        derivedUnit == null
+                                            ? 'Enter the new total for this line.'
+                                            : '${formatCurrency(roundMoney2(derivedUnit))} each × $qty',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppConstants.posTextDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                                if (derivedUnit != null &&
+                                    derivedUnit >= 0 &&
+                                    widget.proportionalModifiers.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Builder(
+                                    builder: (_) {
+                                      final split = allocateProportionalItemPrice(
+                                        originalBasePrice:
+                                            widget.originalBasePrice ?? 0.0,
+                                        originalModifiers:
+                                            widget.proportionalModifiers,
+                                        targetUnitPrice: roundMoney2(derivedUnit),
+                                      );
+                                      final parts = <String>[
+                                        'Base ${formatCurrency(split.basePrice)}',
+                                        for (var i = 0;
+                                            i < widget.proportionalModifiers.length;
+                                            i++)
+                                          '${widget.proportionalModifiers[i].name} ${formatCurrency(roundMoney2(split.modifierUnitPrices[i] * (widget.proportionalModifiers[i].quantity < 1 ? 1 : widget.proportionalModifiers[i].quantity)))}',
+                                      ];
+                                      return Text(
+                                        parts.join('  •  '),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppConstants.posTextMedium,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ],
                             ),
                           ),

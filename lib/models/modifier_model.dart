@@ -190,6 +190,7 @@ class SelectedModifierEntry {
   final int? modifierId;
   final String modifierName;
   final double unitPrice;
+  final double? originalUnitPrice;
   final int quantity;
   final int? includedProductId;
   final String? includedProductName;
@@ -201,6 +202,7 @@ class SelectedModifierEntry {
     this.modifierId,
     required this.modifierName,
     required this.unitPrice,
+    this.originalUnitPrice,
     this.quantity = 1,
     this.includedProductId,
     this.includedProductName,
@@ -208,6 +210,8 @@ class SelectedModifierEntry {
   });
 
   double get totalPerParentUnit => _roundMoney(unitPrice * quantity);
+
+  double get effectiveOriginalUnitPrice => originalUnitPrice ?? unitPrice;
 
   String get formattedLabel =>
       quantity > 1 ? '$modifierName x$quantity' : modifierName;
@@ -218,6 +222,7 @@ class SelectedModifierEntry {
     int? modifierId,
     String? modifierName,
     double? unitPrice,
+    double? originalUnitPrice,
     int? quantity,
     int? includedProductId,
     String? includedProductName,
@@ -229,6 +234,7 @@ class SelectedModifierEntry {
       modifierId: modifierId ?? this.modifierId,
       modifierName: modifierName ?? this.modifierName,
       unitPrice: unitPrice ?? this.unitPrice,
+      originalUnitPrice: originalUnitPrice ?? this.originalUnitPrice,
       quantity: quantity ?? this.quantity,
       includedProductId: includedProductId ?? this.includedProductId,
       includedProductName: includedProductName ?? this.includedProductName,
@@ -244,6 +250,9 @@ class SelectedModifierEntry {
       modifierId: _parseInt(json['modifier_id']),
       modifierName: (json['modifier_name'] ?? json['name'] ?? '').toString().trim(),
       unitPrice: _roundMoney(_parseDouble(json['unit_price'] ?? json['price'])),
+      originalUnitPrice: json['original_unit_price'] != null
+          ? _roundMoney(_parseDouble(json['original_unit_price']))
+          : null,
       quantity: q < 1 ? 1 : q,
       includedProductId: _parseInt(json['included_product_id']),
       includedProductName: json['included_product_name']?.toString(),
@@ -260,6 +269,10 @@ class SelectedModifierEntry {
       if (modifierId != null) 'modifier_id': modifierId,
       'modifier_name': modifierName,
       'unit_price': unitPrice,
+      if (originalUnitPrice != null) ...{
+        'original_unit_price': originalUnitPrice,
+        'override_unit_price': unitPrice,
+      },
       'quantity': quantity,
       if (includedProductId != null) 'included_product_id': includedProductId,
       if (includedProductName != null) 'included_product_name': includedProductName,
@@ -276,6 +289,16 @@ class SelectedComboItemConfig {
     required this.includedProduct,
     this.selectedModifiers = const [],
   });
+
+  SelectedComboItemConfig copyWith({
+    ProductModel? includedProduct,
+    List<SelectedModifierEntry>? selectedModifiers,
+  }) {
+    return SelectedComboItemConfig(
+      includedProduct: includedProduct ?? this.includedProduct,
+      selectedModifiers: selectedModifiers ?? this.selectedModifiers,
+    );
+  }
 
   double get modifiersTotal => _roundMoney(
         selectedModifiers.fold(0.0, (sum, m) => sum + m.totalPerParentUnit),

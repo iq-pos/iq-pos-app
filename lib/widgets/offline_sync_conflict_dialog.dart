@@ -58,15 +58,30 @@ class OfflineSyncConflictDialog extends StatelessWidget {
         for (final it in items.take(5))
           Padding(
             padding: const EdgeInsets.only(bottom: 3),
-            child: Text(
-              '• ${AppConstants.parseInt(it['quantity'], 1)}x ${it['product_name'] ?? 'Item'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: AppConstants.posTextDark,
-              ),
+            child: Builder(
+              builder: (_) {
+                final qty = AppConstants.parseInt(it['quantity'], 1);
+                final name = (it['product_name'] ?? 'Item')
+                    .toString()
+                    .split('\n')
+                    .first
+                    .trim();
+                final price = AppConstants.parseDouble(it['price']);
+                final hasPrice = it.containsKey('price') && it['price'] != null;
+                final line = hasPrice
+                    ? '• ${qty}x $name — ₹${price.toStringAsFixed(2)}'
+                    : '• ${qty}x $name';
+                return Text(
+                  line,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppConstants.posTextDark,
+                  ),
+                );
+              },
             ),
           ),
         if (items.length > 5)
