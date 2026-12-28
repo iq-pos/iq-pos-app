@@ -1511,6 +1511,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final targetColor =
+        selected ? AppConstants.posGreenDark : AppConstants.posTextMedium;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1518,7 +1520,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(7),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
           height: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
@@ -1530,33 +1533,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 3,
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 4,
                       offset: const Offset(0, 1),
                     ),
                   ]
-                : null,
+                : const [],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected
-                    ? AppConstants.posGreenDark
-                    : AppConstants.posTextMedium,
+              TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: targetColor),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                builder: (context, color, _) => Icon(
+                  icon,
+                  size: 15,
+                  color: color ?? targetColor,
+                ),
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected
-                      ? AppConstants.posGreenDark
-                      : AppConstants.posTextMedium,
+                  color: targetColor,
                 ),
+                child: Text(label),
               ),
             ],
           ),
@@ -1590,36 +1596,65 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 color: AppConstants.posTextDark,
               ),
             ),
-            if (_viewMode == _ReportViewMode.receipt)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: AppConstants.posGreenLight,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppConstants.posGreenBorder),
-                ),
-                child: Text(
-                  _headerInfo.paperSize == PaperSize.mm58
-                      ? '58mm Receipt Format'
-                      : '80mm Receipt Format',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppConstants.posGreenDark,
-                  ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.92, end: 1.0).animate(animation),
+                  child: child,
                 ),
               ),
+              child: _viewMode == _ReportViewMode.receipt
+                  ? Container(
+                      key: const ValueKey('reports_receipt_format_badge'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppConstants.posGreenLight,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppConstants.posGreenBorder),
+                      ),
+                      child: Text(
+                        _headerInfo.paperSize == PaperSize.mm58
+                            ? '58mm Receipt Format'
+                            : '80mm Receipt Format',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppConstants.posGreenDark,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('reports_receipt_format_badge_empty'),
+                    ),
+            ),
           ],
         ),
         const SizedBox(height: 2),
-        Text(
-          'Date: $_dateDisplayLabel  •  ${_viewMode == _ReportViewMode.normal ? 'Normal View' : 'Receipt Preview'}',
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: AppConstants.posTextLight,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              ...previousChildren,
+              ?currentChild,
+            ],
+          ),
+          child: Text(
+            'Date: $_dateDisplayLabel  •  ${_viewMode == _ReportViewMode.normal ? 'Normal View' : 'Receipt Preview'}',
+            key: ValueKey('reports_subtitle_${_viewMode.name}_$_dateDisplayLabel'),
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppConstants.posTextLight,
+            ),
           ),
         ),
       ],
@@ -2078,15 +2113,58 @@ class _ReportsScreenState extends State<ReportsScreen> {
       });
     }
 
-    if (_viewMode == _ReportViewMode.normal) {
-      return _buildNormalReportView();
-    }
+    final isNormal = _viewMode == _ReportViewMode.normal;
+    // Key strictly on view mode (not report type) so `_normalScrollController`
+    // and `_receiptScrollController` are never attached to two ScrollViews
+    // simultaneously during AnimatedSwitcher crossfades.
+    final activeChild = KeyedSubtree(
+      key: ValueKey('report_mode_${_viewMode.name}'),
+      child: isNormal
+          ? _buildNormalReportView()
+          : ThermalReceiptPreview(
+              lines: lines,
+              paperSize: _headerInfo.paperSize,
+              scrollController: _receiptScrollController,
+              logoBytes: _headerInfo.logoBytes,
+            ),
+    );
 
-    return ThermalReceiptPreview(
-      lines: lines,
-      paperSize: _headerInfo.paperSize,
-      scrollController: _receiptScrollController,
-      logoBytes: _headerInfo.logoBytes,
+    return AnimatedSwitcher(
+      key: const Key('reports_view_switcher'),
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.topCenter,
+        children: [
+          ...previousChildren,
+          ?currentChild,
+        ],
+      ),
+      transitionBuilder: (child, animation) {
+        final keyStr = child.key is ValueKey<String>
+            ? (child.key as ValueKey<String>).value
+            : '';
+        final childIsNormal = keyStr.endsWith('_normal');
+        final slideBegin =
+            childIsNormal ? const Offset(-0.025, 0) : const Offset(0.025, 0);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: slideBegin,
+              end: Offset.zero,
+            ).animate(animation),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: activeChild,
     );
   }
 

@@ -12,11 +12,13 @@ import '../services/auth_service.dart';
 import '../services/business_module_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_center.dart';
+import '../services/offline_sync_service.dart';
 import '../services/session.dart';
 import '../services/socket_service.dart';
 import '../services/terminal_service.dart';
 import 'offline_mode_dialog.dart';
 import 'refresh_products_button.dart';
+import 'sync_fly_overlay.dart';
 
 // ══════════════════════════════════════════════════════
 //  FIXED APP HEADER
@@ -168,40 +170,61 @@ class _AppHeaderState extends State<AppHeader> {
           // so the cluster keeps working down to phone widths.
           final showClock = constraints.maxWidth >= 640;
           final showLabels = constraints.maxWidth >= 460;
-          final gap = showLabels ? 10.0 : 6.0;
+          final gap = showLabels ? 8.0 : 4.0;
 
           return Row(
             children: [
               _buildBranding(showWordmark: showLabels),
-              const Spacer(),
-              if (showClock) ...[
-                _buildClock(),
-                SizedBox(width: gap),
-              ],
-              _buildModeSwitchPill(showLabel: showLabels),
               SizedBox(width: gap),
-              ValueListenableBuilder<BusinessModuleConfig>(
-                valueListenable: BusinessModuleService.instance.configNotifier,
-                builder: (context, moduleConfig, _) {
-                  if (!moduleConfig.isOnlineModeEnabled) {
-                    return const SizedBox.shrink();
-                  }
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RefreshProductsButton(showLabel: showLabels),
-                      SizedBox(width: gap),
-                    ],
-                  );
-                },
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showClock) ...[
+                          _buildClock(),
+                          SizedBox(width: gap),
+                        ],
+                        _buildModeSwitchPill(showLabel: showLabels),
+                        SizedBox(width: gap),
+                        ValueListenableBuilder<BusinessModuleConfig>(
+                          valueListenable:
+                              BusinessModuleService.instance.configNotifier,
+                          builder: (context, moduleConfig, _) {
+                            if (!moduleConfig.isOnlineModeEnabled) {
+                              return const SizedBox.shrink();
+                            }
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RefreshProductsButton(showLabel: showLabels),
+                                SizedBox(width: gap),
+                              ],
+                            );
+                          },
+                        ),
+                        _buildSettingsMenu(showLabel: showLabels),
+                        SizedBox(width: gap),
+                        _buildLogoutButton(showLabel: showLabels),
+                        SizedBox(width: gap),
+                        HeaderSyncButton(
+                          onOpenOfflineHistory: () => widget.onSectionSelected(
+                            PosSection.offlineSalesHistory,
+                          ),
+                        ),
+                        SizedBox(width: gap),
+                        _buildNotificationBell(),
+                        SizedBox(width: gap),
+                        _buildProfileMenu(),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              _buildSettingsMenu(showLabel: showLabels),
-              SizedBox(width: gap),
-              _buildLogoutButton(showLabel: showLabels),
-              SizedBox(width: gap),
-              _buildNotificationBell(),
-              SizedBox(width: gap),
-              _buildProfileMenu(),
             ],
           );
         },
@@ -980,6 +1003,261 @@ class _LogoutConfirmDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Header Sync Icon positioned immediately to the left of the Notification bell,
+/// matching its exact `44×44` rounded container, palette, and badge pill.
+///
+/// Hosts [SyncOverlayController.headerSyncIconKey] so the 2-second progress
+/// dialog smoothly shrinks and flies into this exact target when switching
+/// Offline -> Online.
+class HeaderSyncButton extends StatefulWidget {
+  final VoidCallback? onOpenOfflineHistory;
+
+  const HeaderSyncButton({
+    super.key,
+    this.onOpenOfflineHistory,
+  });
+
+  @override
+  State<HeaderSyncButton> createState() => _HeaderSyncButtonState();
+}
+
+class _HeaderSyncButtonState extends State<HeaderSyncButton>
+    with TickerProviderStateMixin {
+  late final AnimationController _spinCtrl;
+  late final AnimationController _pulseCtrl;
+  late final Animation<double> _pulseScale;
+  late final Listenable _syncListenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _spinCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _pulseScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.18)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 55,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.18, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 45,
+      ),
+    ]).animate(_pulseCtrl);
+
+    _syncListenable = Listenable.merge([
+      OfflineSyncService.instance.isSyncingNotifier,
+      OfflineSyncService.instance.progressNotifier,
+      AppModeController.instance.pendingQueueCount,
+      AppModeController.instance.failedQueueCount,
+      AppModeController.instance.outOfStockQueueCount,
+      AppModeController.instance.omittedConflictCount,
+    ]);
+
+    OfflineSyncService.instance.isSyncingNotifier
+        .addListener(_onSyncStateChanged);
+    SyncOverlayController.arrivalPulseRevision.addListener(_onArrivalPulse);
+    _onSyncStateChanged();
+  }
+
+  @override
+  void dispose() {
+    OfflineSyncService.instance.isSyncingNotifier
+        .removeListener(_onSyncStateChanged);
+    SyncOverlayController.arrivalPulseRevision.removeListener(_onArrivalPulse);
+    _spinCtrl.dispose();
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onSyncStateChanged() {
+    final syncing = OfflineSyncService.instance.isSyncingNotifier.value;
+    if (syncing) {
+      if (!_spinCtrl.isAnimating) _spinCtrl.repeat();
+    } else {
+      if (_spinCtrl.isAnimating) {
+        _spinCtrl.stop();
+        _spinCtrl.value = 0;
+      }
+    }
+  }
+
+  void _onArrivalPulse() {
+    if (!mounted) return;
+    _pulseCtrl.forward(from: 0);
+  }
+
+  Future<void> _showAllSyncedPopover(BuildContext btnContext) async {
+    final box = btnContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.maybeOf(btnContext)?.context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final topLeft = box.localToGlobal(Offset(0, box.size.height + 10), ancestor: overlay);
+    final bottomRight =
+        box.localToGlobal(Offset(box.size.width, box.size.height + 10), ancestor: overlay);
+
+    await showMenu<void>(
+      context: btnContext,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(topLeft, bottomRight),
+        Offset.zero & overlay.size,
+      ),
+      color: Colors.white,
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: 0.16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppConstants.posBorderMedium),
+      ),
+      items: [
+        PopupMenuItem<void>(
+          enabled: false,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: AppConstants.posGreenDark,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'All data synced',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppConstants.posTextDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _syncListenable,
+      builder: (context, _) {
+        final isSyncing = OfflineSyncService.instance.isSyncingNotifier.value;
+        final progress = OfflineSyncService.instance.progressNotifier.value;
+        final issueCount = AppModeController.instance.pendingQueueCount.value +
+            AppModeController.instance.failedQueueCount.value +
+            AppModeController.instance.outOfStockQueueCount.value +
+            AppModeController.instance.omittedConflictCount.value;
+        final remaining = (progress != null && progress.totalOrders > 0)
+            ? (progress.totalOrders - progress.processedOrders)
+                .clamp(0, progress.totalOrders)
+            : 0;
+
+        final hasIssues = !isSyncing && issueCount > 0;
+        final bg = hasIssues
+            ? const Color(0xFFFFF7ED)
+            : AppConstants.posGreenLight;
+        final borderColor = isSyncing
+            ? AppConstants.posGreen
+            : (hasIssues
+                ? const Color(0xFFFFE0A3)
+                : AppConstants.posGreenBorder);
+        final iconColor = isSyncing
+            ? AppConstants.posGreenDark
+            : (hasIssues ? const Color(0xFFB45309) : AppConstants.posTextDark);
+        final badgeCount = isSyncing ? remaining : issueCount;
+        final badgeColor =
+            isSyncing ? AppConstants.posGreenDark : AppConstants.posRed;
+        final tooltip = isSyncing
+            ? 'Synchronizing offline data — tap to view progress'
+            : (hasIssues
+                ? '$issueCount offline record(s) need sync — tap to view'
+                : 'All data synced');
+
+        return Tooltip(
+          message: tooltip,
+          child: ScaleTransition(
+            scale: _pulseScale,
+            child: InkWell(
+              key: const Key('header_sync_button'),
+              onTap: () {
+                if (isSyncing) {
+                  showReopenSyncProgressDialog(context);
+                } else if (hasIssues) {
+                  widget.onOpenOfflineHistory?.call();
+                } else {
+                  _showAllSyncedPopover(context);
+                }
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    key: SyncOverlayController.headerSyncIconKey,
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: borderColor,
+                        width: isSyncing ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: RotationTransition(
+                      turns: _spinCtrl,
+                      child: Icon(
+                        Icons.sync_rounded,
+                        size: 21,
+                        color: iconColor,
+                      ),
+                    ),
+                  ),
+                  if (badgeCount > 0)
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: Container(
+                        key: const Key('header_sync_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 18),
+                        decoration: BoxDecoration(
+                          color: badgeColor,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: Text(
+                          '$badgeCount',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

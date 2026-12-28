@@ -26,6 +26,7 @@ import '../widgets/product_search_bar.dart';
 import '../widgets/variation_selection_dialog.dart';
 import '../data/order_sqlite.dart';
 import '../services/app_mode_controller.dart';
+import '../services/offline_sync_service.dart';
 import '../services/order_service.dart';
 import '../services/post_payment_receipt_coordinator.dart';
 import '../services/product_service.dart';
@@ -1839,6 +1840,25 @@ class _DineInScreenState extends State<DineInScreen>
   /// If Available, shows the TablePaxSelectionDialog to configure pax count before opening.
   /// Retrieves the table's Pax value directly from locally stored table data with zero API requests.
   Future<void> _handleTableTap(TableModel table) async {
+    if (OfflineSyncService.instance.isSyncing) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Syncing is in progress. Please try after sync completes.',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: const Color(0xFFB45309),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      return;
+    }
+
     if (table.isPaymentCompleted) {
       setState(() {
         _cartState = _TableCartState();

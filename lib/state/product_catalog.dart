@@ -3,14 +3,17 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/business_details_sqlite.dart';
 import '../data/product_cache.dart';
 import '../data/product_repository.dart';
+import '../data/user_sqlite.dart';
 import 'stock_store.dart';
 import '../models/category_model.dart';
 import '../models/modifier_model.dart';
 import '../models/product_model.dart';
 import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
+import '../services/business_module_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/product_lookup_service.dart';
 import '../services/product_service.dart';
@@ -76,13 +79,26 @@ class ProductCatalog extends ChangeNotifier {
   Future<String> Function() resolveBusinessId = () async {
     try {
       final user = await AuthService.instance.getStoredUser();
-      return user?.businessId.trim() ?? '';
-    } catch (_) {
-      // Unreadable storage is not a reason to refuse to load a menu. The empty
-      // key is its own bucket, so nothing cached under it can be mistaken for a
-      // real business's catalogue.
-      return '';
-    }
+      final userBiz = user?.businessId.trim() ?? '';
+      if (userBiz.isNotEmpty) return userBiz;
+    } catch (_) {}
+    try {
+      final active = await UserSqlite.instance.getActiveUser();
+      final activeBiz = active?.user.businessId.trim() ?? '';
+      if (activeBiz.isNotEmpty) return activeBiz;
+    } catch (_) {}
+    final termBiz = TerminalService.instance.current?.businessId.trim() ?? '';
+    if (termBiz.isNotEmpty) return termBiz;
+    final moduleBiz =
+        BusinessModuleService.instance.currentConfig.businessId.trim();
+    if (moduleBiz.isNotEmpty) return moduleBiz;
+    try {
+      final latest =
+          await BusinessDetailsSqlite.instance.getLatestBusinessDetails();
+      final latestBiz = latest?.businessId.trim() ?? '';
+      if (latestBiz.isNotEmpty) return latestBiz;
+    } catch (_) {}
+    return '';
   };
 
   /// Clock source for evaluating time-based serving schedule windows.
@@ -225,16 +241,26 @@ class ProductCatalog extends ChangeNotifier {
   ///     cache is empty ──▶ publish empty local catalog, no request
   Future<void> ensureLoaded() {
     if (_status == ProductCatalogStatus.ready) {
+      // If an earlier cold-start read in Offline Mode came back empty (e.g.,
+      // before auth/location settled or after a transient cache error), retry
+      // local SQLite instead of latching an empty menu for the whole session.
+      if (_products.isEmpty &&
+          AppModeController.instance.isOfflineMode &&
+          _initialLoad == null) {
+        return _initialLoad ??= _load(quietRetry: true);
+      }
       return Future.value();
     }
 
     return _initialLoad ??= _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quietRetry = false}) async {
     _insideInitialLoad = true;
-    _status = ProductCatalogStatus.loading;
-    notifyListeners();
+    if (!quietRetry) {
+      _status = ProductCatalogStatus.loading;
+      notifyListeners();
+    }
 
     try {
       // A sign-out may still be erasing the previous business's catalogue. Wait

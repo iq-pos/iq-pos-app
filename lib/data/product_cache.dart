@@ -100,13 +100,23 @@ abstract class ProductCache {
   bool get isPersistent;
 
   /// Everything stored for one business & active location, in one read.
-  Future<CachedCatalog> read(String businessId, {int? locationId});
+  ///
+  /// When [allowOfflineFallback] is true and the exact `(businessId, locationId)`
+  /// scope has zero rows (e.g. cold start before location context settled or
+  /// legacy `location_id = 0` rows), safely falls back to `location_id = 0` or
+  /// the single unambiguous stored location/business in local storage.
+  Future<CachedCatalog> read(
+    String businessId, {
+    int? locationId,
+    bool allowOfflineFallback = false,
+  });
 
   /// The one product this business/location stores under a scanned code, or null.
   Future<ProductModel?> findByScanCode(
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   });
 
   /// Resolves a scanned SKU or barcode to both the parent product and (when
@@ -115,6 +125,7 @@ abstract class ProductCache {
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   });
 
   /// Drops every row except those matching [businessId] and active [locationId].
@@ -228,6 +239,7 @@ abstract class ProductCache {
   Future<Map<String, int>> readStocks(
     String businessId, {
     int? locationId,
+    bool allowOfflineFallback = false,
   });
 
   /// Authoritatively replaces the cached `stocks` rows for `(businessId, locationId)`.
@@ -283,17 +295,58 @@ class InMemoryProductCache implements ProductCache {
   @override
   Future<void> open() async {}
 
+  String? _resolveFallbackScopeKey(String businessId, int requestedLocId) {
+    final biz = businessId.trim();
+    if (biz.isNotEmpty) {
+      final zeroKey = '$biz:0';
+      if (requestedLocId != 0 && (_byScope[zeroKey]?.isNotEmpty ?? false)) {
+        return zeroKey;
+      }
+      final matches = _byScope.entries
+          .where((e) => e.key.startsWith('$biz:') && e.value.isNotEmpty)
+          .map((e) => e.key)
+          .toList(growable: false);
+      if (matches.length == 1) return matches.first;
+      return null;
+    }
+    final nonEmpty = _byScope.entries
+        .where((e) => e.value.isNotEmpty)
+        .map((e) => e.key)
+        .toList(growable: false);
+    if (nonEmpty.length == 1) return nonEmpty.first;
+    return null;
+  }
+
   @override
-  Future<CachedCatalog> read(String businessId, {int? locationId}) async =>
-      _byScope[_scopeKey(businessId, locationId)] ?? const CachedCatalog.empty();
+  Future<CachedCatalog> read(
+    String businessId, {
+    int? locationId,
+    bool allowOfflineFallback = false,
+  }) async {
+    final locId = _effectiveLocationId(locationId);
+    final exactKey = _scopeKey(businessId, locId);
+    final exact = _byScope[exactKey];
+    if (exact != null && exact.isNotEmpty) return exact;
+    if (allowOfflineFallback) {
+      final fallbackKey = _resolveFallbackScopeKey(businessId, locId);
+      if (fallbackKey != null) return _byScope[fallbackKey]!;
+    }
+    return exact ?? const CachedCatalog.empty();
+  }
 
   @override
   Future<ProductModel?> findByScanCode(
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
-    final match = await findScanMatchByCode(businessId, code, locationId: locationId);
+    final match = await findScanMatchByCode(
+      businessId,
+      code,
+      locationId: locationId,
+      allowOfflineFallback: allowOfflineFallback,
+    );
     return match?.product;
   }
 
@@ -302,11 +355,17 @@ class InMemoryProductCache implements ProductCache {
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
     final wanted = code.trim();
     if (wanted.isEmpty) return null;
 
-    final products = (await read(businessId, locationId: locationId)).products;
+    final products = (await read(
+      businessId,
+      locationId: locationId,
+      allowOfflineFallback: allowOfflineFallback,
+    ))
+        .products;
     for (final product in products) {
       for (final v in product.variations) {
         if (_sameCode(v.sku, wanted)) {
@@ -733,10 +792,19 @@ class InMemoryProductCache implements ProductCache {
   Future<Map<String, int>> readStocks(
     String businessId, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
-    final map = _stocksByScope[_scopeKey(businessId, locationId)];
-    if (map == null) return const {};
-    return Map<String, int>.from(map);
+    final locId = _effectiveLocationId(locationId);
+    final exact = _stocksByScope[_scopeKey(businessId, locId)];
+    if (exact != null && exact.isNotEmpty) return Map<String, int>.from(exact);
+    if (allowOfflineFallback) {
+      final fallbackKey = _resolveFallbackScopeKey(businessId, locId);
+      if (fallbackKey != null) {
+        final fb = _stocksByScope[fallbackKey];
+        if (fb != null) return Map<String, int>.from(fb);
+      }
+    }
+    return exact == null ? const {} : Map<String, int>.from(exact);
   }
 
   @override

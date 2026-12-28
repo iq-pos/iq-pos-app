@@ -2071,11 +2071,17 @@ class OrderSqlite {
   }
 
   /// Fetches chronological batches of unsynced orders for `POST /api/orders/sync-batch`.
+  /// When [includeUuids] is supplied, only matching `client_order_uuid` rows are returned
+  /// so active sync passes never swallow orders created concurrently mid-sync.
   Future<List<Map<String, dynamic>>> getPendingOrdersForSync({
     String? businessId,
     int limit = 50,
     List<String> statuses = const ['pending', 'failed'],
+    Set<String>? includeUuids,
   }) async {
+    if (includeUuids != null && includeUuids.isEmpty) {
+      return const [];
+    }
     await open();
     final db = _db;
     if (db == null) {
@@ -2084,6 +2090,10 @@ class OrderSqlite {
             final ss = o['sync_status']?.toString() ?? 'synced';
             if (!statuses.contains(ss)) return false;
             if (businessId != null && businessId.isNotEmpty && (o['business_id']?.toString() ?? '') != businessId) {
+              return false;
+            }
+            if (includeUuids != null &&
+                !includeUuids.contains(o['client_order_uuid']?.toString() ?? '')) {
               return false;
             }
             return true;
@@ -2099,6 +2109,21 @@ class OrderSqlite {
       clauses.add('q.business_id = ?');
       args.add(businessId.trim());
     }
+    final useSqlUuidFilter =
+        includeUuids != null && includeUuids.length <= 400;
+    if (useSqlUuidFilter) {
+      final uuidList = includeUuids.toList(growable: false);
+      final uuidPh = List.filled(uuidList.length, '?').join(', ');
+      clauses.add('q.client_uuid IN ($uuidPh)');
+      args.addAll(uuidList);
+    }
+
+    final limitClause = (includeUuids != null && !useSqlUuidFilter)
+        ? ''
+        : 'LIMIT ?';
+    final queryArgs = (includeUuids != null && !useSqlUuidFilter)
+        ? args
+        : [...args, limit];
 
     final rows = await db.rawQuery('''
       SELECT q.seq_id, q.client_uuid, q.payload, q.status AS queue_status,
@@ -2109,11 +2134,16 @@ class OrderSqlite {
        WHERE ${clauses.join(' AND ')}
          AND q.entity_type = 'order_upsert'
        ORDER BY q.created_at ASC, q.seq_id ASC
-       LIMIT ?
-    ''', [...args, limit]);
+       $limitClause
+    ''', queryArgs);
 
     final out = <Map<String, dynamic>>[];
     for (final r in rows) {
+      if (includeUuids != null &&
+          !useSqlUuidFilter &&
+          !includeUuids.contains(r['client_uuid']?.toString() ?? '')) {
+        continue;
+      }
       final rawPayload = r['payload'] as String?;
       if (rawPayload == null || rawPayload.isEmpty) continue;
       try {
@@ -2130,6 +2160,7 @@ class OrderSqlite {
           decoded['notes'] = r['order_notes'];
         }
         out.add(decoded);
+        if (out.length >= limit) break;
       } catch (_) {}
     }
     return out;

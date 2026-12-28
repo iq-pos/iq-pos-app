@@ -11,6 +11,7 @@ import '../services/category_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/location_service.dart';
 import '../services/product_service.dart';
+import '../services/terminal_service.dart';
 import 'product_cache.dart';
 import 'product_cache_unsupported.dart'
     if (dart.library.io) 'product_cache_sqlite.dart';
@@ -125,18 +126,25 @@ class ProductRepository {
   /// Any other business's rows (and cached images) are dropped on the way past.
   /// Signing back in as the same business skips all of it and reads.
   Future<CachedCatalog> loadFromCache(String businessId) async {
-    final read = await _guard(() async {
+    try {
       await ImageSyncService.instance.initialize();
+    } catch (error) {
+      debugPrint('Image dir init skipped during cache read: $error');
+    }
+
+    final read = await _guard(() async {
       await cache.open();
+      final isOffline = AppModeController.instance.isOfflineMode;
       final activeLocId = businessId.trim().isNotEmpty
           ? (LocationService.instance.currentLocationId ??
+              TerminalService.instance.current?.locationId ??
               (await LocationService.instance.loadSavedLocation(
                 businessId: businessId,
               ))?.id)
-          : null;
+          : (LocationService.instance.currentLocationId ??
+              TerminalService.instance.current?.locationId);
       // Never purge cached SQLite products or images when reopening in Offline Mode.
-      if (businessId.trim().isNotEmpty &&
-          !AppModeController.instance.isOfflineMode) {
+      if (businessId.trim().isNotEmpty && !isOffline) {
         final droppedOtherBusiness = await cache.retainOnly(
           businessId,
           locationId: activeLocId,
@@ -145,7 +153,11 @@ class ProductRepository {
           await ImageSyncService.instance.clearAllImages();
         }
       }
-      return cache.read(businessId, locationId: activeLocId);
+      return cache.read(
+        businessId,
+        locationId: activeLocId,
+        allowOfflineFallback: isOffline,
+      );
     }, 'read');
     return read ?? const CachedCatalog.empty();
   }
@@ -161,10 +173,24 @@ class ProductRepository {
   /// answer". Neither is a verdict: the caller falls through to the API, which
   /// is the only thing allowed to say a product does not exist.
   Future<ProductModel?> findCachedByScanCode(String businessId, String code) =>
-      _guard<ProductModel?>(() => cache.findByScanCode(businessId, code), 'scan lookup');
+      _guard<ProductModel?>(
+        () => cache.findByScanCode(
+          businessId,
+          code,
+          allowOfflineFallback: AppModeController.instance.isOfflineMode,
+        ),
+        'scan lookup',
+      );
 
   Future<ProductScanMatch?> findCachedScanMatchByCode(String businessId, String code) =>
-      _guard<ProductScanMatch?>(() => cache.findScanMatchByCode(businessId, code), 'variation scan lookup');
+      _guard<ProductScanMatch?>(
+        () => cache.findScanMatchByCode(
+          businessId,
+          code,
+          allowOfflineFallback: AppModeController.instance.isOfflineMode,
+        ),
+        'variation scan lookup',
+      );
 
   /// Searches products stored locally in SQLite cache by query matching name, SKU, or barcode.
   ///
@@ -568,7 +594,11 @@ class ProductRepository {
     int? locationId,
   }) async {
     final result = await _guard<Map<String, int>>(
-      () => cache.readStocks(businessId, locationId: locationId),
+      () => cache.readStocks(
+        businessId,
+        locationId: locationId,
+        allowOfflineFallback: AppModeController.instance.isOfflineMode,
+      ),
       'readStocks',
     );
     return result ?? const {};

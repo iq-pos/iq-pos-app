@@ -104,8 +104,7 @@ class SqliteProductCache implements ProductCache {
 
   @override
   Future<void> open() async {
-    if (_opened) return;
-    _opened = true;
+    if (_opened && _db != null) return;
 
     try {
       final factory = _databaseFactory();
@@ -157,11 +156,11 @@ class SqliteProductCache implements ProductCache {
           },
         ),
       );
+      _opened = true;
     } catch (error) {
-      // Every reason this can fail — no plugin, a sandboxed data directory, a
-      // corrupt file — has the same right answer: run without a cache. The POS
-      // is fully usable that way, and a till that refuses to start because it
-      // could not open a *cache* would be a far worse bug than a slow load.
+      // Leave `_opened = false` so a transient open failure retries cleanly on
+      // the next read instead of locking the session onto an empty cache.
+      _opened = false;
       _db = null;
       debugPrint('Product cache unavailable, running without it: $error');
     }
@@ -634,57 +633,211 @@ class SqliteProductCache implements ProductCache {
     'has_variations',
   ];
 
+  /// Resolves a safe `(businessId, locationId)` fallback ONLY when exact
+  /// lookup returns zero rows during Offline Mode. Never mixes two branches.
+  Future<({String businessId, int locationId})?> _resolveOfflineScope(
+    Database db,
+    String requestedBiz,
+    int requestedLocId,
+  ) async {
+    final biz = requestedBiz.trim();
+    if (biz.isNotEmpty) {
+      if (requestedLocId != 0) {
+        final legacyZero = await db.rawQuery(
+          'SELECT 1 FROM products WHERE business_id = ? AND location_id = 0 LIMIT 1',
+          [biz],
+        );
+        if (legacyZero.isNotEmpty) {
+          return (businessId: biz, locationId: 0);
+        }
+      }
+      final locs = await db.rawQuery(
+        'SELECT DISTINCT location_id FROM products WHERE business_id = ? LIMIT 2',
+        [biz],
+      );
+      if (locs.length == 1) {
+        final onlyLoc = (locs.first['location_id'] as num?)?.toInt() ?? 0;
+        return (businessId: biz, locationId: onlyLoc);
+      }
+      return null;
+    }
+
+    // Empty businessId (cold start before auth settled): only fall back when
+    // the local SQLite database holds a single unambiguous (business, location).
+    final scopes = await db.rawQuery(
+      'SELECT DISTINCT business_id, location_id FROM products LIMIT 2',
+    );
+    if (scopes.length == 1) {
+      final onlyBiz = scopes.first['business_id']?.toString() ?? '';
+      final onlyLoc = (scopes.first['location_id'] as num?)?.toInt() ?? 0;
+      if (onlyBiz.isNotEmpty) {
+        return (businessId: onlyBiz, locationId: onlyLoc);
+      }
+    }
+    return null;
+  }
+
+  /// Hydrates `variations` and `variationAttributes` from the normalized SQLite
+  /// tables whenever a cached product row has `has_variations == 1` yet its JSON
+  /// `payload` omitted inline variation records.
+  Future<List<ProductModel>> _hydrateMissingVariations(
+    Database db,
+    String businessId,
+    int locId,
+    List<ProductModel> products,
+  ) async {
+    final needyIds = products
+        .where((p) => p.hasVariations && p.variations.isEmpty && p.id > 0)
+        .map((p) => p.id)
+        .toList(growable: false);
+    if (needyIds.isEmpty) return products;
+
+    final varsByProd = <int, List<ProductVariationModel>>{};
+    final attrsByProd = <int, List<VariationAttributeModel>>{};
+
+    for (var start = 0; start < needyIds.length; start += _batchSize) {
+      final slice =
+          needyIds.sublist(start, (start + _batchSize).clamp(0, needyIds.length));
+      final ph = List.filled(slice.length, '?').join(',');
+      final vRows = await db.query(
+        'product_variations',
+        columns: const ['product_id', 'payload'],
+        where: 'business_id = ? AND location_id = ? AND product_id IN ($ph)',
+        whereArgs: [businessId, locId, ...slice],
+        orderBy: 'id ASC',
+      );
+      for (final row in vRows) {
+        final pid = (row['product_id'] as num?)?.toInt() ?? 0;
+        final raw = row['payload'];
+        if (pid <= 0 || raw is! String) continue;
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            varsByProd
+                .putIfAbsent(pid, () => <ProductVariationModel>[])
+                .add(ProductVariationModel.fromJson(Map<String, dynamic>.from(decoded)));
+          }
+        } catch (_) {}
+      }
+
+      final aRows = await db.query(
+        'product_variation_attributes',
+        columns: const ['product_id', 'payload'],
+        where: 'business_id = ? AND location_id = ? AND product_id IN ($ph)',
+        whereArgs: [businessId, locId, ...slice],
+        orderBy: 'display_order ASC, attribute_id ASC',
+      );
+      for (final row in aRows) {
+        final pid = (row['product_id'] as num?)?.toInt() ?? 0;
+        final raw = row['payload'];
+        if (pid <= 0 || raw is! String) continue;
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            attrsByProd
+                .putIfAbsent(pid, () => <VariationAttributeModel>[])
+                .add(VariationAttributeModel.fromJson(Map<String, dynamic>.from(decoded)));
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (varsByProd.isEmpty && attrsByProd.isEmpty) return products;
+    return products.map((p) {
+      final hydratedVars = varsByProd[p.id];
+      final hydratedAttrs = attrsByProd[p.id];
+      if ((hydratedVars == null || hydratedVars.isEmpty) &&
+          (hydratedAttrs == null || hydratedAttrs.isEmpty)) {
+        return p;
+      }
+      return p.copyWith(
+        variations: hydratedVars != null && hydratedVars.isNotEmpty
+            ? List<ProductVariationModel>.unmodifiable(hydratedVars)
+            : p.variations,
+        variationAttributes: hydratedAttrs != null && hydratedAttrs.isNotEmpty
+            ? List<VariationAttributeModel>.unmodifiable(hydratedAttrs)
+            : p.variationAttributes,
+      );
+    }).toList(growable: false);
+  }
+
   @override
-  Future<CachedCatalog> read(String businessId, {int? locationId}) async {
-    final locId = _effectiveLocationId(locationId);
+  Future<CachedCatalog> read(
+    String businessId, {
+    int? locationId,
+    bool allowOfflineFallback = false,
+  }) async {
+    var effectiveBizId = businessId;
+    var locId = _effectiveLocationId(locationId);
     await open();
     final db = _db;
-    if (db == null) return _fallback.read(businessId, locationId: locId);
+    if (db == null) {
+      return _fallback.read(
+        businessId,
+        locationId: locId,
+        allowOfflineFallback: allowOfflineFallback,
+      );
+    }
 
     try {
-      final productRows = await db.query(
+      var productRows = await db.query(
         'products',
         columns: _productSelectCols,
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'id ASC',
       );
+      if (productRows.isEmpty && allowOfflineFallback) {
+        final fallbackScope =
+            await _resolveOfflineScope(db, effectiveBizId, locId);
+        if (fallbackScope != null) {
+          effectiveBizId = fallbackScope.businessId;
+          locId = fallbackScope.locationId;
+          productRows = await db.query(
+            'products',
+            columns: _productSelectCols,
+            where: 'business_id = ? AND location_id = ?',
+            whereArgs: [effectiveBizId, locId],
+            orderBy: 'id ASC',
+          );
+        }
+      }
       final categoryRows = await db.query(
         'categories',
         columns: const ['payload'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'position ASC, id ASC',
       );
       final modRows = await db.query(
         'modifiers',
         columns: const ['payload'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'name ASC, id ASC',
       );
       final setRows = await db.query(
         'modifier_sets',
         columns: const ['payload'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'name ASC, id ASC',
       );
       final mspRows = await db.query(
         'modifier_set_products',
         columns: const ['modifier_set_id', 'product_id'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'display_order ASC, product_id ASC',
       );
       final msmRows = await db.query(
         'modifier_set_modifiers',
         columns: const ['modifier_set_id', 'modifier_id'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
         orderBy: 'display_order ASC, modifier_id ASC',
       );
-      final syncedAt = await _readSyncedAt(db, businessId, locId);
+      final syncedAt = await _readSyncedAt(db, effectiveBizId, locId);
 
       final prodIdsBySet = <int, List<int>>{};
       for (final row in mspRows) {
@@ -742,11 +895,19 @@ class SqliteProductCache implements ProductCache {
           })
           .toList(growable: false);
 
+      final rawProducts = productRows
+          .map(_decodeProductRow)
+          .whereType<ProductModel>()
+          .toList(growable: false);
+      final hydratedProducts = await _hydrateMissingVariations(
+        db,
+        effectiveBizId,
+        locId,
+        rawProducts,
+      );
+
       return CachedCatalog(
-        products: productRows
-            .map(_decodeProductRow)
-            .whereType<ProductModel>()
-            .toList(growable: false),
+        products: hydratedProducts,
         categories: categoryRows
             .map((row) => _decodeCategory(row['payload']))
             .whereType<CategoryModel>()
@@ -766,11 +927,13 @@ class SqliteProductCache implements ProductCache {
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
     final match = await findScanMatchByCode(
       businessId,
       code,
       locationId: locationId,
+      allowOfflineFallback: allowOfflineFallback,
     );
     return match?.product;
   }
@@ -780,75 +943,95 @@ class SqliteProductCache implements ProductCache {
     String businessId,
     String code, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
     final wanted = code.trim();
     if (wanted.isEmpty) return null;
-    final locId = _effectiveLocationId(locationId);
+    var effectiveBizId = businessId;
+    var locId = _effectiveLocationId(locationId);
 
     await open();
     final db = _db;
     if (db == null) {
-      return _fallback.findScanMatchByCode(businessId, wanted, locationId: locId);
+      return _fallback.findScanMatchByCode(
+        businessId,
+        wanted,
+        locationId: locId,
+        allowOfflineFallback: allowOfflineFallback,
+      );
     }
 
     try {
-      // 1. Check variation SKU / Barcode first so variable items resolve directly
-      final varRows = await db.rawQuery(
-        'SELECT id, product_id, payload FROM product_variations '
-        ' WHERE business_id = ? AND location_id = ? '
-        '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
-        ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
-        ' LIMIT 1',
-        [businessId, locId, wanted, wanted, wanted],
-      );
-      if (varRows.isNotEmpty) {
-        final vRow = varRows.first;
-        final varId = (vRow['id'] as num?)?.toInt();
-        final prodId = (vRow['product_id'] as num?)?.toInt();
-        if (prodId != null && prodId > 0) {
-          final prodRows = await db.query(
-            'products',
-            columns: _productSelectCols,
-            where: 'business_id = ? AND location_id = ? AND id = ?',
-            whereArgs: [businessId, locId, prodId],
-            limit: 1,
-          );
-          if (prodRows.isNotEmpty) {
-            final product = _decodeProductRow(prodRows.first);
-            if (product != null) {
-              var matchedVar = product.findVariationById(varId) ??
-                  product.findVariationByScanCode(wanted);
-              if (matchedVar == null && vRow['payload'] is String) {
-                try {
-                  final m = jsonDecode(vRow['payload'] as String);
-                  if (m is Map) {
-                    matchedVar = ProductVariationModel.fromJson(
-                      Map<String, dynamic>.from(m),
-                    );
-                  }
-                } catch (_) {}
+      Future<ProductScanMatch?> lookupInScope(String biz, int scopeLoc) async {
+        // 1. Check variation SKU / Barcode first so variable items resolve directly
+        final varRows = await db.rawQuery(
+          'SELECT id, product_id, payload FROM product_variations '
+          ' WHERE business_id = ? AND location_id = ? '
+          '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
+          ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
+          ' LIMIT 1',
+          [biz, scopeLoc, wanted, wanted, wanted],
+        );
+        if (varRows.isNotEmpty) {
+          final vRow = varRows.first;
+          final varId = (vRow['id'] as num?)?.toInt();
+          final prodId = (vRow['product_id'] as num?)?.toInt();
+          if (prodId != null && prodId > 0) {
+            final prodRows = await db.query(
+              'products',
+              columns: _productSelectCols,
+              where: 'business_id = ? AND location_id = ? AND id = ?',
+              whereArgs: [biz, scopeLoc, prodId],
+              limit: 1,
+            );
+            if (prodRows.isNotEmpty) {
+              final product = _decodeProductRow(prodRows.first);
+              if (product != null) {
+                var matchedVar = product.findVariationById(varId) ??
+                    product.findVariationByScanCode(wanted);
+                if (matchedVar == null && vRow['payload'] is String) {
+                  try {
+                    final m = jsonDecode(vRow['payload'] as String);
+                    if (m is Map) {
+                      matchedVar = ProductVariationModel.fromJson(
+                        Map<String, dynamic>.from(m),
+                      );
+                    }
+                  } catch (_) {}
+                }
+                return ProductScanMatch(
+                  product: product,
+                  matchedVariation: matchedVar,
+                );
               }
-              return ProductScanMatch(
-                product: product,
-                matchedVariation: matchedVar,
-              );
             }
           }
         }
+
+        // 2. Fallback to parent product SKU / Barcode
+        final rows = await db.rawQuery(
+          'SELECT ${_productSelectCols.join(', ')} FROM products '
+          ' WHERE business_id = ? AND location_id = ? '
+          '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
+          ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
+          ' LIMIT 1',
+          [biz, scopeLoc, wanted, wanted, wanted],
+        );
+        if (rows.isEmpty) return null;
+        final product = _decodeProductRow(rows.first);
+        return product != null ? ProductScanMatch(product: product) : null;
       }
 
-      // 2. Fallback to parent product SKU / Barcode
-      final rows = await db.rawQuery(
-        'SELECT ${_productSelectCols.join(', ')} FROM products '
-        ' WHERE business_id = ? AND location_id = ? '
-        '   AND (sku = ? COLLATE NOCASE OR barcode = ? COLLATE NOCASE) '
-        ' ORDER BY (sku = ? COLLATE NOCASE) DESC, id ASC '
-        ' LIMIT 1',
-        [businessId, locId, wanted, wanted, wanted],
-      );
-      if (rows.isEmpty) return null;
-      final product = _decodeProductRow(rows.first);
-      return product != null ? ProductScanMatch(product: product) : null;
+      final exact = await lookupInScope(effectiveBizId, locId);
+      if (exact != null || !allowOfflineFallback) return exact;
+      final fallbackScope =
+          await _resolveOfflineScope(db, effectiveBizId, locId);
+      if (fallbackScope == null ||
+          (fallbackScope.businessId == effectiveBizId &&
+              fallbackScope.locationId == locId)) {
+        return null;
+      }
+      return lookupInScope(fallbackScope.businessId, fallbackScope.locationId);
     } catch (error) {
       debugPrint('Product cache scan lookup failed: $error');
       return null;
@@ -1767,20 +1950,40 @@ class SqliteProductCache implements ProductCache {
   Future<Map<String, int>> readStocks(
     String businessId, {
     int? locationId,
+    bool allowOfflineFallback = false,
   }) async {
-    final locId = _effectiveLocationId(locationId);
+    var effectiveBizId = businessId;
+    var locId = _effectiveLocationId(locationId);
     await open();
     final db = _db;
     if (db == null) {
-      return _fallback.readStocks(businessId, locationId: locId);
+      return _fallback.readStocks(
+        businessId,
+        locationId: locId,
+        allowOfflineFallback: allowOfflineFallback,
+      );
     }
     try {
-      final rows = await db.query(
+      var rows = await db.query(
         'stocks',
         columns: ['product_id', 'variation_id', 'stock'],
         where: 'business_id = ? AND location_id = ?',
-        whereArgs: [businessId, locId],
+        whereArgs: [effectiveBizId, locId],
       );
+      if (rows.isEmpty && allowOfflineFallback) {
+        final fallbackScope =
+            await _resolveOfflineScope(db, effectiveBizId, locId);
+        if (fallbackScope != null) {
+          effectiveBizId = fallbackScope.businessId;
+          locId = fallbackScope.locationId;
+          rows = await db.query(
+            'stocks',
+            columns: ['product_id', 'variation_id', 'stock'],
+            where: 'business_id = ? AND location_id = ?',
+            whereArgs: [effectiveBizId, locId],
+          );
+        }
+      }
       final map = <String, int>{};
       for (final row in rows) {
         final pid = (row['product_id'] as num?)?.toInt() ?? 0;

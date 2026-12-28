@@ -66,7 +66,7 @@ Future<bool> validateCartStocksBeforeOrder(
     return true;
   }
 
-  if (AppModeController.instance.isOfflineMode) {
+  if (AppModeController.instance.isLocalQueueMode) {
     await StockStore.instance.ensureLoaded();
     final metaByScope = <String, ({String name, String? varLabel, String? sku})>{};
     for (final l in lineList) {

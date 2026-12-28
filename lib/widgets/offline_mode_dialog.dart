@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,6 +12,7 @@ import '../services/offline_sync_service.dart';
 import '../services/session.dart';
 import '../services/terminal_service.dart';
 import 'offline_sync_conflict_dialog.dart';
+import 'sync_fly_overlay.dart';
 import 'terminal_pairing_dialog.dart';
 
 /// Shared Online / Offline Mode switch pill used in [AppHeader],
@@ -303,128 +306,364 @@ Future<void> showSwitchPosModeDialog(
 
     if (!context.mounted) return;
 
-    final report = await showDialog<OfflineSyncReport>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (_) => const _OfflineSyncProgressDialog(),
-    );
-
-    if (!context.mounted || report == null) return;
-
-    if (!report.switchedToOnline) {
+    // When `AppHeader`'s Sync Icon is mounted (inside `MainScreen`), launch
+    // the non-blocking background sync with a 2-second intro popup that flies
+    // smoothly to the header Sync Icon; MainScreen presents the final popup.
+    if (SyncOverlayController.isHeaderTargetMounted) {
+      unawaited(OfflineSyncService.instance.startBackgroundSyncToOnline());
       await showDialog<void>(
         context: context,
-        barrierColor: Colors.black.withValues(alpha: 0.5),
-        builder: (ctx) => _UnableToSwitchOnlineDialog(
-          message: report.message,
-          onOpenOfflineHistory: onOpenOfflineHistory,
+        barrierDismissible: false,
+        barrierColor: Colors.black.withValues(alpha: 0.45),
+        builder: (_) => const _OfflineSyncProgressDialog(
+          autoMinimizeAfter: Duration(seconds: 2),
+          isBackgroundTracked: true,
         ),
       );
       return;
     }
 
-    onSwitchedToOnline?.call();
-
-    // Show the 3-option conflict resolution popup ONLY when actual
-    // Primary vs Sub-Terminal conflicts were detected.
-    final resolvableConflicts = report.omittedOrders
-        .where((o) => o.canResolveInteractively)
-        .toList();
-    final unresolvedOmitted = <OfflineOmittedOrderInfo>[
-      for (final o in report.omittedOrders)
-        if (!o.canResolveInteractively) o,
-    ];
-    int resolvedCount = 0;
-
-    for (var i = 0; i < resolvableConflicts.length; i++) {
-      final conflict = resolvableConflicts[i];
-      if (!context.mounted) break;
-      final choice = await OfflineSyncConflictDialog.show(
-        context,
-        conflict: conflict,
-        index: i + 1,
-        total: resolvableConflicts.length,
-      );
-      if (choice == null || !context.mounted) {
-        unresolvedOmitted.add(conflict);
-        continue;
-      }
-      final res = await OfflineSyncService.instance.resolveSyncConflict(
-        conflict: conflict,
-        resolution: choice,
-      );
-      if (res['success'] == true) {
-        resolvedCount++;
-      } else {
-        unresolvedOmitted.add(conflict);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  res['message']?.toString() ??
-                      'Failed to resolve conflict for ${conflict.tableName}.',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                backgroundColor: AppConstants.posRed,
-              ),
-            );
-        }
-      }
-    }
-
-    if (!context.mounted) return;
-
-    final adjustedReport = OfflineSyncReport(
-      ok: report.ok && unresolvedOmitted.isEmpty,
-      reachedServer: report.reachedServer,
-      switchedToOnline: report.switchedToOnline,
-      syncedCount: report.syncedCount + resolvedCount,
-      omittedCount: unresolvedOmitted.length,
-      outOfStockCount: report.outOfStockCount,
-      failedCount: report.failedCount,
-      removedLocalCount: report.removedLocalCount,
-      remainingPendingCount: report.remainingPendingCount,
-      omittedOrders: unresolvedOmitted,
-      outOfStockOrders: report.outOfStockOrders,
-      message: resolvedCount > 0 && unresolvedOmitted.isEmpty
-          ? 'Online Mode active. Synchronized ${report.syncedCount} order(s) and resolved $resolvedCount conflict(s).'
-          : report.message,
+    // Fallback for pre-shell screens (`TerminalSelectionScreen` /
+    // `UserSelectionScreen`) where neither `AppHeader` nor `MainScreen` exists.
+    final report = await showDialog<OfflineSyncReport>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (_) => const _OfflineSyncProgressDialog(
+        autoMinimizeAfter: null,
+        isBackgroundTracked: false,
+      ),
     );
 
-    if (adjustedReport.omittedCount > 0 ||
-        adjustedReport.failedCount > 0 ||
-        adjustedReport.outOfStockCount > 0) {
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black.withValues(alpha: 0.5),
-        builder: (ctx) => OfflineSyncNoticesDialog(
-          report: adjustedReport,
-          onOpenOfflineHistory: onOpenOfflineHistory,
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              adjustedReport.message,
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-            backgroundColor: AppConstants.posGreen,
-            duration: const Duration(seconds: 4),
-          ),
-        );
+    if (!context.mounted || report == null) return;
+    await presentOfflineSyncOutcome(
+      context,
+      report: report,
+      onOpenOfflineHistory: onOpenOfflineHistory,
+      onSwitchedToOnline: onSwitchedToOnline,
+    );
+  }
+}
+
+/// Tracks the currently open background-sync progress dialog route so
+/// `MainScreen` can close **only** that dialog when background sync finishes
+/// without ever popping an unrelated modal (e.g., Quick Sale payment).
+class SyncDialogTracker {
+  SyncDialogTracker._();
+
+  static Route<dynamic>? _activeProgressRoute;
+  static NavigatorState? _activeNavigator;
+
+  static void register(Route<dynamic>? route, NavigatorState? navigator) {
+    _activeProgressRoute = route;
+    _activeNavigator = navigator;
+  }
+
+  static void unregisterRoute(Route<dynamic>? route) {
+    if (route != null && _activeProgressRoute == route) {
+      _activeProgressRoute = null;
+      _activeNavigator = null;
     }
+  }
+
+  static bool get isProgressDialogOpen =>
+      _activeProgressRoute != null &&
+      _activeProgressRoute!.isActive &&
+      _activeNavigator != null &&
+      _activeNavigator!.mounted;
+
+  static void closeIfOpen() {
+    final route = _activeProgressRoute;
+    final nav = _activeNavigator;
+    _activeProgressRoute = null;
+    _activeNavigator = null;
+    if (route != null && route.isActive && nav != null && nav.mounted) {
+      nav.removeRoute(route);
+    }
+  }
+}
+
+/// Exposes the 2-second auto-minimize intro dialog for direct widget testing.
+@visibleForTesting
+Future<void> showIntroSyncProgressDialogForTest(
+  BuildContext context, {
+  Duration autoMinimizeAfter = const Duration(seconds: 2),
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    builder: (_) => _OfflineSyncProgressDialog(
+      autoMinimizeAfter: autoMinimizeAfter,
+      isBackgroundTracked: true,
+    ),
+  );
+}
+
+/// Re-opens the live `"Synchronizing Offline POS Data"` dialog when the user
+/// taps the spinning Sync Icon in `AppHeader`. Tapping outside closes only the
+/// modal while background sync keeps running uninterrupted.
+Future<void> showReopenSyncProgressDialog(BuildContext context) async {
+  if (!OfflineSyncService.instance.isSyncingNotifier.value) return;
+  if (SyncDialogTracker.isProgressDialogOpen) return;
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    builder: (_) => const _OfflineSyncProgressDialog(
+      autoMinimizeAfter: null,
+      isBackgroundTracked: true,
+    ),
+  );
+}
+
+/// Shared final-outcome presenter reused by manual sync, background sync, and
+/// automatic Online switch.
+Future<void> presentOfflineSyncOutcome(
+  BuildContext context, {
+  required OfflineSyncReport report,
+  VoidCallback? onOpenOfflineHistory,
+  VoidCallback? onSwitchedToOnline,
+  bool isAutoSwitch = false,
+}) async {
+  if (!context.mounted) return;
+
+  if (!report.switchedToOnline) {
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (ctx) => _UnableToSwitchOnlineDialog(
+        message: report.message,
+        onOpenOfflineHistory: onOpenOfflineHistory,
+      ),
+    );
+    return;
+  }
+
+  onSwitchedToOnline?.call();
+
+  // Show the 3-option conflict resolution popup ONLY when actual
+  // Primary vs Sub-Terminal conflicts were detected.
+  final resolvableConflicts = report.omittedOrders
+      .where((o) => o.canResolveInteractively)
+      .toList();
+  final unresolvedOmitted = <OfflineOmittedOrderInfo>[
+    for (final o in report.omittedOrders)
+      if (!o.canResolveInteractively) o,
+  ];
+  int resolvedCount = 0;
+
+  for (var i = 0; i < resolvableConflicts.length; i++) {
+    final conflict = resolvableConflicts[i];
+    if (!context.mounted) break;
+    final choice = await OfflineSyncConflictDialog.show(
+      context,
+      conflict: conflict,
+      index: i + 1,
+      total: resolvableConflicts.length,
+    );
+    if (choice == null || !context.mounted) {
+      unresolvedOmitted.add(conflict);
+      continue;
+    }
+    final res = await OfflineSyncService.instance.resolveSyncConflict(
+      conflict: conflict,
+      resolution: choice,
+    );
+    if (res['success'] == true) {
+      resolvedCount++;
+    } else {
+      unresolvedOmitted.add(conflict);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                res['message']?.toString() ??
+                    'Failed to resolve conflict for ${conflict.tableName}.',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              backgroundColor: AppConstants.posRed,
+            ),
+          );
+      }
+    }
+  }
+
+  if (!context.mounted) return;
+
+  final adjustedReport = OfflineSyncReport(
+    ok: report.ok && unresolvedOmitted.isEmpty,
+    reachedServer: report.reachedServer,
+    switchedToOnline: report.switchedToOnline,
+    syncedCount: report.syncedCount + resolvedCount,
+    omittedCount: unresolvedOmitted.length,
+    outOfStockCount: report.outOfStockCount,
+    failedCount: report.failedCount,
+    removedLocalCount: report.removedLocalCount,
+    remainingPendingCount: report.remainingPendingCount,
+    omittedOrders: unresolvedOmitted,
+    outOfStockOrders: report.outOfStockOrders,
+    message: resolvedCount > 0 && unresolvedOmitted.isEmpty
+        ? 'Online Mode active. Synchronized ${report.syncedCount} order(s) and resolved $resolvedCount conflict(s).'
+        : report.message,
+  );
+
+  if (adjustedReport.omittedCount > 0 ||
+      adjustedReport.failedCount > 0 ||
+      adjustedReport.outOfStockCount > 0) {
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (ctx) => OfflineSyncNoticesDialog(
+        report: adjustedReport,
+        onOpenOfflineHistory: onOpenOfflineHistory,
+      ),
+    );
+  } else {
+    final successMessage = adjustedReport.syncedCount > 0 && resolvedCount == 0
+        ? 'Successfully synchronized ${adjustedReport.syncedCount} order(s) to the backend and KDS.'
+        : adjustedReport.message;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (ctx) => _OfflineSyncSuccessDialog(
+        message: isAutoSwitch
+            ? 'Automatically switched to Online Mode. $successMessage'
+            : successMessage,
+        syncedCount: adjustedReport.syncedCount,
+      ),
+    );
+  }
+}
+
+class _OfflineSyncSuccessDialog extends StatelessWidget {
+  final String message;
+  final int syncedCount;
+
+  const _OfflineSyncSuccessDialog({
+    required this.message,
+    required this.syncedCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      key: const Key('offline_sync_success_dialog'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppConstants.posGreenLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppConstants.posGreenBorder),
+                    ),
+                    child: const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppConstants.posGreen,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sync Complete',
+                          style: GoogleFonts.inter(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.posTextDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Online Mode is now active',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: AppConstants.posTextMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: AppConstants.posTextDark,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _ProgressStatPill(
+                    label: 'Synced: $syncedCount',
+                    background: AppConstants.posGreenLight,
+                    border: AppConstants.posGreenBorder,
+                    textColor: AppConstants.posGreenDark,
+                  ),
+                  const _ProgressStatPill(
+                    label: 'Mode: Online',
+                    background: Color(0xFFF0FDF4),
+                    border: AppConstants.posGreenBorder,
+                    textColor: AppConstants.posGreenDark,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppConstants.posGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  child: Text(
+                    'Done',
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1655,7 +1894,13 @@ class _ConfirmModeSwitchDialog extends StatelessWidget {
 }
 
 class _OfflineSyncProgressDialog extends StatefulWidget {
-  const _OfflineSyncProgressDialog();
+  final Duration? autoMinimizeAfter;
+  final bool isBackgroundTracked;
+
+  const _OfflineSyncProgressDialog({
+    this.autoMinimizeAfter,
+    this.isBackgroundTracked = true,
+  });
 
   @override
   State<_OfflineSyncProgressDialog> createState() =>
@@ -1664,6 +1909,12 @@ class _OfflineSyncProgressDialog extends StatefulWidget {
 
 class _OfflineSyncProgressDialogState
     extends State<_OfflineSyncProgressDialog> {
+  final GlobalKey _cardKey = GlobalKey();
+  Timer? _minimizeTimer;
+  Route<dynamic>? _myRoute;
+  NavigatorState? _myNavigator;
+  bool _closing = false;
+
   OfflineSyncProgress _progress = const OfflineSyncProgress(
     stage: 'health',
     totalOrders: 0,
@@ -1677,12 +1928,100 @@ class _OfflineSyncProgressDialogState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _startSync();
-    });
+    final current = OfflineSyncService.instance.progressNotifier.value;
+    if (current != null) {
+      _progress = current;
+    }
+
+    if (widget.isBackgroundTracked) {
+      OfflineSyncService.instance.progressNotifier
+          .addListener(_onProgressChanged);
+      OfflineSyncService.instance.isSyncingNotifier
+          .addListener(_onSyncingChanged);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _myRoute = ModalRoute.of(context);
+        _myNavigator = Navigator.of(context);
+        SyncDialogTracker.register(_myRoute, _myNavigator);
+        if (!OfflineSyncService.instance.isSyncingNotifier.value) {
+          _closeWithoutFly();
+          return;
+        }
+        final delay = widget.autoMinimizeAfter;
+        if (delay != null) {
+          _minimizeTimer = Timer(delay, _minimizeToHeaderIcon);
+        }
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startBlockingSync();
+      });
+    }
   }
 
-  Future<void> _startSync() async {
+  @override
+  void dispose() {
+    _minimizeTimer?.cancel();
+    if (widget.isBackgroundTracked) {
+      OfflineSyncService.instance.progressNotifier
+          .removeListener(_onProgressChanged);
+      OfflineSyncService.instance.isSyncingNotifier
+          .removeListener(_onSyncingChanged);
+      SyncDialogTracker.unregisterRoute(_myRoute);
+    }
+    super.dispose();
+  }
+
+  void _onProgressChanged() {
+    final p = OfflineSyncService.instance.progressNotifier.value;
+    if (p != null && mounted) {
+      setState(() => _progress = p);
+    }
+  }
+
+  void _onSyncingChanged() {
+    if (!OfflineSyncService.instance.isSyncingNotifier.value) {
+      _minimizeTimer?.cancel();
+      _closeWithoutFly();
+    }
+  }
+
+  void _closeWithoutFly() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route != null && route.isActive) {
+      nav.removeRoute(route);
+    }
+  }
+
+  void _minimizeToHeaderIcon() {
+    if (_closing || !mounted) return;
+    if (!OfflineSyncService.instance.isSyncingNotifier.value) {
+      _closeWithoutFly();
+      return;
+    }
+    _closing = true;
+    final sourceRect = SyncOverlayController.getRectForKey(_cardKey);
+    final targetRect = SyncOverlayController.getHeaderTargetRect();
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route != null && route.isActive) {
+      nav.removeRoute(route);
+    }
+    if (rootNav.mounted) {
+      playFlyToSyncIcon(
+        context: rootNav.context,
+        sourceRect: sourceRect,
+        targetRect: targetRect,
+      );
+    }
+  }
+
+  Future<void> _startBlockingSync() async {
     final report = await OfflineSyncService.instance.synchronizeAndSwitchOnline(
       onProgress: (p) {
         if (mounted) setState(() => _progress = p);
@@ -1701,6 +2040,7 @@ class _OfflineSyncProgressDialogState
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.white,
       child: ConstrainedBox(
+        key: _cardKey,
         constraints: const BoxConstraints(maxWidth: 440),
         child: Padding(
           padding: const EdgeInsets.all(22),

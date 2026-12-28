@@ -177,6 +177,58 @@ class OfflineSyncService {
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
 
+  /// Reactive sync state observed by the header Sync Icon, Dine-In guard,
+  /// progress dialog, and MainScreen shell completion listener.
+  final ValueNotifier<bool> isSyncingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<OfflineSyncProgress?> progressNotifier =
+      ValueNotifier<OfflineSyncProgress?>(null);
+  final ValueNotifier<OfflineSyncReport?> completedReportNotifier =
+      ValueNotifier<OfflineSyncReport?>(null);
+
+  /// Fires a background Offline -> Online synchronization without blocking the UI.
+  /// Emits [completedReportNotifier] strictly once after the entire sync
+  /// (including any follow-up drain for mid-sync Quick Sale orders) completes.
+  /// Returns `null` immediately if a sync is already running.
+  Future<OfflineSyncReport?> startBackgroundSyncToOnline({
+    bool retryFailedOrders = true,
+    bool retryOutOfStockOrders = true,
+    int chunkSize = 50,
+    int maxBatchBytes = defaultMaxBatchBytes,
+  }) async {
+    if (_isSyncing) return null;
+    completedReportNotifier.value = null;
+    progressNotifier.value = const OfflineSyncProgress(
+      stage: 'health',
+      totalOrders: 0,
+      processedOrders: 0,
+      syncedOrders: 0,
+      omittedOrders: 0,
+      failedOrders: 0,
+      message: 'Starting synchronization...',
+    );
+
+    OfflineSyncReport report;
+    try {
+      report = await synchronizeAndSwitchOnline(
+        retryFailedOrders: retryFailedOrders,
+        retryOutOfStockOrders: retryOutOfStockOrders,
+        switchModeOnSuccess: true,
+        chunkSize: chunkSize,
+        maxBatchBytes: maxBatchBytes,
+      );
+    } catch (e) {
+      debugPrint('[OfflineSync] background sync unexpected error: $e');
+      report = OfflineSyncReport(
+        ok: false,
+        reachedServer: false,
+        switchedToOnline: false,
+        message: 'Synchronization failed unexpectedly: $e',
+      );
+    }
+    completedReportNotifier.value = report;
+    return report;
+  }
+
   // ── Automatic Offline -> Online Switch Monitor ──────────────────────────
   final ValueNotifier<OfflineSyncReport?> autoSwitchReportNotifier =
       ValueNotifier<OfflineSyncReport?>(null);
@@ -277,6 +329,12 @@ class OfflineSyncService {
 
   @visibleForTesting
   Future<void> runAutoSwitchTickForTest() => _onAutoSwitchTick();
+
+  @visibleForTesting
+  void setSyncingForTest(bool syncing) {
+    _isSyncing = syncing;
+    isSyncingNotifier.value = syncing;
+  }
 
   @visibleForTesting
   void stopAutoSwitchMonitorForTest() {
@@ -451,10 +509,13 @@ class OfflineSyncService {
     }
 
     _isSyncing = true;
+    isSyncingNotifier.value = true;
     final previousMode = AppModeController.instance.mode;
-    AppModeController.instance.setSyncingMode();
+    AppModeController.instance
+        .setSyncingMode(fromOffline: previousMode == PosConnectionMode.offline);
 
     void emitProgress(OfflineSyncProgress p) {
+      progressNotifier.value = p;
       if (onProgress != null) onProgress(p);
     }
 
@@ -549,7 +610,7 @@ class OfflineSyncService {
         );
       }
 
-      final totalEligible = (countsBefore['pending'] ?? 0) +
+      int totalEligible = (countsBefore['pending'] ?? 0) +
           (retryFailedOrders ? initialFailed : 0) +
           (retryOutOfStockOrders ? initialOutOfStock : 0);
       final safeChunk = chunkSize.clamp(1, 100);
@@ -564,6 +625,7 @@ class OfflineSyncService {
       int outOfStockCount = 0;
       int failedCount = 0;
       bool transportLost = false;
+      bool authRejected = false;
       String? abortError;
 
       // 3A. Pre-sync per-order stock validation against the live `stocks` table
@@ -573,6 +635,13 @@ class OfflineSyncService {
         limit: 5000,
         statuses: const ['pending'],
       );
+      // Fix the pass-1 UUID snapshot so Quick Sale orders placed concurrently
+      // while syncing stay isolated until the quiet follow-up drain pass.
+      final batchUuids = <String>{
+        for (final ord in pendingSnapshot)
+          if ((ord['client_order_uuid']?.toString() ?? '').isNotEmpty)
+            ord['client_order_uuid'].toString(),
+      };
       if (pendingSnapshot.isNotEmpty) {
         emitProgress(
           OfflineSyncProgress(
@@ -744,7 +813,11 @@ class OfflineSyncService {
           if (res.statusCode == 401 ||
               res.statusCode == 403 ||
               res.statusCode >= 500) {
-            transportLost = res.statusCode >= 500;
+            if (res.statusCode == 401 || res.statusCode == 403) {
+              authRejected = true;
+            } else {
+              transportLost = true;
+            }
             return false;
           }
           return true;
@@ -923,44 +996,78 @@ class OfflineSyncService {
         return true;
       }
 
-      while (!transportLost) {
-        final candidates = await OrderSqlite.instance.getPendingOrdersForSync(
+      Future<void> drainPendingSet(Set<String> targetUuids, {bool isFollowUp = false}) async {
+        final remaining = Set<String>.from(targetUuids);
+        while (!transportLost && !authRejected && remaining.isNotEmpty) {
+          final candidates = await OrderSqlite.instance.getPendingOrdersForSync(
+            businessId: bizId,
+            limit: safeChunk,
+            statuses: const ['pending'],
+            includeUuids: remaining,
+          );
+          if (candidates.isEmpty) break;
+          final chunk = fitBatchByBytes(candidates);
+          for (final ord in chunk) {
+            final u = ord['client_order_uuid']?.toString() ?? '';
+            if (u.isNotEmpty) remaining.remove(u);
+          }
+
+          emitProgress(
+            OfflineSyncProgress(
+              stage: 'orders',
+              totalOrders:
+                  totalEligible > processed ? totalEligible : processed + chunk.length,
+              processedOrders: processed,
+              syncedOrders: syncedCount,
+              omittedOrders: omittedCount,
+              outOfStockOrders: outOfStockCount,
+              failedOrders: failedCount,
+              message: isFollowUp
+                  ? 'Uploading ${chunk.length} order(s) placed during sync...'
+                  : 'Uploading orders (${processed + 1}–${processed + chunk.length})...',
+            ),
+          );
+
+          try {
+            final keepGoing = await uploadOrderSliceAdaptive(chunk);
+            if (!keepGoing) break;
+          } catch (e) {
+            transportLost = true;
+            abortError = e.toString();
+            debugPrint('[OfflineSync] network error mid-batch: $e');
+            break;
+          }
+        }
+      }
+
+      // Pass 1: Upload only the snapshotted batch so progress is monotonic.
+      await drainPendingSet(batchUuids);
+
+      // Pass 2+: Quiet follow-up drain for Quick Sale orders queued mid-sync
+      // (capped at 2 passes so continuous ordering cannot starve switching Online).
+      for (int followUpPass = 0;
+          followUpPass < 2 && !transportLost && !authRejected;
+          followUpPass++) {
+        final midSyncPending = await OrderSqlite.instance.getPendingOrdersForSync(
           businessId: bizId,
-          limit: safeChunk,
+          limit: 5000,
           statuses: const ['pending'],
         );
-        if (candidates.isEmpty) break;
-        final chunk = fitBatchByBytes(candidates);
-
-        emitProgress(
-          OfflineSyncProgress(
-            stage: 'orders',
-            totalOrders:
-                totalEligible > processed ? totalEligible : processed + chunk.length,
-            processedOrders: processed,
-            syncedOrders: syncedCount,
-            omittedOrders: omittedCount,
-            outOfStockOrders: outOfStockCount,
-            failedOrders: failedCount,
-            message:
-                'Uploading orders (${processed + 1}–${processed + chunk.length})...',
-          ),
-        );
-
-        try {
-          final keepGoing = await uploadOrderSliceAdaptive(chunk);
-          if (!keepGoing) break;
-        } catch (e) {
-          transportLost = true;
-          abortError = e.toString();
-          debugPrint('[OfflineSync] network error mid-batch: $e');
-          break;
-        }
+        final followUpUuids = <String>{
+          for (final ord in midSyncPending)
+            if ((ord['client_order_uuid']?.toString() ?? '').isNotEmpty &&
+                !batchUuids.contains(ord['client_order_uuid'].toString()))
+              ord['client_order_uuid'].toString(),
+        };
+        if (followUpUuids.isEmpty) break;
+        batchUuids.addAll(followUpUuids);
+        totalEligible += followUpUuids.length;
+        await drainPendingSet(followUpUuids, isFollowUp: true);
       }
 
       // 4. Verify stored records & KDS ticket presence before deleting confirmed rows
       int removedLocalCount = 0;
-      if (confirmedSyncedUuids.isNotEmpty && !transportLost) {
+      if (confirmedSyncedUuids.isNotEmpty && !transportLost && !authRejected) {
         emitProgress(
           OfflineSyncProgress(
             stage: 'verify',
@@ -1031,8 +1138,9 @@ class OfflineSyncService {
       );
       final remainingPending = afterCounts['pending'] ?? 0;
 
-      // Never leave POS half-switched if internet dropped mid-sync
-      final shouldSwitchOnline = switchModeOnSuccess && !transportLost;
+      // Never leave POS half-switched if internet dropped or auth was rejected (401/403)
+      final shouldSwitchOnline =
+          switchModeOnSuccess && !transportLost && !authRejected;
       if (shouldSwitchOnline) {
         await AppModeController.instance.setOnlineMode();
         if (TerminalService.instance.hasTerminal) {
@@ -1069,11 +1177,15 @@ class OfflineSyncService {
       final unsyncedTotal =
           outOfStockCount + omittedCount + failedCount + remainingPending;
       final ok = !transportLost &&
+          !authRejected &&
           remainingPending == 0 &&
           failedCount == 0 &&
           outOfStockCount == 0;
       String summaryMsg;
-      if (transportLost) {
+      if (authRejected) {
+        summaryMsg = abortError ??
+            'Authentication failed (HTTP 401/403). Remaining orders were kept safely in Offline Mode.';
+      } else if (transportLost) {
         summaryMsg =
             'Connection dropped mid-sync ($syncedCount synced). Remaining orders were kept safely in Offline Mode.';
       } else if (outOfStockCount > 0 || omittedCount > 0 || failedCount > 0) {
@@ -1107,10 +1219,13 @@ class OfflineSyncService {
         remainingPendingCount: remainingPending,
         omittedOrders: omittedInfos,
         outOfStockOrders: outOfStockInfos,
-        message: transportLost ? (abortError ?? summaryMsg) : summaryMsg,
+        message: (transportLost || authRejected)
+            ? (abortError ?? summaryMsg)
+            : summaryMsg,
       );
     } finally {
       _isSyncing = false;
+      isSyncingNotifier.value = false;
     }
   }
 

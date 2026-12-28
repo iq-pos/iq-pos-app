@@ -155,7 +155,7 @@ class OrderService {
     final effectiveProductTaxEnabled =
         productBasedTaxEnabled ?? SettingsService.instance.productBasedTaxEnabledSync;
     final itemsWithTax = _attachItemTaxBreakdowns(items, itemTaxBreakdowns);
-    if (AppModeController.instance.isOfflineMode) {
+    if (AppModeController.instance.isLocalQueueMode) {
       return _placeOfflineOrder(
         businessId: businessId,
         items: itemsWithTax,

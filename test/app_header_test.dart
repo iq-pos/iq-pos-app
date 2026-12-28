@@ -126,14 +126,16 @@ void main() {
       final refresh = tester.getRect(find.byType(RefreshProductsButton));
       final settings = tester.getRect(find.text('Settings'));
       final logout = tester.getRect(find.text('Logout'));
+      final sync = tester.getRect(find.byKey(const Key('header_sync_button')));
       final notification = tester.getRect(find.byIcon(Icons.notifications_none_rounded));
       final profile = tester.getRect(find.byIcon(Icons.account_circle_outlined));
 
-      // Order: Date & Time -> Refresh -> Settings -> Logout -> Notification Icon -> Profile Icon
+      // Order: Date & Time -> Refresh -> Settings -> Logout -> Sync Icon -> Notification Icon -> Profile Icon
       expect(clock.right, lessThanOrEqualTo(refresh.left));
       expect(refresh.right, lessThanOrEqualTo(settings.left));
       expect(settings.right, lessThanOrEqualTo(logout.left));
-      expect(logout.right, lessThanOrEqualTo(notification.left));
+      expect(logout.right, lessThanOrEqualTo(sync.left));
+      expect(sync.right, lessThanOrEqualTo(notification.left));
       expect(notification.right, lessThanOrEqualTo(profile.left));
     });
 
@@ -199,6 +201,7 @@ void main() {
       expect(find.text('Logout'), findsNothing);
       expect(find.text('Refresh'), findsNothing);
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.sync_rounded), findsOneWidget);
       expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
       expect(find.byIcon(Icons.account_circle_outlined), findsOneWidget);

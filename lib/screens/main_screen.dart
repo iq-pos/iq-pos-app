@@ -19,6 +19,7 @@ import '../widgets/app_header.dart';
 import '../widgets/cash_float/close_shift_dialog.dart';
 import '../widgets/cash_float/drawer_status_pill.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
+import '../widgets/offline_mode_dialog.dart';
 import '../widgets/offline_module_restricted_card.dart';
 import '../widgets/pending_print_jobs_banner.dart';
 import '../widgets/sidebar_widget.dart';
@@ -78,6 +79,8 @@ class _MainScreenState extends State<MainScreen> {
     AuthService.instance.activeUserNotifier.addListener(_onActiveUserChanged);
     OfflineSyncService.instance.autoSwitchReportNotifier
         .addListener(_onAutoSwitchOnlineCompleted);
+    OfflineSyncService.instance.completedReportNotifier
+        .addListener(_onBackgroundSyncCompleted);
     SettingsService.instance.getViewOrdersMode().then((_) {
       if (mounted) setState(() {});
     });
@@ -108,6 +111,8 @@ class _MainScreenState extends State<MainScreen> {
     AuthService.instance.activeUserNotifier.removeListener(_onActiveUserChanged);
     OfflineSyncService.instance.autoSwitchReportNotifier
         .removeListener(_onAutoSwitchOnlineCompleted);
+    OfflineSyncService.instance.completedReportNotifier
+        .removeListener(_onBackgroundSyncCompleted);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     super.dispose();
   }
@@ -123,27 +128,35 @@ class _MainScreenState extends State<MainScreen> {
     if (mounted) setState(() {});
   }
 
+  void _onBackgroundSyncCompleted() {
+    final report = OfflineSyncService.instance.completedReportNotifier.value;
+    if (!mounted || report == null) return;
+    OfflineSyncService.instance.completedReportNotifier.value = null;
+    SyncDialogTracker.closeIfOpen();
+    unawaited(
+      presentOfflineSyncOutcome(
+        context,
+        report: report,
+        onOpenOfflineHistory: () =>
+            _selectSection(PosSection.offlineSalesHistory),
+      ),
+    );
+  }
+
   void _onAutoSwitchOnlineCompleted() {
     final report = OfflineSyncService.instance.autoSwitchReportNotifier.value;
     if (!mounted || report == null) return;
     OfflineSyncService.instance.autoSwitchReportNotifier.value = null;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Automatically switched to Online Mode. ${report.message}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          backgroundColor: report.ok
-              ? AppConstants.posGreenDark
-              : const Color(0xFFD97706),
-          duration: const Duration(seconds: 5),
-        ),
-      );
+    SyncDialogTracker.closeIfOpen();
+    unawaited(
+      presentOfflineSyncOutcome(
+        context,
+        report: report,
+        onOpenOfflineHistory: () =>
+            _selectSection(PosSection.offlineSalesHistory),
+        isAutoSwitch: true,
+      ),
+    );
   }
 
   void _toggleSidebar() {

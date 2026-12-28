@@ -35,6 +35,13 @@ class AppModeController {
   bool get isOnlineMode => modeNotifier.value == PosConnectionMode.online;
   bool get isSyncing => modeNotifier.value == PosConnectionMode.syncing;
 
+  /// True while explicitly Offline OR while synchronizing out of Offline Mode,
+  /// so concurrent Quick Sale orders always queue safely in local SQLite
+  /// instead of hitting live endpoints mid-sync.
+  bool _syncingFromOffline = false;
+  bool get isLocalQueueMode =>
+      isOfflineMode || (isSyncing && _syncingFromOffline);
+
   static final math.Random _rng = math.Random.secure();
 
   /// Generates an RFC 4122 UUID v4 string without requiring external packages.
@@ -62,6 +69,7 @@ class AppModeController {
   }
 
   Future<void> setOfflineMode() async {
+    _syncingFromOffline = false;
     modeNotifier.value = PosConnectionMode.offline;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -73,11 +81,14 @@ class AppModeController {
     } catch (_) {}
   }
 
-  void setSyncingMode() {
+  void setSyncingMode({bool? fromOffline}) {
+    _syncingFromOffline =
+        fromOffline ?? (modeNotifier.value == PosConnectionMode.offline);
     modeNotifier.value = PosConnectionMode.syncing;
   }
 
   Future<void> setOnlineMode() async {
+    _syncingFromOffline = false;
     modeNotifier.value = PosConnectionMode.online;
     try {
       final prefs = await SharedPreferences.getInstance();
