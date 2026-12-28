@@ -297,17 +297,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
   int _draftAutoSwitchIntervalSeconds =
       SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
+  bool _savedAutoSwitchIsCustom = false;
+  bool _draftAutoSwitchIsCustom = false;
   final TextEditingController _autoSwitchIntervalCtrl = TextEditingController(
-    text: '${SettingsService.defaultAutoSwitchOnlineIntervalSeconds}',
+    text: '1',
   );
   _CardFeedback? _offlineModeFeedback;
+
+  String _formatAutoSwitchInterval(int seconds) {
+    if (seconds < 60) return '$seconds seconds';
+    if (seconds % 60 == 0) {
+      final mins = seconds ~/ 60;
+      return mins == 1 ? '1 minute' : '$mins minutes';
+    }
+    return '${seconds}s';
+  }
+
+  String _presetLabelForSeconds(int seconds) {
+    switch (seconds) {
+      case 30:
+        return '30 Seconds';
+      case 60:
+        return '1 Minute';
+      case 120:
+        return '2 Minutes';
+      case 300:
+        return '5 Minutes';
+      default:
+        return _formatAutoSwitchInterval(seconds);
+    }
+  }
 
   bool get _isOfflineModeDirty {
     if (_draftAutoSwitchOnline != _savedAutoSwitchOnline) return true;
     if (!_draftAutoSwitchOnline) return false;
-    final parsed = int.tryParse(_autoSwitchIntervalCtrl.text.trim());
-    if (parsed == null) return true;
-    return parsed != _savedAutoSwitchIntervalSeconds;
+    if (_draftAutoSwitchIsCustom != _savedAutoSwitchIsCustom) return true;
+    if (_draftAutoSwitchIsCustom) {
+      final mins = int.tryParse(_autoSwitchIntervalCtrl.text.trim());
+      if (mins == null) return true;
+      return (mins * 60) != _savedAutoSwitchIntervalSeconds;
+    }
+    return _draftAutoSwitchIntervalSeconds != _savedAutoSwitchIntervalSeconds;
   }
 
   bool get _isPointsDirty {
@@ -5560,13 +5590,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final enabled = await SettingsService.instance.getAutoSwitchOnlineEnabled();
     final interval =
         await SettingsService.instance.getAutoSwitchOnlineIntervalSeconds();
+    final isPreset = SettingsService.presetAutoSwitchOnlineIntervalsSeconds
+        .contains(interval);
+    final customMins = (interval / 60).round().clamp(
+          SettingsService.minCustomAutoSwitchOnlineMinutes,
+          SettingsService.maxCustomAutoSwitchOnlineMinutes,
+        );
     if (!mounted) return;
     setState(() {
       _savedAutoSwitchOnline = enabled;
       _draftAutoSwitchOnline = enabled;
       _savedAutoSwitchIntervalSeconds = interval;
       _draftAutoSwitchIntervalSeconds = interval;
-      _autoSwitchIntervalCtrl.text = '$interval';
+      _savedAutoSwitchIsCustom = !isPreset;
+      _draftAutoSwitchIsCustom = !isPreset;
+      _autoSwitchIntervalCtrl.text = isPreset ? '1' : '$customMins';
       _isLoadingOfflineMode = false;
     });
   }
@@ -5574,22 +5612,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveOfflineModeSettings() async {
     final enabled = _draftAutoSwitchOnline;
     int interval = _savedAutoSwitchIntervalSeconds;
+    bool isCustom = _draftAutoSwitchIsCustom;
 
     if (enabled) {
-      final raw = _autoSwitchIntervalCtrl.text.trim();
-      final parsed = int.tryParse(raw);
-      if (parsed == null ||
-          parsed < SettingsService.minAutoSwitchOnlineIntervalSeconds ||
-          parsed > SettingsService.maxAutoSwitchOnlineIntervalSeconds) {
-        setState(() {
-          _offlineModeFeedback = const _CardFeedback(
-            'Enter a valid check interval between 10 and 300 seconds.',
-            isError: true,
-          );
-        });
-        return;
+      if (isCustom) {
+        final raw = _autoSwitchIntervalCtrl.text.trim();
+        final parsedMins = int.tryParse(raw);
+        if (parsedMins == null ||
+            parsedMins < SettingsService.minCustomAutoSwitchOnlineMinutes ||
+            parsedMins > SettingsService.maxCustomAutoSwitchOnlineMinutes) {
+          setState(() {
+            _offlineModeFeedback = const _CardFeedback(
+              'Enter a valid custom interval between 1 and 60 minutes.',
+              isError: true,
+            );
+          });
+          return;
+        }
+        interval = parsedMins * 60;
+      } else {
+        interval = SettingsService.presetAutoSwitchOnlineIntervalsSeconds
+                .contains(_draftAutoSwitchIntervalSeconds)
+            ? _draftAutoSwitchIntervalSeconds
+            : SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
       }
-      interval = parsed;
     }
 
     setState(() {
@@ -5608,15 +5654,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (!mounted) return;
+    final savedIsPreset = SettingsService
+        .presetAutoSwitchOnlineIntervalsSeconds
+        .contains(interval);
     setState(() {
       _isSavingOfflineMode = false;
       _savedAutoSwitchOnline = enabled;
       _savedAutoSwitchIntervalSeconds = interval;
       _draftAutoSwitchIntervalSeconds = interval;
-      _autoSwitchIntervalCtrl.text = '$interval';
+      _savedAutoSwitchIsCustom = !savedIsPreset;
+      _draftAutoSwitchIsCustom = !savedIsPreset;
+      if (!savedIsPreset) {
+        _autoSwitchIntervalCtrl.text = '${(interval / 60).round()}';
+      }
       _offlineModeFeedback = _CardFeedback(
         enabled
-            ? 'Offline Mode settings saved — Automatic Switch to Online Mode enabled (checks every ${interval}s).'
+            ? 'Offline Mode settings saved — Automatic Switch to Online Mode enabled (checks every ${_formatAutoSwitchInterval(interval)}).'
             : 'Offline Mode settings saved — Automatic Switch to Online Mode is OFF (manual switching only).',
       );
     });
@@ -5688,7 +5741,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Divider(color: Color(0xFFF3F4F6), height: 1),
                   const SizedBox(height: 18),
                   Text(
-                    'Auto-Check Interval (Seconds)',
+                    'Auto-Check Interval',
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -5697,92 +5750,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'How often the POS checks if the backend server is reachable while in Offline Mode (10–300 seconds).',
+                    'How often the POS checks server connectivity while in Offline Mode (default: 30 Seconds).',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      SizedBox(
-                        width: 140,
-                        child: TextField(
-                          key: const ValueKey('auto_switch_interval_input'),
-                          controller: _autoSwitchIntervalCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          onChanged: (val) {
-                            final parsed = int.tryParse(val.trim());
-                            setState(() {
-                              if (parsed != null) {
-                                _draftAutoSwitchIntervalSeconds = parsed;
-                              }
-                              _offlineModeFeedback = null;
-                            });
-                          },
-                          decoration: InputDecoration(
-                            isDense: true,
-                            suffixText: 'sec',
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFD1D5DB)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: AppConstants.posGreen,
-                                width: 1.5,
+                      for (final sec
+                          in SettingsService.presetAutoSwitchOnlineIntervalsSeconds)
+                        ChoiceChip(
+                          key: ValueKey('auto_switch_preset_$sec'),
+                          label: Text(_presetLabelForSeconds(sec)),
+                          selected: !_draftAutoSwitchIsCustom &&
+                              _draftAutoSwitchIntervalSeconds == sec,
+                          selectedColor: AppConstants.posGreen,
+                          backgroundColor: const Color(0xFFF3F4F6),
+                          labelStyle: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: !_draftAutoSwitchIsCustom &&
+                                    _draftAutoSwitchIntervalSeconds == sec
+                                ? Colors.white
+                                : AppConstants.posTextDark,
+                          ),
+                          onSelected: (_) => setState(() {
+                            _draftAutoSwitchIsCustom = false;
+                            _draftAutoSwitchIntervalSeconds = sec;
+                            _offlineModeFeedback = null;
+                          }),
+                        ),
+                      ChoiceChip(
+                        key: const ValueKey('auto_switch_preset_custom'),
+                        label: const Text('Custom'),
+                        selected: _draftAutoSwitchIsCustom,
+                        selectedColor: AppConstants.posGreen,
+                        backgroundColor: const Color(0xFFF3F4F6),
+                        labelStyle: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _draftAutoSwitchIsCustom
+                              ? Colors.white
+                              : AppConstants.posTextDark,
+                        ),
+                        onSelected: (_) => setState(() {
+                          _draftAutoSwitchIsCustom = true;
+                          final parsedMins =
+                              int.tryParse(_autoSwitchIntervalCtrl.text.trim());
+                          final effectiveMins = (parsedMins != null &&
+                                  parsedMins >=
+                                      SettingsService
+                                          .minCustomAutoSwitchOnlineMinutes &&
+                                  parsedMins <=
+                                      SettingsService
+                                          .maxCustomAutoSwitchOnlineMinutes)
+                              ? parsedMins
+                              : (_draftAutoSwitchIntervalSeconds / 60)
+                                  .round()
+                                  .clamp(
+                                    SettingsService
+                                        .minCustomAutoSwitchOnlineMinutes,
+                                    SettingsService
+                                        .maxCustomAutoSwitchOnlineMinutes,
+                                  );
+                          _autoSwitchIntervalCtrl.text = '$effectiveMins';
+                          _draftAutoSwitchIntervalSeconds = effectiveMins * 60;
+                          _offlineModeFeedback = null;
+                        }),
+                      ),
+                    ],
+                  ),
+                  if (_draftAutoSwitchIsCustom) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 170,
+                          child: TextField(
+                            key: const ValueKey('auto_switch_interval_input'),
+                            controller: _autoSwitchIntervalCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            onChanged: (val) {
+                              final parsedMins = int.tryParse(val.trim());
+                              setState(() {
+                                if (parsedMins != null) {
+                                  _draftAutoSwitchIntervalSeconds =
+                                      parsedMins * 60;
+                                }
+                                _offlineModeFeedback = null;
+                              });
+                            },
+                            decoration: InputDecoration(
+                              isDense: true,
+                              labelText: 'Custom (Minutes)',
+                              suffixText: 'min',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 11,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFD1D5DB),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: AppConstants.posGreen,
+                                  width: 1.5,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final sec in const [15, 30, 60, 120])
-                              ChoiceChip(
-                                label: Text('${sec}s'),
-                                selected:
-                                    _draftAutoSwitchIntervalSeconds == sec &&
-                                        _autoSwitchIntervalCtrl.text.trim() ==
-                                            '$sec',
-                                selectedColor: AppConstants.posGreen,
-                                backgroundColor: const Color(0xFFF3F4F6),
-                                labelStyle: GoogleFonts.inter(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _draftAutoSwitchIntervalSeconds ==
-                                              sec &&
-                                          _autoSwitchIntervalCtrl.text.trim() ==
-                                              '$sec'
-                                      ? Colors.white
-                                      : AppConstants.posTextDark,
-                                ),
-                                onSelected: (_) => setState(() {
-                                  _draftAutoSwitchIntervalSeconds = sec;
-                                  _autoSwitchIntervalCtrl.text = '$sec';
-                                  _offlineModeFeedback = null;
-                                }),
-                              ),
-                          ],
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            'Enter 1–60 minutes.',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: AppConstants.posTextMedium,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),

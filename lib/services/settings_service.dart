@@ -245,7 +245,15 @@ class SettingsService {
       'offline_auto_switch_online_interval_seconds';
   static const int defaultAutoSwitchOnlineIntervalSeconds = 30;
   static const int minAutoSwitchOnlineIntervalSeconds = 10;
-  static const int maxAutoSwitchOnlineIntervalSeconds = 300;
+  static const int maxAutoSwitchOnlineIntervalSeconds = 3600;
+  static const int minCustomAutoSwitchOnlineMinutes = 1;
+  static const int maxCustomAutoSwitchOnlineMinutes = 60;
+  static const List<int> presetAutoSwitchOnlineIntervalsSeconds = [
+    30,
+    60,
+    120,
+    300,
+  ];
 
   int _cachedPointsValue = defaultPointsValue;
   double _cachedPointsMinOrderAmount = defaultPointsMinOrderAmount;

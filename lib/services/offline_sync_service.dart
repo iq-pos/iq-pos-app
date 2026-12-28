@@ -184,6 +184,7 @@ class OfflineSyncService {
   Timer? _autoSwitchTimer;
   bool _autoSwitchListenerAttached = false;
   bool _autoSwitchEnabled = false;
+  bool _isAutoSwitchChecking = false;
   int _autoSwitchIntervalSeconds =
       SettingsService.defaultAutoSwitchOnlineIntervalSeconds;
 
@@ -228,13 +229,50 @@ class OfflineSyncService {
   void _reconcileAutoSwitchTimer() {
     _autoSwitchTimer?.cancel();
     _autoSwitchTimer = null;
-    // Strict Offline Mode isolation: never poll backend APIs or auto-switch
-    // from Offline Mode to Online Mode in the background. Online transitions
-    // must be explicitly initiated by the operator.
+
+    // Strict Offline Mode isolation when Automatic Switch is disabled:
+    // never poll backend APIs or auto-switch in the background.
+    if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
+      return;
+    }
+
+    _autoSwitchTimer = Timer.periodic(
+      Duration(seconds: _autoSwitchIntervalSeconds),
+      (_) => unawaited(_onAutoSwitchTick()),
+    );
   }
 
   Future<void> _onAutoSwitchTick() async {
-    _reconcileAutoSwitchTimer();
+    if (!_autoSwitchEnabled ||
+        !AppModeController.instance.isOfflineMode ||
+        _isSyncing ||
+        _isAutoSwitchChecking) {
+      if (!_autoSwitchEnabled || !AppModeController.instance.isOfflineMode) {
+        _reconcileAutoSwitchTimer();
+      }
+      return;
+    }
+
+    _isAutoSwitchChecking = true;
+    try {
+      final healthy = await checkBackendHealth(allowOfflineProbe: true);
+      if (!healthy ||
+          !_autoSwitchEnabled ||
+          !AppModeController.instance.isOfflineMode ||
+          _isSyncing) {
+        return;
+      }
+
+      // Switches to Online Mode strictly after successful synchronization.
+      final report = await synchronizeAndSwitchOnline();
+      if (report.switchedToOnline) {
+        autoSwitchReportNotifier.value = report;
+      }
+    } catch (e) {
+      debugPrint('[OfflineSync] auto-switch tick warning: $e');
+    } finally {
+      _isAutoSwitchChecking = false;
+    }
   }
 
   @visibleForTesting
@@ -245,6 +283,7 @@ class OfflineSyncService {
     _autoSwitchTimer?.cancel();
     _autoSwitchTimer = null;
     _autoSwitchEnabled = false;
+    _isAutoSwitchChecking = false;
     autoSwitchReportNotifier.value = null;
   }
 

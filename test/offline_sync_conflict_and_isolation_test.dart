@@ -80,7 +80,7 @@ void main() {
     expect((items[0] as Map)['product_name'], 'Pizza');
   });
 
-  test('Offline Mode blocks health checks, auto-switch timer, socket connect, and module refresh', () async {
+  test('Offline Mode blocks health checks, auto-switch timer, socket connect, and module refresh when Automatic Switch is OFF', () async {
     int apiCalls = 0;
     final countingClient = MockClient((req) async {
       apiCalls++;
@@ -93,8 +93,8 @@ void main() {
     expect(healthy, isFalse);
 
     OfflineSyncService.instance.applyAutoSwitchConfig(
-      enabled: true,
-      intervalSeconds: 10,
+      enabled: false,
+      intervalSeconds: 30,
     );
     expect(OfflineSyncService.instance.isAutoSwitchMonitorRunning, isFalse);
     await OfflineSyncService.instance.runAutoSwitchTickForTest();

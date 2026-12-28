@@ -387,14 +387,26 @@ void main() {
         findsNothing,
       );
 
-      // Turn ON -> reveals interval input + presets.
+      // Turn ON -> reveals exact predefined options (30 Seconds, 1 Minute, 2 Minutes, 5 Minutes) + Custom.
       await tester.tap(find.byKey(const ValueKey('auto_switch_online_toggle')));
       await tester.pumpAndSettle();
+
+      expect(find.text('30 Seconds'), findsOneWidget);
+      expect(find.text('1 Minute'), findsOneWidget);
+      expect(find.text('2 Minutes'), findsOneWidget);
+      expect(find.text('5 Minutes'), findsOneWidget);
+      expect(find.text('Custom'), findsOneWidget);
+      // Custom minutes input stays hidden until Custom is selected.
       expect(
         find.byKey(const ValueKey('auto_switch_interval_input')),
-        findsOneWidget,
+        findsNothing,
       );
-      await tester.tap(find.text('60s'));
+
+      // Default preset = 30 Seconds.
+      expect(await SettingsService.instance.getAutoSwitchOnlineIntervalSeconds(), 30);
+
+      // Select 1 Minute preset and save -> 60 seconds.
+      await tester.tap(find.text('1 Minute'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Save Offline Settings'));
@@ -407,6 +419,28 @@ void main() {
       );
       expect(OfflineSyncService.instance.isAutoSwitchEnabled, isTrue);
       expect(OfflineSyncService.instance.autoSwitchIntervalSeconds, 60);
+      expect(OfflineSyncService.instance.isAutoSwitchMonitorRunning, isTrue);
+
+      // Select Custom -> enter 3 minutes -> saves 180 seconds.
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('auto_switch_interval_input')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('auto_switch_interval_input')),
+        '3',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Offline Settings'));
+      await tester.pumpAndSettle();
+
+      expect(
+        await SettingsService.instance.getAutoSwitchOnlineIntervalSeconds(),
+        180,
+      );
+      expect(OfflineSyncService.instance.autoSwitchIntervalSeconds, 180);
       expect(OfflineSyncService.instance.isAutoSwitchMonitorRunning, isTrue);
 
       // Turn OFF and save -> stops monitor completely.
