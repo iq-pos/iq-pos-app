@@ -15,6 +15,7 @@ import '../services/today_report_storage.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
 import '../widgets/date_range_picker_popup.dart';
+import '../widgets/report_normal_view.dart';
 import '../widgets/thermal_receipt_preview.dart';
 import 'pdf_viewer_screen.dart';
 
@@ -23,6 +24,11 @@ enum _ReportOption {
   productReport,
   categoryReport,
   hourlyReport,
+}
+
+enum _ReportViewMode {
+  normal,
+  receipt,
 }
 
 class _ReportNavMeta {
@@ -80,8 +86,12 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   final ScrollController _receiptScrollController = ScrollController();
+  final ScrollController _normalScrollController = ScrollController();
 
   _ReportOption _selectedOption = _ReportOption.todaysReport;
+  // In-memory only: intentionally NOT persisted so reopening Reports always
+  // resets to Normal View.
+  _ReportViewMode _viewMode = _ReportViewMode.normal;
   ReportHeaderInfo _headerInfo =
       const ReportHeaderInfo(businessName: 'IQ Restaurant POS');
 
@@ -382,6 +392,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       unawaited(TodayReportBackgroundService.instance.clearAfterViewing());
     }
     _receiptScrollController.dispose();
+    _normalScrollController.dispose();
     super.dispose();
   }
 
@@ -742,6 +753,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     if (_receiptScrollController.hasClients) {
       _receiptScrollController.jumpTo(0);
+    }
+    if (_normalScrollController.hasClients) {
+      _normalScrollController.jumpTo(0);
     }
 
     final activeEntry = bg.entryFor(newType, nextStart, nextEnd);
@@ -1449,6 +1463,108 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
+  Widget _buildViewModeToggle() {
+    final isNormal = _viewMode == _ReportViewMode.normal;
+    return Container(
+      key: const Key('reports_view_toggle'),
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppConstants.posBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildViewModeOption(
+            key: const Key('reports_view_normal_btn'),
+            icon: Icons.view_agenda_outlined,
+            label: 'Normal View',
+            selected: isNormal,
+            onTap: () {
+              if (_viewMode != _ReportViewMode.normal) {
+                setState(() => _viewMode = _ReportViewMode.normal);
+              }
+            },
+          ),
+          _buildViewModeOption(
+            key: const Key('reports_view_receipt_btn'),
+            icon: Icons.receipt_long_rounded,
+            label: 'Receipt View',
+            selected: !isNormal,
+            onTap: () {
+              if (_viewMode != _ReportViewMode.receipt) {
+                setState(() => _viewMode = _ReportViewMode.receipt);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildViewModeOption({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(7),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          height: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: selected ? AppConstants.posGreenBorder : Colors.transparent,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: selected
+                    ? AppConstants.posGreenDark
+                    : AppConstants.posTextMedium,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? AppConstants.posGreenDark
+                      : AppConstants.posTextMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildRightHeader(double availableWidth) {
     final activeMeta =
         _kReportOptions.firstWhere((e) => e.option == _selectedOption);
@@ -1474,32 +1590,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 color: AppConstants.posTextDark,
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 9,
-                vertical: 3,
-              ),
-              decoration: BoxDecoration(
-                color: AppConstants.posGreenLight,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppConstants.posGreenBorder),
-              ),
-              child: Text(
-                _headerInfo.paperSize == PaperSize.mm58
-                    ? '58mm Receipt Format'
-                    : '80mm Receipt Format',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppConstants.posGreenDark,
+            if (_viewMode == _ReportViewMode.receipt)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppConstants.posGreenLight,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppConstants.posGreenBorder),
+                ),
+                child: Text(
+                  _headerInfo.paperSize == PaperSize.mm58
+                      ? '58mm Receipt Format'
+                      : '80mm Receipt Format',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posGreenDark,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 2),
         Text(
-          'Date: $_dateDisplayLabel  •  Receipt Preview',
+          'Date: $_dateDisplayLabel  •  ${_viewMode == _ReportViewMode.normal ? 'Normal View' : 'Receipt Preview'}',
           style: GoogleFonts.inter(
             fontSize: 12,
             color: AppConstants.posTextLight,
@@ -1518,6 +1635,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         runAlignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          _buildViewModeToggle(),
           _buildDateRangeSelector(),
           SizedBox(
             height: 40,
@@ -1960,12 +2078,55 @@ class _ReportsScreenState extends State<ReportsScreen> {
       });
     }
 
+    if (_viewMode == _ReportViewMode.normal) {
+      return _buildNormalReportView();
+    }
+
     return ThermalReceiptPreview(
       lines: lines,
       paperSize: _headerInfo.paperSize,
       scrollController: _receiptScrollController,
       logoBytes: _headerInfo.logoBytes,
     );
+  }
+
+  Widget _buildNormalReportView() {
+    switch (_selectedOption) {
+      case _ReportOption.todaysReport:
+        return TodayReportNormalView(
+          headerInfo: _headerInfo,
+          summary: _todaysSummary!,
+          scrollController: _normalScrollController,
+        );
+      case _ReportOption.productReport:
+        return ProductReportNormalView(
+          headerInfo: _headerInfo,
+          targetDate: _productDate,
+          printedAt: _printedAtStamp,
+          categories: _productCategories,
+          summary: _productSummary,
+          showProductWithModifier: _showProductWithModifier,
+          scrollController: _normalScrollController,
+        );
+      case _ReportOption.categoryReport:
+        return CategoryReportNormalView(
+          headerInfo: _headerInfo,
+          targetDate: _categoryDate,
+          printedAt: _printedAtStamp,
+          categories: _categoryCategories,
+          summary: _categorySummary,
+          scrollController: _normalScrollController,
+        );
+      case _ReportOption.hourlyReport:
+        return HourlyReportNormalView(
+          headerInfo: _headerInfo,
+          targetDate: _hourlyDate,
+          printedAt: _printedAtStamp,
+          hours: _hourlyRows,
+          summary: _hourlySummary,
+          scrollController: _normalScrollController,
+        );
+    }
   }
 }
 

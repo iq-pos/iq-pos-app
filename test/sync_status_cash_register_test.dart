@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -308,6 +309,75 @@ void main() {
     // Should find 'Open'
     expect(find.text('Open'), findsOneWidget);
     expect(find.textContaining('₹'), findsNothing);
+  });
+
+  testWidgets('DrawerStatusPill.openMenu opens Cash Register Overview immediately with green loader, then shows shift details', (tester) async {
+    final completer = Completer<http.Response>();
+    CashFloatService.instance.client = MockClient((request) => completer.future);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              return ElevatedButton(
+                onPressed: () => DrawerStatusPill.openMenu(context, isPrimary: true),
+                child: const Text('Open Drawer Menu'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Drawer Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Immediately shows Cash Register Overview with green CircularProgressIndicator while API is in flight
+    expect(find.text('Cash Register Overview'), findsOneWidget);
+    final loaderFinder = find.byKey(const Key('cash_register_overview_loader'));
+    expect(loaderFinder, findsOneWidget);
+    final indicator = tester.widget<CircularProgressIndicator>(
+      find.descendant(
+        of: loaderFinder,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+    );
+    expect(indicator.color, AppConstants.posGreen);
+
+    // Complete API response with active shift
+    completer.complete(
+      http.Response(
+        jsonEncode({
+          'success': true,
+          'isOpen': true,
+          'shift': {
+            'id': 42,
+            'shift_number': 'SH-042',
+            'terminal_id': 1,
+            'terminal_name': 'Main Counter',
+            'status': 'Open',
+            'opening_float': 500.0,
+            'total_cash_sales': 250.0,
+            'total_cash_in': 100.0,
+            'total_cash_out': 50.0,
+            'total_cash_refunds': 0.0,
+            'expected_cash': 800.0,
+          },
+        }),
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Loader disappears and live shift details render inside the same popup
+    expect(find.byKey(const Key('cash_register_overview_loader')), findsNothing);
+    expect(find.text('Cash Register Overview'), findsOneWidget);
+    expect(find.textContaining('SH-042'), findsOneWidget);
+    expect(find.text('Opening Float'), findsOneWidget);
+    expect(find.text('Cash Sales'), findsOneWidget);
+    expect(find.text('Cash In'), findsWidgets);
   });
 
   testWidgets('DrawerStatusPill.openMenu when offline shows No Internet snackbar and NOT register setup dialog', (tester) async {

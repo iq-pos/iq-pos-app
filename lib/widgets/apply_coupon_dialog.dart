@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -617,7 +615,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 680,
@@ -627,28 +625,41 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
           builder: (context, constraints) {
             final isCompactHeight = constraints.maxHeight < 500;
             final availableInnerHeight =
-                (constraints.maxHeight - 40).clamp(0.0, double.infinity);
-            final estimatedChromeHeight = hasApplied ? 355.0 : 285.0;
+                (constraints.maxHeight - 32).clamp(0.0, double.infinity);
+            // Reserve space for the pinned footer (divider + spacing + buttons)
+            // so Clear All / Cancel / Done always stay visible on screen.
+            const footerReserveHeight = 64.0;
+            final scrollAreaHeight =
+                (availableInnerHeight - footerReserveHeight)
+                    .clamp(0.0, double.infinity);
+            final headerAndFormEstimate = hasApplied ? 276.0 : 212.0;
             final listHeight = isCompactHeight
-                ? 200.0
-                : (availableInnerHeight - estimatedChromeHeight)
-                    .clamp(180.0, 420.0);
+                ? 180.0
+                : (scrollAreaHeight - headerAndFormEstimate)
+                    .clamp(150.0, 420.0);
 
             // Keep one stable SingleChildScrollView -> Column -> TextField tree
             // across height changes so opening the soft keyboard never unmounts
-            // the TextField and immediately dismisses the keyboard.
+            // the TextField and immediately dismisses the keyboard. The footer
+            // stays pinned outside the scroll view so action buttons are never
+            // clipped or pushed off-screen.
             return Padding(
-              padding: const EdgeInsets.all(20),
-              child: SingleChildScrollView(
-                controller: _dialogScrollCtrl,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.manual,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header
-                    Row(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      controller: _dialogScrollCtrl,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.manual,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Header
+                          Row(
                       children: [
                         Container(
                           width: 40,
@@ -873,15 +884,19 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                     // Available Coupons Header
                     Row(
                       children: [
-                        Text(
-                          'Available Coupons (${_availableCoupons.length})',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppConstants.posTextDark,
+                        Expanded(
+                          child: Text(
+                            'Available Coupons (${_availableCoupons.length})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppConstants.posTextDark,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         TextButton.icon(
                           onPressed: _isLoadingList ? null : _loadCoupons,
                           icon: const Icon(Icons.refresh_rounded, size: 16),
@@ -899,6 +914,8 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                               horizontal: 8,
                               vertical: 4,
                             ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                         ),
                       ],
@@ -910,10 +927,21 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                       height: listHeight,
                       child: _buildCouponsBody(),
                     ),
+                        ],
+                      ),
+                    ),
+                  ),
 
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         if (!widget.singleSelectMode &&
                             _selectedCoupons.isNotEmpty)
@@ -931,55 +959,77 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                 color: AppConstants.posRed,
                               ),
                             ),
-                          ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: _isApplying
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppConstants.posTextMedium,
-                          ),
-                          child: Text(
-                            'Cancel',
-                            style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w600,
-                              color: AppConstants.posTextMedium,
-                            ),
-                          ),
-                        ),
-                        if (!widget.singleSelectMode) ...[
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed:
-                                _isApplying ? null : _handleConfirmMultiCoupons,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppConstants.posGreen,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
+                            style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 10,
+                                horizontal: 10,
+                                vertical: 8,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          )
+                        else
+                          const SizedBox.shrink(),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            TextButton(
+                              onPressed: _isApplying
+                                  ? null
+                                  : () => Navigator.of(context).pop(),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppConstants.posTextMedium,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Cancel',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppConstants.posTextMedium,
+                                ),
                               ),
                             ),
-                            child: Text(
-                              _selectedCoupons.isEmpty
-                                  ? 'Done'
-                                  : 'Done ($totalSelectedCount Applied)',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
+                            if (!widget.singleSelectMode)
+                              ElevatedButton(
+                                onPressed: _isApplying
+                                    ? null
+                                    : _handleConfirmMultiCoupons,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppConstants.posGreen,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: Text(
+                                  _selectedCoupons.isEmpty
+                                      ? 'Done'
+                                      : 'Done ($totalSelectedCount Applied)',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             );
           },
@@ -1028,66 +1078,80 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppConstants.posGreenBorder),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppConstants.posGreenBorder),
-            ),
-            child: const Icon(
-              Icons.confirmation_number_rounded,
-              size: 17,
-              color: AppConstants.posGreenDark,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Applied Coupons ($totalSelectedCount)',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: AppConstants.posGreenDark,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppConstants.posGreenBorder),
+                ),
+                child: const Icon(
+                  Icons.confirmation_number_rounded,
+                  size: 17,
+                  color: AppConstants.posGreenDark,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            '-${formatCurrency(_totalCouponsDiscount)}',
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: AppConstants.posGreenDark,
-            ),
-          ),
-          const SizedBox(width: 10),
-          OutlinedButton.icon(
-            onPressed: _isApplying ? null : _openViewCouponsDialog,
-            icon: const Icon(Icons.visibility_outlined, size: 15),
-            label: Text(
-              'View Coupons',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Applied Coupons ($totalSelectedCount)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.posGreenDark,
+                  ),
+                ),
               ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppConstants.posGreenDark,
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: AppConstants.posGreen),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: const Size(0, 34),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(9),
+            ],
+          ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '-${formatCurrency(_totalCouponsDiscount)}',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppConstants.posGreenDark,
+                ),
               ),
-            ),
+              OutlinedButton.icon(
+                onPressed: _isApplying ? null : _openViewCouponsDialog,
+                icon: const Icon(Icons.visibility_outlined, size: 15),
+                label: Text(
+                  'View Coupons',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppConstants.posGreenDark,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppConstants.posGreen),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1165,12 +1229,15 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          '$label: ',
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: AppConstants.posTextMedium,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            '$label: ',
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppConstants.posTextMedium,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         Text(
@@ -1638,21 +1705,12 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 660),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Up to 6 collapsed cards fit cleanly without scrolling;
-            // additional coupons display smoothly with the vertical scrollbar.
-            final double maxListHeight = math.max(
-              180.0,
-              math.min(460.0, constraints.maxHeight - 165.0),
-            );
-
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1757,32 +1815,34 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                       ),
                     )
                   else
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: maxListHeight),
-                      child: Scrollbar(
-                        controller: _scrollController,
-                        thumbVisibility: true,
-                        radius: const Radius.circular(6),
-                        child: ListView.separated(
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 460),
+                        child: Scrollbar(
                           controller: _scrollController,
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.only(right: 6),
-                          itemCount: _entries.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (_, index) {
-                            final entry = _entries[index];
-                            return _ExpandableAppliedCouponTile(
-                              entry: entry,
-                              subtotal: widget.subtotal,
-                              isExpanded:
-                                  _expandedKeys.contains(entry.uniqueKey),
-                              enabled: !_isBusy,
-                              onToggleExpand: () => _toggleExpanded(entry),
-                              onIncrement: () => _handleIncrement(entry),
-                              onDecrement: () => _handleDecrement(entry),
-                              onRemove: () => _handleRemove(entry),
-                            );
-                          },
+                          thumbVisibility: true,
+                          radius: const Radius.circular(6),
+                          child: ListView.separated(
+                            controller: _scrollController,
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.only(right: 6),
+                            itemCount: _entries.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (_, index) {
+                              final entry = _entries[index];
+                              return _ExpandableAppliedCouponTile(
+                                entry: entry,
+                                subtotal: widget.subtotal,
+                                isExpanded:
+                                    _expandedKeys.contains(entry.uniqueKey),
+                                enabled: !_isBusy,
+                                onToggleExpand: () => _toggleExpanded(entry),
+                                onIncrement: () => _handleIncrement(entry),
+                                onDecrement: () => _handleDecrement(entry),
+                                onRemove: () => _handleRemove(entry),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -1829,9 +1889,7 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                   ),
                 ],
               ),
-            );
-          },
-        ),
+            ),
       ),
     );
   }

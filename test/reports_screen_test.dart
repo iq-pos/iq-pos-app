@@ -749,6 +749,15 @@ void main() {
       expect(leftRect.bottom, equals(rightRect.bottom));
       expect(leftRect.height, equals(rightRect.height));
 
+      // Default view is Normal View (full-width, not ThermalReceiptPreview).
+      expect(find.byKey(const Key('reports_view_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+      expect(find.byType(ThermalReceiptPreview), findsNothing);
+
+      // Switch to Receipt View to verify exact existing receipt layout.
+      await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+      await tester.pumpAndSettle();
+
       expect(find.byType(ThermalReceiptPreview), findsOneWidget);
       expect(find.textContaining('*** SHIFT Z-REPORT ***'), findsOneWidget);
       expect(find.textContaining('All Terminals (Consolidated)'), findsOneWidget);
@@ -956,6 +965,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+      await tester.pumpAndSettle();
+
       expect(find.textContaining('Total Refunded Orders:'), findsOneWidget);
       final refundedOrdersWidget = find.byWidgetPredicate(
         (w) => w is Text && (w.data?.contains('Total Refunded Orders:') ?? false) && (w.data?.contains('3') ?? false),
@@ -1133,6 +1145,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Switch to Receipt View to verify exact receipt modifier lines.
+        await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+        await tester.pumpAndSettle();
+
         // Product with Modifier Report option is completely removed
         expect(find.text('Product with Modifier Report'), findsNothing);
 
@@ -1166,6 +1182,105 @@ void main() {
         expect(find.textContaining('Rs 700.00'), findsOneWidget);
         expect(find.textContaining('Rs 100.00'), findsOneWidget);
         expect(find.textContaining('Rs 800.00'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'defaults to full-width Normal View on all 4 reports, toggles cleanly to Receipt View, and resets to Normal View on reopen with zero persistence',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1366, 900);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final requests = <String>[];
+        _installMockClients(recordedRequests: requests);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(body: ReportsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Toggle lives on the right side of the report header.
+        final rightHeader = find.byKey(const Key('reports_right_header'));
+        final toggle = find.byKey(const Key('reports_view_toggle'));
+        expect(find.descendant(of: rightHeader, matching: toggle), findsOneWidget);
+        expect(tester.getCenter(toggle).dx, greaterThan(tester.getCenter(rightHeader).dx));
+
+        // 1. Today's Report opens in Normal View by default.
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
+        expect(find.text('Gross Sales'), findsWidgets);
+        expect(find.text('Total Collection'), findsWidgets);
+        expect(find.text('₹5355.05'), findsWidgets);
+
+        // 2. Switch across all 4 reports in Normal View.
+        await tester.tap(find.text('Product Report').first);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
+        expect(find.text('Margherita'), findsOneWidget);
+        expect(find.text('₹1840.00'), findsOneWidget);
+
+        await tester.tap(find.text('Category Report').first);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
+        expect(find.text('Overall Summary'), findsOneWidget);
+        expect(find.text('₹1840.00'), findsWidgets);
+
+        await tester.tap(find.text('Hourly Report').first);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
+        expect(find.text('Hour-by-Hour Sales Breakdown'), findsOneWidget);
+        expect(find.text('12:00 - 12:59'), findsOneWidget);
+        expect(find.text('Daily Totals'), findsOneWidget);
+
+        // 3. Switch to Receipt View instantly without extra API requests.
+        final reqCountBeforeToggle = requests.length;
+        await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ThermalReceiptPreview), findsOneWidget);
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsNothing);
+        expect(find.textContaining('HOURLY REPORT'), findsOneWidget);
+        expect(requests.length, reqCountBeforeToggle);
+
+        // 4. Switch back to Normal View instantly.
+        await tester.tap(find.byKey(const Key('reports_view_normal_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
+
+        // 5. Switch to Receipt View, verify nothing persisted, then reopen screen -> resets to Normal View.
+        await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ThermalReceiptPreview), findsOneWidget);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getKeys().where((k) => k.toLowerCase().contains('view')),
+          isEmpty,
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(body: Text('OTHER_SCREEN')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(body: ReportsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('reports_normal_view_scroll')), findsOneWidget);
+        expect(find.byType(ThermalReceiptPreview), findsNothing);
       },
     );
   });

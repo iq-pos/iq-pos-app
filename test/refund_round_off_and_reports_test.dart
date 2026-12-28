@@ -504,6 +504,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('reports_view_receipt_btn')));
+      await tester.pumpAndSettle();
+
       expect(find.textContaining('Service Charge'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Indian Tax'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Other Tax'), findsAtLeastNWidgets(1));

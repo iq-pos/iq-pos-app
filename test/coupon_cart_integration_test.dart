@@ -2437,6 +2437,103 @@ void main() {
         expect(find.textContaining('P40'), findsNothing);
       },
     );
+
+    testWidgets(
+      'Manage Coupons popup keeps manual code field, coupon list, and bottom action buttons visible within dialog bounds on 1280x720, 1024x600, and 390x480 viewports',
+      (tester) async {
+        final coupons = [
+          _couponJson(
+            id: 201,
+            name: 'Festival Ten',
+            code: 'FEST10',
+            couponType: 'Discount',
+            discountValue: 10.0,
+            minPurchaseAmount: 10.0,
+            minQuantity: 1,
+          ),
+          _couponJson(
+            id: 202,
+            name: 'Voucher Twenty',
+            code: 'VOUCH20',
+            couponType: 'Voucher',
+            discountValue: 20.0,
+            minPurchaseAmount: 10.0,
+            minQuantity: 1,
+          ),
+        ];
+
+        CouponService.instance.client = MockClient((request) async {
+          if (request.url.path.endsWith('/api/coupons/available')) {
+            return _json({'success': true, 'coupons': coupons});
+          }
+          return _json({'success': true});
+        });
+
+        final initial = [
+          AppliedCouponEntry(coupon: CouponModel.fromJson(coupons.first), quantity: 1),
+        ];
+
+        for (final size in const [
+          Size(1280, 720),
+          Size(1024, 600),
+          Size(390, 480),
+        ]) {
+          tester.view.devicePixelRatio = 1.0;
+          tester.view.physicalSize = size;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () => showApplyMultiCouponDialog(
+                      ctx,
+                      subtotal: 500.0,
+                      totalQuantity: 3,
+                      normalDiscountType: 'none',
+                      normalDiscountValue: 0.0,
+                      normalDiscountAmount: 0.0,
+                      taxPercentage: 5.0,
+                      initialCoupons: initial,
+                    ),
+                    child: const Text('Open Manage'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Open Manage'));
+          await _settle(tester);
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Manage Coupons (1)'), findsOneWidget);
+
+          final dialogRect = tester.getRect(find.byType(Dialog));
+          expect(dialogRect.bottom, lessThanOrEqualTo(size.height + 0.1));
+
+          for (final label in ['Clear All', 'Cancel', 'Done (1 Applied)']) {
+            final rect = tester.getRect(find.text(label));
+            expect(rect.top, greaterThanOrEqualTo(dialogRect.top - 0.1));
+            expect(rect.bottom, lessThanOrEqualTo(dialogRect.bottom + 0.1));
+            expect(rect.right, lessThanOrEqualTo(dialogRect.right + 0.1));
+          }
+
+          if (size.height >= 600) {
+            final codeRect = tester.getRect(find.byType(TextField));
+            expect(codeRect.bottom, lessThanOrEqualTo(dialogRect.bottom + 0.1));
+            final listRect = tester.getRect(find.byType(ListView));
+            expect(listRect.height, greaterThanOrEqualTo(150.0));
+            expect(listRect.bottom, lessThanOrEqualTo(dialogRect.bottom + 0.1));
+          }
+
+          await tester.tap(find.text('Cancel'));
+          await _settle(tester);
+        }
+
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      },
+    );
   });
 }
 
