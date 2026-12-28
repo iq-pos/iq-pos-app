@@ -27,16 +27,22 @@ class OrderReceiptDisplaySettings {
   final bool showUserRole;
   final bool showCustomerName;
   final bool showProductWithModifier;
+  final bool showProductTaxInSummary;
+  final bool productWiseTaxPrint;
 
   const OrderReceiptDisplaySettings({
     this.showUserName = false,
     this.showUserRole = false,
     this.showCustomerName = false,
     this.showProductWithModifier = false,
+    this.showProductTaxInSummary = false,
+    this.productWiseTaxPrint = false,
   });
 
   /// User Role can only appear alongside User Name.
   bool get effectiveShowUserRole => showUserName && showUserRole;
+  bool get effectiveShowProductTaxInSummary =>
+      showProductTaxInSummary || productWiseTaxPrint;
 }
 
 /// Local terminal configuration for thermal product labels (`30×50 mm` /
@@ -171,6 +177,10 @@ class SettingsService {
       'configured_receipt_show_customer_name';
   static const String prefReceiptShowProductWithModifierKey =
       'configured_receipt_show_product_with_modifier';
+  static const String prefReceiptShowProductTaxInSummaryKey =
+      'configured_receipt_show_product_tax_in_summary';
+  static const String prefReceiptProductWiseTaxPrintKey =
+      'configured_receipt_product_wise_tax_print';
 
   // ── Label Printing & Barcode Label Printing Configuration Keys (Local Only) ─
   static const String prefLabelShowModifiersKey =
@@ -229,6 +239,13 @@ class SettingsService {
       'configured_direct_close_ticket';
   static const String prefSyncedDirectCloseTicketKey =
       'synced_direct_close_ticket';
+  static const String prefAutoSwitchOnlineEnabledKey =
+      'offline_auto_switch_online_enabled';
+  static const String prefAutoSwitchOnlineIntervalSecondsKey =
+      'offline_auto_switch_online_interval_seconds';
+  static const int defaultAutoSwitchOnlineIntervalSeconds = 30;
+  static const int minAutoSwitchOnlineIntervalSeconds = 10;
+  static const int maxAutoSwitchOnlineIntervalSeconds = 300;
 
   int _cachedPointsValue = defaultPointsValue;
   double _cachedPointsMinOrderAmount = defaultPointsMinOrderAmount;
@@ -238,6 +255,9 @@ class SettingsService {
   bool _cachedSalesCommissionEnabled = false;
   int _cachedKdsSyncWindowMinutes = 15;
   bool _cachedDirectCloseTicket = true;
+  bool _cachedAutoSwitchOnlineEnabled = false;
+  int _cachedAutoSwitchOnlineIntervalSeconds =
+      defaultAutoSwitchOnlineIntervalSeconds;
   int get cachedPointsValue => _cachedPointsValue;
   double get cachedPointsMinOrderAmount => _cachedPointsMinOrderAmount;
   double get cachedPointsRedeemAmount => _cachedPointsRedeemAmount;
@@ -246,6 +266,9 @@ class SettingsService {
   bool get cachedSalesCommissionEnabled => _cachedSalesCommissionEnabled;
   int get cachedKdsSyncWindowMinutes => _cachedKdsSyncWindowMinutes;
   bool get cachedDirectCloseTicket => _cachedDirectCloseTicket;
+  bool get cachedAutoSwitchOnlineEnabled => _cachedAutoSwitchOnlineEnabled;
+  int get cachedAutoSwitchOnlineIntervalSeconds =>
+      _cachedAutoSwitchOnlineIntervalSeconds;
 
   // ── SQLite DB for local persistent settings ───────────────────────
   static Database? _sqliteDb;
@@ -548,7 +571,7 @@ class SettingsService {
     syncRevision.value++;
   }
 
-  /// Get tax percentage from local cache (default 5.0%) without hitting the network
+  /// Get tax percentage from local cache (default 0.0%) without hitting the network
   Future<double> getTaxPercentage() async {
     // 1. Try SQLite first
     final sqliteVal =
@@ -567,7 +590,7 @@ class SettingsService {
       if (tax != null) return tax;
     } catch (_) {}
 
-    return 5.0;
+    return 0.0;
   }
 
   /// Save configured tax percentage to SQLite, local cache, and backend MySQL
@@ -1231,6 +1254,92 @@ class SettingsService {
     return true;
   }
 
+  /// Gets whether automatic Offline -> Online mode switching is enabled (default false).
+  Future<bool> getAutoSwitchOnlineEnabled() async {
+    final sqliteVal = await _getSqliteValue(prefAutoSwitchOnlineEnabledKey);
+    if (sqliteVal != null) {
+      final parsed = sqliteVal.trim().toLowerCase() == 'true' ||
+          sqliteVal.trim() == '1';
+      _cachedAutoSwitchOnlineEnabled = parsed;
+      return parsed;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getBool(prefAutoSwitchOnlineEnabledKey);
+      if (val != null) {
+        _cachedAutoSwitchOnlineEnabled = val;
+        return val;
+      }
+    } catch (_) {}
+    _cachedAutoSwitchOnlineEnabled = false;
+    return false;
+  }
+
+  /// Persists whether automatic Offline -> Online mode switching is enabled locally.
+  Future<bool> setAutoSwitchOnlineEnabled(bool enabled) async {
+    _cachedAutoSwitchOnlineEnabled = enabled;
+    await _setSqliteValue(
+      prefAutoSwitchOnlineEnabledKey,
+      enabled ? 'true' : 'false',
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(prefAutoSwitchOnlineEnabledKey, enabled);
+    } catch (_) {}
+    return true;
+  }
+
+  /// Gets the automatic Offline -> Online health-check interval in seconds
+  /// (clamped to `10..300`, default `30`).
+  Future<int> getAutoSwitchOnlineIntervalSeconds() async {
+    final sqliteVal =
+        await _getSqliteValue(prefAutoSwitchOnlineIntervalSecondsKey);
+    if (sqliteVal != null) {
+      final parsed = int.tryParse(sqliteVal.trim());
+      if (parsed != null) {
+        final safe = parsed.clamp(
+          minAutoSwitchOnlineIntervalSeconds,
+          maxAutoSwitchOnlineIntervalSeconds,
+        );
+        _cachedAutoSwitchOnlineIntervalSeconds = safe;
+        return safe;
+      }
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getInt(prefAutoSwitchOnlineIntervalSecondsKey);
+      if (val != null) {
+        final safe = val.clamp(
+          minAutoSwitchOnlineIntervalSeconds,
+          maxAutoSwitchOnlineIntervalSeconds,
+        );
+        _cachedAutoSwitchOnlineIntervalSeconds = safe;
+        return safe;
+      }
+    } catch (_) {}
+    _cachedAutoSwitchOnlineIntervalSeconds =
+        defaultAutoSwitchOnlineIntervalSeconds;
+    return defaultAutoSwitchOnlineIntervalSeconds;
+  }
+
+  /// Persists the automatic Offline -> Online check interval in seconds locally.
+  Future<bool> setAutoSwitchOnlineIntervalSeconds(int seconds) async {
+    final safe = seconds.clamp(
+      minAutoSwitchOnlineIntervalSeconds,
+      maxAutoSwitchOnlineIntervalSeconds,
+    );
+    _cachedAutoSwitchOnlineIntervalSeconds = safe;
+    await _setSqliteValue(
+      prefAutoSwitchOnlineIntervalSecondsKey,
+      safe.toString(),
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(prefAutoSwitchOnlineIntervalSecondsKey, safe);
+    } catch (_) {}
+    return true;
+  }
+
   /// Gets whether completing a Dine-In order automatically closes its kitchen ticket (default true).
   Future<bool> getDirectCloseTicket() async {
     final val = await _getSyncedBoolFeature(
@@ -1496,12 +1605,34 @@ class SettingsService {
     return res['success'] == true;
   }
 
+  static const Set<String> _legacySmartOrderingHosts = {
+    'iq-smart-order.vercel.app',
+    'iq-smart-ordering.vercel.app',
+    'admin.iqpos.in',
+    'localhost',
+    '127.0.0.1',
+    '192.168.1.6',
+  };
+
+  /// Normalizes a Smart Ordering web base URL so empty, loopback, old Admin Panel,
+  /// or legacy `iq-smart-ordering.vercel.app` values resolve to [AppConstants.dynamicQrBaseUrl].
+  static String normalizeSmartOrderingBaseUrl(String? rawUrl) {
+    final trimmed = (rawUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    if (trimmed.isEmpty) return AppConstants.dynamicQrBaseUrl;
+    final uri = Uri.tryParse(trimmed);
+    final host = uri?.host.toLowerCase() ?? '';
+    if (host.isEmpty || _legacySmartOrderingHosts.contains(host)) {
+      return AppConstants.dynamicQrBaseUrl;
+    }
+    return trimmed;
+  }
+
   /// Get Smart Ordering base web URL from local data (SQLite/SharedPreferences)
   Future<String> getSmartOrderingBaseUrl() async {
     // 1. Try SQLite first
     final sqliteVal = await _getSqliteValue('smart_ordering_base_url');
     if (sqliteVal != null && sqliteVal.isNotEmpty) {
-      return sqliteVal;
+      return normalizeSmartOrderingBaseUrl(sqliteVal);
     }
 
     // 2. Try SharedPreferences
@@ -1509,7 +1640,7 @@ class SettingsService {
       final prefs = await SharedPreferences.getInstance();
       final val = prefs.getString('smart_ordering_base_url');
       if (val != null && val.isNotEmpty) {
-        return val;
+        return normalizeSmartOrderingBaseUrl(val);
       }
     } catch (_) {}
 
@@ -1517,17 +1648,8 @@ class SettingsService {
   }
 
   /// Resolves the Smart Ordering base URL used for Dynamic QR printing.
-  /// Returns static [AppConstants.dynamicQrBaseUrl] whenever unset or
-  /// pointing to a local loopback address (`localhost` / `127.0.0.1`).
   Future<String> getDynamicQrBaseUrl() async {
-    final configured = (await getSmartOrderingBaseUrl())
-        .trim()
-        .replaceAll(RegExp(r'/+$'), '');
-    final host = Uri.tryParse(configured)?.host.toLowerCase() ?? '';
-    if (configured.isEmpty || host == 'localhost' || host == '127.0.0.1') {
-      return AppConstants.dynamicQrBaseUrl;
-    }
-    return configured;
+    return normalizeSmartOrderingBaseUrl(await getSmartOrderingBaseUrl());
   }
 
   // ── Combined fetch from local data for Card 4 ───────────────────────────
@@ -1985,15 +2107,16 @@ class SettingsService {
     return '';
   }
 
-  /// Builds a complete Smart Ordering URL with dynamic business_id integration.
+  /// Builds a complete Smart Ordering URL with dynamic business_id (and optional location_id).
   static String buildSmartOrderingUrl({
-    String baseUrl = 'https://iq-smart-ordering.vercel.app',
+    String baseUrl = AppConstants.dynamicQrBaseUrl,
     String? mode,
     int? tableId,
     String? businessId,
+    int? locationId,
     String? token,
   }) {
-    final cleanBase = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final cleanBase = normalizeSmartOrderingBaseUrl(baseUrl);
     final params = <String>[];
     if (tableId != null) {
       params.add('tableId=$tableId');
@@ -2003,11 +2126,32 @@ class SettingsService {
     if (businessId != null && businessId.trim().isNotEmpty) {
       params.add('business_id=${Uri.encodeComponent(businessId.trim())}');
     }
+    if (locationId != null && locationId > 0) {
+      params.add('location_id=$locationId');
+    }
     if (token != null && token.trim().isNotEmpty) {
       params.add('token=${Uri.encodeComponent(token.trim())}');
     }
     final query = params.isNotEmpty ? '?${params.join('&')}' : '';
     return '$cleanBase/$query';
+  }
+
+  /// Builds the business/location-specific Delivery Partner website URL:
+  /// `https://smart-ordering.iqpos.in/delivery-partner/<business_id>/<location_id>`.
+  static String buildDeliveryPartnerUrl({
+    String baseUrl = AppConstants.dynamicQrBaseUrl,
+    required String businessId,
+    int? locationId,
+  }) {
+    final cleanBase = normalizeSmartOrderingBaseUrl(baseUrl);
+    final encodedBiz = Uri.encodeComponent(businessId.trim());
+    if (encodedBiz.isEmpty) {
+      return '$cleanBase/delivery-partner';
+    }
+    if (locationId != null && locationId > 0) {
+      return '$cleanBase/delivery-partner/$encodedBiz/$locationId';
+    }
+    return '$cleanBase/delivery-partner/$encodedBiz';
   }
 
   /// Fetch static table QR details from backend with dynamic business_id
@@ -2497,10 +2641,10 @@ class SettingsService {
 
           if (body['tax_percentage'] != null) {
             tax = double.tryParse(body['tax_percentage'].toString()) ??
-                AppConstants.parseDouble(body['tax_percentage'], 5.0);
+                AppConstants.parseDouble(body['tax_percentage'], 0.0);
           } else if (settingsObj != null) {
-            final taxStr = settingsObj['tax_percentage']?.toString() ?? '5.0';
-            tax = double.tryParse(taxStr) ?? 5.0;
+            final taxStr = settingsObj['tax_percentage']?.toString() ?? '0.0';
+            tax = double.tryParse(taxStr) ?? 0.0;
           }
 
           // Round-Off Configuration from sync endpoint
@@ -2693,8 +2837,8 @@ class SettingsService {
                 ? Map<String, dynamic>.from(body['settings'] as Map)
                 : <String, dynamic>{};
             settingsObj ??= s;
-            final taxStr = s['tax_percentage']?.toString() ?? '5.0';
-            tax = double.tryParse(taxStr) ?? 5.0;
+            final taxStr = s['tax_percentage']?.toString() ?? '0.0';
+            tax = double.tryParse(taxStr) ?? 0.0;
             final rawOt = body['order_type'] ??
                 body['qr_order_type'] ??
                 s['qr_order_type'];
@@ -3529,7 +3673,7 @@ class SettingsService {
 
   /// Returns the most recently synced tax percentage from local storage.
   ///
-  /// Falls back to 5.0 when no sync or tax save has ever been run.
+  /// Falls back to 0.0 when no sync or tax save has ever been run.
   Future<double> getLocalTax() async {
     final sqliteVal =
         await _getSqliteValue('synced_tax_percentage') ??
@@ -3542,9 +3686,9 @@ class SettingsService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getDouble(prefSyncedTaxKey) ??
           prefs.getDouble(prefTaxKey) ??
-          5.0;
+          0.0;
     } catch (_) {
-      return 5.0;
+      return 0.0;
     }
   }
 
@@ -3917,11 +4061,21 @@ class SettingsService {
       'receipt_show_product_with_modifier',
       prefReceiptShowProductWithModifierKey,
     );
+    final showProductTaxInSummary = await _readLocalBool(
+      'receipt_show_product_tax_in_summary',
+      prefReceiptShowProductTaxInSummaryKey,
+    );
+    final productWiseTaxPrint = await _readLocalBool(
+      'receipt_product_wise_tax_print',
+      prefReceiptProductWiseTaxPrintKey,
+    );
     return OrderReceiptDisplaySettings(
       showUserName: showUserName,
       showUserRole: showUserName && rawShowRole,
       showCustomerName: showCustomerName,
       showProductWithModifier: showProductWithModifier,
+      showProductTaxInSummary: showProductTaxInSummary,
+      productWiseTaxPrint: productWiseTaxPrint,
     );
   }
 
@@ -3931,6 +4085,8 @@ class SettingsService {
     required bool showUserRole,
     required bool showCustomerName,
     bool? showProductWithModifier,
+    bool? showProductTaxInSummary,
+    bool? productWiseTaxPrint,
   }) async {
     final effectiveRole = showUserName && showUserRole;
     SharedPreferences? prefs;
@@ -3962,6 +4118,22 @@ class SettingsService {
         'receipt_show_product_with_modifier',
         prefReceiptShowProductWithModifierKey,
         showProductWithModifier,
+      );
+    }
+    if (showProductTaxInSummary != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_show_product_tax_in_summary',
+        prefReceiptShowProductTaxInSummaryKey,
+        showProductTaxInSummary,
+      );
+    }
+    if (productWiseTaxPrint != null) {
+      await _writeLocalBool(
+        prefs,
+        'receipt_product_wise_tax_print',
+        prefReceiptProductWiseTaxPrintKey,
+        productWiseTaxPrint,
       );
     }
     syncRevision.value++;

@@ -1832,6 +1832,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             'discount': _dailySummary!['discount'],
             'coupons': _dailySummary!['coupons'],
             'gst': _dailySummary!['gst'],
+            'product_based_tax': _dailySummary!['product_based_tax'],
             'tax_breakdown': _dailySummary!['tax_breakdown'],
             'credits': _dailySummary!['credits'] ?? _dailySummary!['total_credits_sales'],
             'points': _dailySummary!['points'] ?? _dailySummary!['total_points_sales'],
@@ -3288,6 +3289,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             'discount': sum['discount'],
             'coupons': sum['coupons'],
             'gst': sum['gst'],
+            'product_based_tax': sum['product_based_tax'],
             'tax_breakdown': sum['tax_breakdown'],
             'credits': sum['credits'] ?? sum['total_credits_sales'],
             'points': sum['points'] ?? sum['total_points_sales'],
@@ -3976,6 +3978,7 @@ class _SalesRevenueTotals {
   final double grossSales;
   final double discount;
   final double gst;
+  final double productBasedTax;
   final List<Map<String, dynamic>> discountItems;
   final List<Map<String, dynamic>> promoItems;
   final List<Map<String, dynamic>> voucherItems;
@@ -3995,6 +3998,7 @@ class _SalesRevenueTotals {
     required this.grossSales,
     required this.discount,
     required this.gst,
+    this.productBasedTax = 0.0,
     required this.discountItems,
     required this.promoItems,
     required this.voucherItems,
@@ -4025,6 +4029,18 @@ class _SalesRevenueTotals {
     final revGst = rev.containsKey('gst')
         ? AppConstants.parseDouble(rev['gst'])
         : AppConstants.parseDouble(sum['gst']);
+    final revProductBasedTax = rev.containsKey('product_based_tax')
+        ? AppConstants.parseDouble(rev['product_based_tax'])
+        : (sum.containsKey('product_based_tax')
+            ? AppConstants.parseDouble(sum['product_based_tax'])
+            : OrderTaxBreakdownItem.parseList(
+                (rev['tax_breakdown'] is List &&
+                        (rev['tax_breakdown'] as List).isNotEmpty)
+                    ? rev['tax_breakdown']
+                    : sum['tax_breakdown'],
+              )
+                .where((t) => t.taxSource == 'product_wise')
+                .fold<double>(0.0, (s, t) => s + t.taxAmount));
 
     final rawCb = rev['coupon_breakdown'] ?? sum['coupon_breakdown'];
     final cb = rawCb is Map
@@ -4118,6 +4134,7 @@ class _SalesRevenueTotals {
       grossSales: revGrossSales,
       discount: revDiscount,
       gst: revGst,
+      productBasedTax: revProductBasedTax,
       discountItems: discountItems,
       promoItems: promoItems,
       voucherItems: voucherItems,
@@ -4172,6 +4189,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
     final revGrossSales = totals.grossSales;
     final revDiscount = totals.discount;
     final revGst = totals.gst;
+    final revProductBasedTax = totals.productBasedTax;
     final discountItems = totals.discountItems;
     final promoItems = totals.promoItems;
     final voucherItems = totals.voucherItems;
@@ -4492,6 +4510,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                 buildKeyValueRow('GST', revGst),
                 // Multi-tax sub-rows
                 ..._buildTaxBreakdownSubRows(rev, buildKeyValueRow),
+                buildKeyValueRow('Product Based Tax', revProductBasedTax),
                 buildKeyValueRow('NET SALES', revNetSales, bold: true, highlight: true),
                 buildKeyValueRow('TOTAL COLLECTION', revTotalCollection, bold: true, highlight: true),
               ],

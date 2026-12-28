@@ -373,7 +373,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Analytics Dashboard',
+                'Analytics Overview',
                 style: GoogleFonts.inter(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,

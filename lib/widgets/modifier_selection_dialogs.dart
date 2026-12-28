@@ -56,12 +56,20 @@ List<Map<String, dynamic>>? buildOrderItemModifiersPayload({
   required bool isCombo,
   required List<SelectedModifierEntry> modifierEntries,
   required List<ProductModifierModel> selectedModifiers,
+  List<ProductModifierModel>? originalLegacyModifiers,
 }) {
   if (isCombo) return null;
   if (modifierEntries.isNotEmpty) {
     return modifierEntries.map((m) => m.toOrderJson()).toList();
   }
   if (selectedModifiers.isEmpty) return null;
+
+  final origByName = <String, double>{};
+  if (originalLegacyModifiers != null) {
+    for (final om in originalLegacyModifiers) {
+      origByName.putIfAbsent(om.name, () => om.price);
+    }
+  }
 
   final counts = <String, ({ProductModifierModel mod, int qty})>{};
   for (final m in selectedModifiers) {
@@ -70,10 +78,15 @@ List<Map<String, dynamic>>? buildOrderItemModifiersPayload({
   }
   return counts.values.map((e) {
     final modId = e.mod.id;
+    final origPrice = origByName[e.mod.name];
     return {
       if (modId != null && modId > 0) 'modifier_id': modId,
       'modifier_name': e.mod.name,
       'unit_price': e.mod.price,
+      if (origPrice != null) ...{
+        'original_unit_price': origPrice,
+        'override_unit_price': e.mod.price,
+      },
       'quantity': e.qty,
     };
   }).toList();

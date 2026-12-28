@@ -56,6 +56,8 @@ class ReceiptItem {
   final List<ReceiptSubItem> selectedModifiers;
   final List<String> rawSubLines;
   final String? notes;
+  final double productTaxAmount;
+  final bool hasProductBasedTax;
 
   bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
@@ -73,7 +75,11 @@ class ReceiptItem {
     this.selectedModifiers = const [],
     this.rawSubLines = const [],
     this.notes,
+    this.productTaxAmount = 0.0,
+    this.hasProductBasedTax = false,
   });
+
+  bool get shouldShowProductTax => hasProductBasedTax && productTaxAmount > 0;
 
   ReceiptItem copyWith({
     int? cartItemId,
@@ -89,6 +95,8 @@ class ReceiptItem {
     List<ReceiptSubItem>? selectedModifiers,
     List<String>? rawSubLines,
     String? notes,
+    double? productTaxAmount,
+    bool? hasProductBasedTax,
   }) {
     return ReceiptItem(
       cartItemId: cartItemId ?? this.cartItemId,
@@ -104,6 +112,8 @@ class ReceiptItem {
       selectedModifiers: selectedModifiers ?? this.selectedModifiers,
       rawSubLines: rawSubLines ?? this.rawSubLines,
       notes: notes ?? this.notes,
+      productTaxAmount: productTaxAmount ?? this.productTaxAmount,
+      hasProductBasedTax: hasProductBasedTax ?? this.hasProductBasedTax,
     );
   }
 
@@ -197,47 +207,9 @@ class ReceiptItem {
       }
     }
 
-    for (var i = 1; i < lines.length; i++) {
-      final preserved = lines[i].trimRight();
-      final trimmed = preserved.trim();
-      if (trimmed.isEmpty) continue;
-      subLines.add(preserved);
-
-      if (hasStructuredCombos) continue;
-
-      if (trimmed.startsWith('>')) {
-        combos.add(ReceiptSubItem(
-          id: combos.length,
-          name: trimmed.substring(1).trim(),
-        ));
-        comboModBuffers.add(<ReceiptSubItem>[]);
-      } else {
-        final cleaned = (trimmed.startsWith('•') || trimmed.startsWith('*'))
-            ? trimmed.substring(1).trim()
-            : trimmed;
-        if (preserved.startsWith('  ') && comboModBuffers.isNotEmpty) {
-          final target = comboModBuffers.last;
-          target.add(ReceiptSubItem(id: target.length, name: cleaned));
-        } else {
-          modifiers.add(ReceiptSubItem(id: modifiers.length, name: cleaned));
-        }
-      }
-    }
-
-    if (!hasStructuredCombos && comboModBuffers.isNotEmpty) {
-      for (var i = 0; i < combos.length && i < comboModBuffers.length; i++) {
-        if (comboModBuffers[i].isNotEmpty) {
-          combos[i] = ReceiptSubItem(
-            id: combos[i].id,
-            name: combos[i].name,
-            modifiers: comboModBuffers[i],
-          );
-        }
-      }
-    }
-
     final rawMods = raw['modifiers'];
-    if (combos.isEmpty && modifiers.isEmpty && rawMods is List) {
+    final structuredNormalMods = <ReceiptSubItem>[];
+    if (!hasStructuredCombos && rawMods is List) {
       for (final m in rawMods) {
         if (m is! Map) continue;
         if (m['included_product_id'] != null) continue;
@@ -247,9 +219,9 @@ class ReceiptItem {
           m['unit_price'] ?? m['price'],
         );
         if (label.isNotEmpty) {
-          modifiers.add(
+          structuredNormalMods.add(
             ReceiptSubItem(
-              id: modifiers.length,
+              id: structuredNormalMods.length,
               name: label,
               price: unitPrice * qty,
               quantity: qty < 1 ? 1 : qty,
@@ -258,16 +230,56 @@ class ReceiptItem {
         }
       }
     }
+    final hasStructuredNormalMods = structuredNormalMods.isNotEmpty;
 
-    if (subLines.isEmpty) {
+    if (hasStructuredCombos) {
       for (final ci in combos) {
         subLines.add('> ${ci.name}');
         for (final m in ci.modifiers) {
           subLines.add('  • ${m.name}');
         }
       }
+    } else if (hasStructuredNormalMods) {
+      modifiers.addAll(structuredNormalMods);
       for (final m in modifiers) {
         subLines.add('• ${m.name}');
+      }
+    } else {
+      for (var i = 1; i < lines.length; i++) {
+        final preserved = lines[i].trimRight();
+        final trimmed = preserved.trim();
+        if (trimmed.isEmpty) continue;
+        subLines.add(preserved);
+
+        if (trimmed.startsWith('>')) {
+          combos.add(ReceiptSubItem(
+            id: combos.length,
+            name: trimmed.substring(1).trim(),
+          ));
+          comboModBuffers.add(<ReceiptSubItem>[]);
+        } else {
+          final cleaned = (trimmed.startsWith('•') || trimmed.startsWith('*'))
+              ? trimmed.substring(1).trim()
+              : trimmed;
+          if (preserved.startsWith('  ') && comboModBuffers.isNotEmpty) {
+            final target = comboModBuffers.last;
+            target.add(ReceiptSubItem(id: target.length, name: cleaned));
+          } else {
+            modifiers.add(ReceiptSubItem(id: modifiers.length, name: cleaned));
+          }
+        }
+      }
+
+      if (comboModBuffers.isNotEmpty) {
+        for (var i = 0; i < combos.length && i < comboModBuffers.length; i++) {
+          if (comboModBuffers[i].isNotEmpty) {
+            combos[i] = ReceiptSubItem(
+              id: combos[i].id,
+              name: combos[i].name,
+              modifiers: comboModBuffers[i],
+            );
+          }
+        }
       }
     }
 
@@ -323,6 +335,17 @@ class ReceiptItem {
     final rawNotes = raw['notes']?.toString().trim();
     final itemNotes = (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null;
 
+    final parsedItemTax = ItemTaxBreakdown.tryParse(raw['tax_breakdown']);
+    final bool hasProdTax = parsedItemTax != null
+        ? (parsedItemTax.source == 'product_wise' &&
+            parsedItemTax.productTaxEnabled &&
+            parsedItemTax.totalTaxAmount > 0)
+        : (raw['has_product_based_tax'] == true &&
+            AppConstants.parseDouble(raw['product_tax_amount']) > 0);
+    final double prodTaxAmt = parsedItemTax != null && hasProdTax
+        ? parsedItemTax.totalTaxAmount
+        : (hasProdTax ? AppConstants.parseDouble(raw['product_tax_amount']) : 0.0);
+
     return ReceiptItem(
       cartItemId: AppConstants.parseInt(raw['id'], index),
       productId: productId,
@@ -336,6 +359,8 @@ class ReceiptItem {
       selectedModifiers: parsed.modifiers,
       rawSubLines: parsed.subLines,
       notes: itemNotes,
+      productTaxAmount: prodTaxAmt,
+      hasProductBasedTax: hasProdTax,
     );
   }
 }
@@ -591,6 +616,64 @@ class ReceiptOrder {
     this.couponAfterGstDiscountOverride,
   });
 
+  /// Returns a copy with updated loyalty points values (used when the async
+  /// points settings read finishes after the receipt preview is already open).
+  ReceiptOrder copyWithPoints({
+    int? pointsEarned,
+    int? pointsRedeemed,
+  }) {
+    return ReceiptOrder(
+      orderNumber: orderNumber,
+      status: status,
+      subtotal: subtotal,
+      discount: discount,
+      taxAmount: taxAmount,
+      taxPercentage: taxPercentage,
+      total: total,
+      originalAmount: originalAmount,
+      roundOffAmount: roundOffAmount,
+      payableAmount: payableAmount,
+      roundOffType: roundOffType,
+      roundOffEnabled: roundOffEnabled,
+      roundOffValue: roundOffValue,
+      remainingSummaryData: remainingSummaryData,
+      totalRefundedAmount: totalRefundedAmount,
+      refundedSubtotal: refundedSubtotal,
+      refundedDiscountAmount: refundedDiscountAmount,
+      refundedCouponAmount: refundedCouponAmount,
+      refundedTaxAmount: refundedTaxAmount,
+      refundStatus: refundStatus,
+      createdAt: createdAt,
+      taxBreakdown: taxBreakdown,
+      remainingTaxBreakdown: remainingTaxBreakdown,
+      refundedTaxBreakdown: refundedTaxBreakdown,
+      orderType: orderType,
+      tableName: tableName,
+      pax: pax,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      deliveryAddress: deliveryAddress,
+      deliveryPartnerName: deliveryPartnerName,
+      deliveryPartnerPhone: deliveryPartnerPhone,
+      deliveryFee: deliveryFee,
+      terminalName: terminalName,
+      paymentMethod: paymentMethod,
+      splitPayments: splitPayments,
+      pointsEarned: pointsEarned ?? this.pointsEarned,
+      pointsRedeemed: pointsRedeemed ?? this.pointsRedeemed,
+      refundDestinationTotals: refundDestinationTotals,
+      couponName: couponName,
+      couponCode: couponCode,
+      couponType: couponType,
+      couponDiscount: couponDiscount,
+      couponDeductionMode: couponDeductionMode,
+      couponAppliedAt: couponAppliedAt,
+      coupons: coupons,
+      couponBeforeGstDiscountOverride: couponBeforeGstDiscountOverride,
+      couponAfterGstDiscountOverride: couponAfterGstDiscountOverride,
+    );
+  }
+
   bool get isSplitPayment =>
       paymentMethod?.trim().toLowerCase() == 'split' ||
       (splitPayments != null && splitPayments!.length > 1);
@@ -683,6 +766,85 @@ class ReceiptOrder {
 
   bool get hasProductWiseTax =>
       taxBreakdown.any((t) => t.taxSource == 'product_wise');
+
+  double computeProductBasedTaxTotal([List<ReceiptItem>? fallbackItems]) {
+    final fromTb = taxBreakdown
+        .where((t) => t.taxSource == 'product_wise')
+        .fold<double>(0.0, (sum, t) => sum + t.taxAmount);
+    if (fromTb > 0) return RefundCalculator.round2(fromTb);
+    if (fallbackItems != null && fallbackItems.isNotEmpty) {
+      return RefundCalculator.round2(
+        fallbackItems
+            .where((it) => it.shouldShowProductTax)
+            .fold<double>(0.0, (sum, it) => sum + it.productTaxAmount),
+      );
+    }
+    return 0.0;
+  }
+
+  List<({String label, double amount})> summaryTaxDisplayRows({
+    bool consolidateProductTax = false,
+    String fallbackTaxLabel = 'Tax',
+    List<ReceiptItem>? fallbackItems,
+  }) {
+    final prodTax = computeProductBasedTaxTotal(fallbackItems);
+    if (consolidateProductTax && prodTax > 0) {
+      final rows = <({String label, double amount})>[];
+      final nonProduct =
+          taxBreakdown.where((t) => t.taxSource != 'product_wise').toList();
+      if (nonProduct.isNotEmpty) {
+        for (final t in nonProduct) {
+          rows.add((label: t.displayLabel, amount: t.taxAmount));
+        }
+      } else {
+        final nonProdFallback = RefundCalculator.round2(
+          ((taxAmount ?? 0) - prodTax).clamp(0.0, double.infinity),
+        );
+        if (nonProdFallback > 0.009) {
+          rows.add((label: fallbackTaxLabel, amount: nonProdFallback));
+        }
+      }
+      rows.add((label: 'Product Based Tax', amount: prodTax));
+      return rows;
+    }
+
+    final totalTax = taxAmount ?? 0;
+    if (totalTax <= 0 && !hasProductWiseTax) return const [];
+    if (hasDetailedTaxBreakdown) {
+      return taxBreakdown
+          .map((t) => (label: t.displayLabel, amount: t.taxAmount))
+          .toList();
+    }
+    return [(label: fallbackTaxLabel, amount: totalTax)];
+  }
+
+  List<({String label, double amount})> remainingSummaryTaxDisplayRows({
+    bool consolidateProductTax = false,
+    String fallbackTaxLabel = 'Rem. Tax',
+  }) {
+    final remList = effectiveRemainingTaxBreakdown;
+    final remProdTax = RefundCalculator.round2(
+      remList
+          .where((t) => t.taxSource == 'product_wise')
+          .fold<double>(0.0, (sum, t) => sum + t.taxAmount),
+    );
+    if (consolidateProductTax && remProdTax > 0) {
+      final rows = <({String label, double amount})>[];
+      final nonProd = remList.where((t) => t.taxSource != 'product_wise');
+      for (final t in nonProd) {
+        rows.add((label: 'Rem. ${t.displayLabel}', amount: t.taxAmount));
+      }
+      rows.add((label: 'Rem. Product Based Tax', amount: remProdTax));
+      return rows;
+    }
+    if ((taxAmount ?? 0) <= 0 && !hasProductWiseTax) return const [];
+    if (hasDetailedTaxBreakdown) {
+      return remList
+          .map((t) => (label: 'Rem. ${t.displayLabel}', amount: t.taxAmount))
+          .toList();
+    }
+    return [(label: fallbackTaxLabel, amount: remainingSummary.taxAmount)];
+  }
 
   bool get hasDetailedTaxBreakdown =>
       taxBreakdown.length > 1 ||
@@ -1080,6 +1242,8 @@ class ReceiptData {
   final bool? showCustomerDetailsOnReceipt;
   final String? receiptUserName;
   final String? receiptUserRole;
+  final bool? showProductTaxInSummary;
+  final bool? productWiseTaxPrint;
 
   const ReceiptData({
     this.businessName,
@@ -1101,7 +1265,12 @@ class ReceiptData {
     this.showCustomerDetailsOnReceipt,
     this.receiptUserName,
     this.receiptUserRole,
+    this.showProductTaxInSummary,
+    this.productWiseTaxPrint,
   });
+
+  bool get effectiveShowProductTaxInSummary =>
+      (showProductTaxInSummary ?? false) || (productWiseTaxPrint ?? false);
 
   ReceiptData copyWith({
     String? businessName,
@@ -1123,6 +1292,8 @@ class ReceiptData {
     bool? showCustomerDetailsOnReceipt,
     String? receiptUserName,
     String? receiptUserRole,
+    bool? showProductTaxInSummary,
+    bool? productWiseTaxPrint,
   }) {
     return ReceiptData(
       businessName: businessName ?? this.businessName,
@@ -1147,6 +1318,9 @@ class ReceiptData {
           showCustomerDetailsOnReceipt ?? this.showCustomerDetailsOnReceipt,
       receiptUserName: receiptUserName ?? this.receiptUserName,
       receiptUserRole: receiptUserRole ?? this.receiptUserRole,
+      showProductTaxInSummary:
+          showProductTaxInSummary ?? this.showProductTaxInSummary,
+      productWiseTaxPrint: productWiseTaxPrint ?? this.productWiseTaxPrint,
     );
   }
 
@@ -1197,6 +1371,16 @@ class ReceiptData {
           : round2(unitTotal * clampedRef);
       final activeTotal =
           activeQty == 0 ? 0.0 : round2(item.lineTotal - refundedTotal);
+      final refundedProdTax = item.shouldShowProductTax
+          ? (activeQty == 0
+              ? round2(item.productTaxAmount)
+              : round2((item.productTaxAmount / item.quantity) * clampedRef))
+          : 0.0;
+      final activeProdTax = item.shouldShowProductTax
+          ? (activeQty == 0
+              ? 0.0
+              : round2(item.productTaxAmount - refundedProdTax))
+          : 0.0;
 
       if (activeQty > 0) {
         activeItems.add(
@@ -1205,6 +1389,7 @@ class ReceiptData {
             lineTotal: activeTotal,
             refundedQuantity: 0,
             isRefunded: false,
+            productTaxAmount: activeProdTax,
           ),
         );
       }
@@ -1215,6 +1400,7 @@ class ReceiptData {
           lineTotal: refundedTotal,
           refundedQuantity: clampedRef,
           isRefunded: true,
+          productTaxAmount: refundedProdTax,
         ),
       );
     }

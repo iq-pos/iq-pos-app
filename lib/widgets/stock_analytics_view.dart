@@ -43,28 +43,34 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
     final items = widget.stockItems ?? StockStore.instance.buildCatalogItems(products);
 
     String itemStatus(StockCatalogItem item) {
-      if (!item.trackStock) return 'Untrackable';
+      final isManuallyOutOfStock =
+          item.isManuallyOutOfStock || item.stockStatus == 'OutOfStock';
+      if (!item.trackStock) {
+        return isManuallyOutOfStock ? 'Out of Stock' : 'Untrackable';
+      }
       final stock = item.stock ?? 0;
-      if (!item.hasStockRecord || stock <= 0) return 'Out of Stock';
+      if (isManuallyOutOfStock || !item.hasStockRecord || stock <= 0) {
+        return 'Out of Stock';
+      }
       if (stock <= _lowStockLimit) return 'Low Stock';
       return 'In Stock';
     }
 
     // 1. Separate trackable (finite stock) vs untrackable (infinite stock)
     final trackedItems = items.where((i) => i.trackStock).toList();
-    final untrackedItems = items.where((i) => !i.trackStock).toList();
 
     final trackedCount = trackedItems.length;
-    final untrackedCount = untrackedItems.length;
+    final untrackedCount = items.where((i) => itemStatus(i) == 'Untrackable').length;
 
-    // Normal stock status calculations MUST ONLY use tracked entries
-    final inStockCount = trackedItems.where((i) => itemStatus(i) == 'In Stock').length;
-    final lowStockCount = trackedItems.where((i) => itemStatus(i) == 'Low Stock').length;
-    final outStockCount = trackedItems.where((i) => itemStatus(i) == 'Out of Stock').length;
+    // Include Availability=OutOfStock items (tracked or untracked) in Out of Stock counts
+    final inStockCount = items.where((i) => itemStatus(i) == 'In Stock').length;
+    final lowStockCount = items.where((i) => itemStatus(i) == 'Low Stock').length;
+    final outStockCount = items.where((i) => itemStatus(i) == 'Out of Stock').length;
+    final statusTotal = inStockCount + lowStockCount + outStockCount;
 
-    final inStockPct = trackedCount > 0 ? ((inStockCount / trackedCount) * 100).round() : 0;
-    final lowStockPct = trackedCount > 0 ? ((lowStockCount / trackedCount) * 100).round() : 0;
-    final outStockPct = trackedCount > 0 ? ((outStockCount / trackedCount) * 100).round() : 0;
+    final inStockPct = statusTotal > 0 ? ((inStockCount / statusTotal) * 100).round() : 0;
+    final lowStockPct = statusTotal > 0 ? ((lowStockCount / statusTotal) * 100).round() : 0;
+    final outStockPct = statusTotal > 0 ? ((outStockCount / statusTotal) * 100).round() : 0;
 
     // Dynamic stock units summation (calculated dynamically ONLY for tracked entries)
     int totalUnits = 0;
@@ -85,11 +91,19 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
       ..sort((a, b) => (b.stock ?? 0).compareTo(a.stock ?? 0));
     final maxStock = highStockList.isNotEmpty ? math.max(1, highStockList.first.stock ?? 1) : 1;
 
-    // Low Stock Alerts (tracked entries with stock <= 10, sorted ascending)
-    final lowStockAlerts = trackedItems
-        .where((i) => (i.stock ?? 0) <= _lowStockLimit)
+    // Low Stock & Out of Stock Alerts (includes Availability=OutOfStock items)
+    final lowStockAlerts = items
+        .where((i) {
+          final st = itemStatus(i);
+          return st == 'Out of Stock' || st == 'Low Stock';
+        })
         .toList()
-      ..sort((a, b) => (a.stock ?? 0).compareTo(b.stock ?? 0));
+      ..sort((a, b) {
+        final aOut = itemStatus(a) == 'Out of Stock' ? 0 : 1;
+        final bOut = itemStatus(b) == 'Out of Stock' ? 0 : 1;
+        if (aOut != bOut) return aOut.compareTo(bOut);
+        return (a.stock ?? 0).compareTo(b.stock ?? 0);
+      });
 
     // Active & Inactive Products
     final activeProducts = products.where((p) => p.status.toLowerCase() == 'active').toList();
@@ -1112,7 +1126,7 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                             Expanded(
                               flex: 3,
                               child: Text(
-                                '${item.stock ?? 0}',
+                                item.trackStock ? '${item.stock ?? 0}' : '∞',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 15,
@@ -1124,27 +1138,40 @@ class _StockAnalyticsViewState extends State<StockAnalyticsView> {
                             // Status Badge
                             Expanded(
                               flex: 3,
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: (item.stock ?? 0) == 0
-                                        ? const Color(0xFFFFE0E9)
-                                        : const Color(0xFFFFF0C5),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text(
-                                    (item.stock ?? 0) == 0 ? 'Out of Stock' : 'Low Stock',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: (item.stock ?? 0) == 0
-                                          ? const Color(0xFFE00036)
-                                          : const Color(0xFFDC6800),
+                              child: Builder(
+                                builder: (_) {
+                                  final isOut =
+                                      item.isManuallyOutOfStock ||
+                                      item.stockStatus == 'OutOfStock' ||
+                                      (item.trackStock &&
+                                          (!item.hasStockRecord ||
+                                              (item.stock ?? 0) <= 0));
+                                  return Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isOut
+                                            ? const Color(0xFFFFE0E9)
+                                            : const Color(0xFFFFF0C5),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Text(
+                                        isOut ? 'Out of Stock' : 'Low Stock',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: isOut
+                                              ? const Color(0xFFE00036)
+                                              : const Color(0xFFDC6800),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                               ),
                             ),
                           ],

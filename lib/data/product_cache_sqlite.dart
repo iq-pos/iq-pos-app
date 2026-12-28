@@ -912,64 +912,90 @@ class SqliteProductCache implements ProductCache {
   @override
   Future<bool> retainOnly(String businessId, {int? locationId}) async {
     if (businessId.trim().isEmpty) return false;
-    final locId = _effectiveLocationId(locationId);
+    final explicitOrActiveLocId = (locationId != null && locationId >= 0)
+        ? locationId
+        : LocationService.instance.currentLocationId;
+    final filterByLoc =
+        explicitOrActiveLocId != null && explicitOrActiveLocId > 0;
     await open();
     final db = _db;
-    if (db == null) return _fallback.retainOnly(businessId, locationId: locId);
+    if (db == null) {
+      return _fallback.retainOnly(
+        businessId,
+        locationId: explicitOrActiveLocId,
+      );
+    }
 
     try {
       var dropped = false;
+      final whereClause = filterByLoc
+          ? 'business_id != ? OR location_id != ?'
+          : 'business_id != ?';
+      final whereArgs = filterByLoc
+          ? <Object?>[businessId, explicitOrActiveLocId]
+          : <Object?>[businessId];
       await db.transaction((txn) async {
         final removed = await txn.delete(
           'products',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         final removedCats = await txn.delete(
           'categories',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'modifiers',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'modifier_sets',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'modifier_set_products',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'modifier_set_modifiers',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'stocks',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'product_variations',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
         await txn.delete(
           'product_variation_attributes',
-          where: 'business_id != ? OR location_id != ?',
-          whereArgs: [businessId, locId],
+          where: whereClause,
+          whereArgs: whereArgs,
         );
-        await txn.delete(
-          'sync_meta',
-          where: 'key LIKE ? AND key != ?',
-          whereArgs: ['synced_at:%', _syncedAtKey(businessId, locId)],
-        );
+        if (filterByLoc) {
+          await txn.delete(
+            'sync_meta',
+            where: 'key LIKE ? AND key != ?',
+            whereArgs: [
+              'synced_at:%',
+              _syncedAtKey(businessId, explicitOrActiveLocId),
+            ],
+          );
+        } else {
+          await txn.delete(
+            'sync_meta',
+            where: 'key LIKE ? AND key NOT LIKE ?',
+            whereArgs: ['synced_at:%', 'synced_at:${businessId.trim()}:%'],
+          );
+        }
 
         dropped = removed > 0 || removedCats > 0;
         if (removed > 0) {
@@ -979,7 +1005,10 @@ class SqliteProductCache implements ProductCache {
           );
         }
       });
-      await _fallback.retainOnly(businessId, locationId: locId);
+      await _fallback.retainOnly(
+        businessId,
+        locationId: explicitOrActiveLocId,
+      );
       return dropped;
     } catch (error) {
       debugPrint('Product cache scope-to-location failed: $error');

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/location_model.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'terminal_service.dart';
 
@@ -71,16 +73,45 @@ class LocationService {
   bool get hasLocation => currentLocationId != null && currentLocationId! > 0;
 
   /// Persists the committed operational [location] locally in memory and
-  /// SharedPreferences. Called atomically when a terminal is confirmed.
+  /// SharedPreferences (including the permanent offline fallback key).
+  /// Called atomically when a terminal is confirmed.
   Future<void> saveLocation(LocationModel location) async {
     _current = location;
     currentNotifier.value = location;
+    final encoded = location.toJsonString();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(AppConstants.prefLocationId, location.id);
-    await prefs.setString(AppConstants.prefLocation, location.toJsonString());
+    await prefs.setString(AppConstants.prefLocation, encoded);
+    await prefs.setString(AppConstants.prefSavedLocation, encoded);
+  }
+
+  /// Loads the permanently saved location metadata (active key first, then
+  /// persistent offline key), optionally filtered by [businessId].
+  Future<LocationModel?> loadSavedLocation({String? businessId}) async {
+    final targetBiz = businessId?.trim() ?? '';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in [
+        AppConstants.prefLocation,
+        AppConstants.prefSavedLocation,
+      ]) {
+        final rawJson = prefs.getString(key);
+        if (rawJson == null || rawJson.isEmpty) continue;
+        final parsed = LocationModel.fromJsonString(rawJson);
+        if (parsed.id <= 0) continue;
+        if (targetBiz.isNotEmpty &&
+            parsed.businessId.trim().isNotEmpty &&
+            parsed.businessId.trim() != targetBiz) {
+          continue;
+        }
+        return parsed;
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// Restores the saved branch from SharedPreferences into memory.
+  /// In Offline Mode, falls back to the permanently persisted location binding.
   Future<LocationModel?> loadStoredLocation() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -104,6 +135,20 @@ class LocationService {
         currentNotifier.value = _current;
         return _current;
       }
+      if (AppModeController.instance.isOfflineMode) {
+        final bizId = await AuthService.instance.getBusinessId();
+        final saved = await loadSavedLocation(businessId: bizId);
+        if (saved != null) {
+          _current = saved;
+          currentNotifier.value = saved;
+          await prefs.setInt(AppConstants.prefLocationId, saved.id);
+          await prefs.setString(
+            AppConstants.prefLocation,
+            saved.toJsonString(),
+          );
+          return _current;
+        }
+      }
     } catch (_) {
       await clearLocation();
     }
@@ -114,12 +159,17 @@ class LocationService {
 
   /// Clears committed branch selection (does NOT remove [prefLastCachedLocationKey]
   /// so subsequent branch switches still know whether local caches must purge).
-  Future<void> clearLocation() async {
+  /// Permanent offline metadata (`prefSavedLocation`) is retained unless
+  /// [clearPersistent] is explicitly true.
+  Future<void> clearLocation({bool clearPersistent = false}) async {
     _current = null;
     currentNotifier.value = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConstants.prefLocationId);
     await prefs.remove(AppConstants.prefLocation);
+    if (clearPersistent) {
+      await prefs.remove(AppConstants.prefSavedLocation);
+    }
   }
 
   /// Picks the default active location from [locations] using backend order
@@ -156,12 +206,29 @@ class LocationService {
     String? businessId,
     bool includeInactive = false,
     Duration timeout = const Duration(seconds: 12),
+    bool bypassOfflineGuard = false,
   }) async {
     final storedUser = await AuthService.instance.getStoredUser();
     final fallbackAllowed = storedUser?.allowedLocations
             .where((l) => includeInactive || l.isActive)
             .toList() ??
         const <LocationModel>[];
+
+    if (!bypassOfflineGuard && AppModeController.instance.isOfflineMode) {
+      final saved = await loadSavedLocation(
+        businessId: businessId ?? storedUser?.businessId,
+      );
+      final offlineLocs = <LocationModel>[
+        ...fallbackAllowed,
+        if (saved != null && fallbackAllowed.every((l) => l.id != saved.id))
+          saved,
+      ];
+      return LocationFetchResult(
+        success: true,
+        supported: offlineLocs.isNotEmpty,
+        locations: offlineLocs,
+      );
+    }
 
     try {
       final token = await AuthService.instance.getToken();
@@ -269,6 +336,80 @@ class LocationService {
         isNetworkError: true,
         locations: fallback,
         message: ApiErrorHelper.fromException(e)['message']?.toString(),
+      );
+    }
+  }
+
+  /// Persists selected Google Maps coordinates for [locationId] on the backend
+  /// and refreshes the locally cached [LocationModel] when it matches active branch.
+  Future<({bool success, LocationModel? location, String message})>
+      updateLocationCoordinates({
+    required int locationId,
+    required double latitude,
+    required double longitude,
+    String? placeId,
+    String? formattedAddress,
+  }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return (
+        success: false,
+        location: null,
+        message: 'Cannot save business location while in Offline Mode.',
+      );
+    }
+
+    try {
+      final headers = await AuthService.instance.getAuthHeaders(
+        isJson: true,
+        includeLocationHeader: false,
+      );
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}${AppConstants.locationsEndpoint}/$locationId/coordinates',
+      );
+      final response = await _httpClient
+          .patch(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'latitude': latitude,
+              'longitude': longitude,
+              'place_id': placeId,
+              'formatted_address': formattedAddress,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true &&
+          body['location'] is Map) {
+        final updated = LocationModel.fromJson(
+          Map<String, dynamic>.from(body['location'] as Map),
+        );
+        if (_current?.id == updated.id || currentLocationId == updated.id) {
+          await saveLocation(updated);
+        }
+        return (
+          success: true,
+          location: updated,
+          message: body['message']?.toString() ??
+              'Business location saved successfully.',
+        );
+      }
+
+      return (
+        success: false,
+        location: null,
+        message: body['message']?.toString() ??
+            'Failed to save business location.',
+      );
+    } catch (e) {
+      return (
+        success: false,
+        location: null,
+        message: ApiErrorHelper.fromException(e)['message']?.toString() ??
+            'Failed to save business location.',
       );
     }
   }

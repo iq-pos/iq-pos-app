@@ -3,17 +3,136 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../services/app_mode_controller.dart';
+import '../services/auth_service.dart';
+import '../services/device_identity_service.dart';
+import '../services/location_service.dart';
 import '../services/offline_sync_service.dart';
+import '../services/session.dart';
+import '../services/terminal_service.dart';
+import 'offline_sync_conflict_dialog.dart';
+import 'terminal_pairing_dialog.dart';
+
+/// Shared Online / Offline Mode switch pill used in [AppHeader],
+/// [UserSelectionScreen], and [TerminalSelectionScreen].
+class PosModeSwitchPill extends StatelessWidget {
+  final bool showLabel;
+  final VoidCallback? onOpenOfflineHistory;
+  final VoidCallback? onSwitchedToOffline;
+  final VoidCallback? onSwitchedToOnline;
+  final bool allowOnlineSwitchWithoutSession;
+
+  const PosModeSwitchPill({
+    super.key,
+    this.showLabel = true,
+    this.onOpenOfflineHistory,
+    this.onSwitchedToOffline,
+    this.onSwitchedToOnline,
+    this.allowOnlineSwitchWithoutSession = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<PosConnectionMode>(
+      valueListenable: AppModeController.instance.modeNotifier,
+      builder: (context, mode, _) {
+        final isOffline = mode == PosConnectionMode.offline;
+        final isSyncing = mode == PosConnectionMode.syncing;
+        final bg = isOffline
+            ? const Color(0xFFFFFBEB)
+            : (isSyncing ? const Color(0xFFEFF6FF) : AppConstants.posGreenLight);
+        final border = isOffline
+            ? const Color(0xFFFDE68A)
+            : (isSyncing ? const Color(0xFFBFDBFE) : AppConstants.posGreenBorder);
+        final fg = isOffline
+            ? const Color(0xFFB45309)
+            : (isSyncing ? const Color(0xFF1D4ED8) : AppConstants.posGreenDark);
+        final label = isOffline
+            ? 'Offline Mode'
+            : (isSyncing ? 'Syncing...' : 'Online Mode');
+        final icon = isOffline
+            ? Icons.cloud_off_rounded
+            : (isSyncing ? Icons.sync_rounded : Icons.cloud_done_rounded);
+
+        return ValueListenableBuilder<int>(
+          valueListenable: AppModeController.instance.pendingQueueCount,
+          builder: (context, pending, _) {
+            final queueTotal = pending +
+                AppModeController.instance.failedQueueCount.value +
+                AppModeController.instance.omittedConflictCount.value;
+            final fullLabel = queueTotal > 0 && showLabel
+                ? '$label ($queueTotal)'
+                : label;
+
+            return Tooltip(
+              message: 'Switch POS Online / Offline Mode',
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  key: const Key('pos_mode_switch_pill'),
+                  onTap: isSyncing
+                      ? null
+                      : () => showSwitchPosModeDialog(
+                            context,
+                            onOpenOfflineHistory: onOpenOfflineHistory,
+                            onSwitchedToOffline: onSwitchedToOffline,
+                            onSwitchedToOnline: onSwitchedToOnline,
+                            allowOnlineSwitchWithoutSession:
+                                allowOnlineSwitchWithoutSession,
+                          ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 44,
+                    padding: EdgeInsets.symmetric(horizontal: showLabel ? 16 : 12),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 19, color: fg),
+                        if (showLabel) ...[
+                          const SizedBox(width: 9),
+                          Text(
+                            fullLabel,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.swap_horiz_rounded, size: 18, color: fg),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
 /// Opens the confirmation modal when clicking the Header Online / Offline Mode
 /// switch, handling explicit mode switching and Offline -> Online batch sync.
 Future<void> showSwitchPosModeDialog(
   BuildContext context, {
   VoidCallback? onOpenOfflineHistory,
+  VoidCallback? onSwitchedToOffline,
+  VoidCallback? onSwitchedToOnline,
+  bool allowOnlineSwitchWithoutSession = false,
 }) async {
   final isOffline = AppModeController.instance.isOfflineMode;
   final pendingCount = AppModeController.instance.pendingQueueCount.value;
   final failedCount = AppModeController.instance.failedQueueCount.value;
+  final outOfStockCount = AppModeController.instance.outOfStockQueueCount.value;
   final omittedCount = AppModeController.instance.omittedConflictCount.value;
 
   final chosenMode = await showDialog<PosConnectionMode>(
@@ -24,15 +143,30 @@ Future<void> showSwitchPosModeDialog(
       currentlyOffline: isOffline,
       pendingCount: pendingCount,
       failedCount: failedCount,
+      outOfStockCount: outOfStockCount,
       omittedCount: omittedCount,
     ),
   );
 
   if (chosenMode == null || !context.mounted) return;
 
+  final queuedTotal = pendingCount + failedCount + outOfStockCount;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    builder: (ctx) => _ConfirmModeSwitchDialog(
+      targetMode: chosenMode,
+      queuedTotal: queuedTotal,
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+
   if (chosenMode == PosConnectionMode.offline) {
-    await AppModeController.instance.setOfflineMode();
+    await switchToOfflineModeAndReinitialize();
     if (!context.mounted) return;
+    onSwitchedToOffline?.call();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -52,6 +186,123 @@ Future<void> showSwitchPosModeDialog(
   }
 
   if (chosenMode == PosConnectionMode.online) {
+    final loggedIn = await AuthService.instance.isLoggedIn();
+    if (!context.mounted) return;
+    if (allowOnlineSwitchWithoutSession && !loggedIn) {
+      await AppModeController.instance.setOnlineMode();
+      if (!context.mounted) return;
+      onSwitchedToOnline?.call();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Switched to Online Mode.',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: AppConstants.posGreen,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      return;
+    }
+
+    // Situation 3 — Offline to Online Switching: validate the selected terminal
+    // and device BEFORE running Online sync or initialization.
+    final activeTerminal = TerminalService.instance.current ??
+        await TerminalService.instance.getSavedTerminal();
+    if (activeTerminal != null) {
+      final checkRes = await TerminalService.instance.checkDevice(
+        terminal: activeTerminal,
+        locationId: LocationService.instance.currentLocationId ??
+            activeTerminal.locationId,
+      );
+      if (!context.mounted) return;
+
+      if (checkRes.outcome == DeviceCheckOutcome.approvalPending ||
+          checkRes.outcome == DeviceCheckOutcome.approvalRejected) {
+        await TerminalApprovalBlockedDialog.show(
+          context,
+          terminalName: activeTerminal.terminalName,
+          isRejected: checkRes.outcome == DeviceCheckOutcome.approvalRejected,
+          message: checkRes.message,
+        );
+        return;
+      }
+
+      if (checkRes.outcome == DeviceCheckOutcome.deviceConflict) {
+        final identity =
+            await DeviceIdentityService.instance.getDeviceIdentity();
+        if (!context.mounted) return;
+        final shouldPair = await TerminalPairingDialog.show(
+          context,
+          terminalName: activeTerminal.terminalName,
+          existingDeviceName:
+              checkRes.existingDeviceName ?? 'Another Device',
+          currentDeviceName: identity.deviceName,
+        );
+        if (!context.mounted) return;
+        if (!shouldPair) {
+          await TerminalService.instance.clearSelectedTerminalPreserveLocation();
+          if (!context.mounted) return;
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            '/terminal',
+            (route) => false,
+          );
+          return;
+        }
+        final pairRes = await TerminalService.instance.pairDevice(
+          terminal: activeTerminal,
+          locationId: LocationService.instance.currentLocationId ??
+              activeTerminal.locationId,
+        );
+        if (!context.mounted) return;
+        if (!pairRes.isAllowed) {
+          if (pairRes.outcome == DeviceCheckOutcome.approvalPending ||
+              pairRes.outcome == DeviceCheckOutcome.approvalRejected) {
+            await TerminalApprovalBlockedDialog.show(
+              context,
+              terminalName: activeTerminal.terminalName,
+              isRejected: pairRes.outcome == DeviceCheckOutcome.approvalRejected,
+              message: pairRes.message,
+            );
+          } else {
+            await showDialog<void>(
+              context: context,
+              barrierColor: Colors.black.withValues(alpha: 0.5),
+              builder: (ctx) => _UnableToSwitchOnlineDialog(
+                message: pairRes.message,
+                onOpenOfflineHistory: onOpenOfflineHistory,
+              ),
+            );
+          }
+          return;
+        }
+        await TerminalService.instance.selectTerminal(
+          pairRes.terminal ?? activeTerminal,
+        );
+      } else if (checkRes.outcome == DeviceCheckOutcome.allowed) {
+        await TerminalService.instance.selectTerminal(
+          checkRes.terminal ?? activeTerminal,
+        );
+      } else {
+        await showDialog<void>(
+          context: context,
+          barrierColor: Colors.black.withValues(alpha: 0.5),
+          builder: (ctx) => _UnableToSwitchOnlineDialog(
+            message: checkRes.message,
+            onOpenOfflineHistory: onOpenOfflineHistory,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!context.mounted) return;
+
     final report = await showDialog<OfflineSyncReport>(
       context: context,
       barrierDismissible: false,
@@ -73,12 +324,87 @@ Future<void> showSwitchPosModeDialog(
       return;
     }
 
-    if (report.omittedCount > 0 || report.failedCount > 0) {
+    onSwitchedToOnline?.call();
+
+    // Show the 3-option conflict resolution popup ONLY when actual
+    // Primary vs Sub-Terminal conflicts were detected.
+    final resolvableConflicts = report.omittedOrders
+        .where((o) => o.canResolveInteractively)
+        .toList();
+    final unresolvedOmitted = <OfflineOmittedOrderInfo>[
+      for (final o in report.omittedOrders)
+        if (!o.canResolveInteractively) o,
+    ];
+    int resolvedCount = 0;
+
+    for (var i = 0; i < resolvableConflicts.length; i++) {
+      final conflict = resolvableConflicts[i];
+      if (!context.mounted) break;
+      final choice = await OfflineSyncConflictDialog.show(
+        context,
+        conflict: conflict,
+        index: i + 1,
+        total: resolvableConflicts.length,
+      );
+      if (choice == null || !context.mounted) {
+        unresolvedOmitted.add(conflict);
+        continue;
+      }
+      final res = await OfflineSyncService.instance.resolveSyncConflict(
+        conflict: conflict,
+        resolution: choice,
+      );
+      if (res['success'] == true) {
+        resolvedCount++;
+      } else {
+        unresolvedOmitted.add(conflict);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  res['message']?.toString() ??
+                      'Failed to resolve conflict for ${conflict.tableName}.',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                backgroundColor: AppConstants.posRed,
+              ),
+            );
+        }
+      }
+    }
+
+    if (!context.mounted) return;
+
+    final adjustedReport = OfflineSyncReport(
+      ok: report.ok && unresolvedOmitted.isEmpty,
+      reachedServer: report.reachedServer,
+      switchedToOnline: report.switchedToOnline,
+      syncedCount: report.syncedCount + resolvedCount,
+      omittedCount: unresolvedOmitted.length,
+      outOfStockCount: report.outOfStockCount,
+      failedCount: report.failedCount,
+      removedLocalCount: report.removedLocalCount,
+      remainingPendingCount: report.remainingPendingCount,
+      omittedOrders: unresolvedOmitted,
+      outOfStockOrders: report.outOfStockOrders,
+      message: resolvedCount > 0 && unresolvedOmitted.isEmpty
+          ? 'Online Mode active. Synchronized ${report.syncedCount} order(s) and resolved $resolvedCount conflict(s).'
+          : report.message,
+    );
+
+    if (adjustedReport.omittedCount > 0 ||
+        adjustedReport.failedCount > 0 ||
+        adjustedReport.outOfStockCount > 0) {
       await showDialog<void>(
         context: context,
         barrierColor: Colors.black.withValues(alpha: 0.5),
         builder: (ctx) => OfflineSyncNoticesDialog(
-          report: report,
+          report: adjustedReport,
           onOpenOfflineHistory: onOpenOfflineHistory,
         ),
       );
@@ -88,7 +414,7 @@ Future<void> showSwitchPosModeDialog(
         ..showSnackBar(
           SnackBar(
             content: Text(
-              report.message,
+              adjustedReport.message,
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -117,8 +443,9 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasOmitted = report.omittedCount > 0;
+    final hasOutOfStock = report.outOfStockCount > 0;
     final hasFailed = report.failedCount > 0;
-    final isErrorOnly = !hasOmitted && hasFailed;
+    final isErrorOnly = !hasOmitted && (hasFailed || hasOutOfStock);
 
     final headerBg =
         isErrorOnly ? AppConstants.posRedLight : const Color(0xFFFFFBEB);
@@ -154,9 +481,11 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                   : Icons.warning_amber_rounded,
               accentColor: accentColor,
               title: 'Online Sync Complete with Notices',
-              subtitle: hasOmitted
-                  ? 'POS switched Online. Conflicting orders were kept locally.'
-                  : 'POS switched Online. Some orders need attention.',
+              subtitle: hasOutOfStock
+                  ? 'Please update affected Out of Stock order(s) before retrying synchronization.'
+                  : (hasOmitted
+                      ? 'POS switched Online. Conflicting orders were kept locally.'
+                      : 'POS switched Online. Some orders need attention.'),
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -198,6 +527,21 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                             ),
                           ),
                         ],
+                        if (hasOutOfStock) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SyncCountCard(
+                              icon: Icons.inventory_2_outlined,
+                              label: 'Unsynced (Out of Stock)',
+                              count: report.outOfStockCount,
+                              subtitle: 'update order to retry',
+                              background: AppConstants.posRedLight,
+                              border: const Color(0xFFFECACA),
+                              accentColor: AppConstants.posRed,
+                              valueColor: AppConstants.posRed,
+                            ),
+                          ),
+                        ],
                         if (hasFailed) ...[
                           const SizedBox(width: 10),
                           Expanded(
@@ -217,6 +561,61 @@ class OfflineSyncNoticesDialog extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (report.outOfStockOrders.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Out of Stock – Please Update Order (${report.outOfStockOrders.length})',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppConstants.posRed,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Open affected orders in Offline Sales History to remove unavailable products and recalculate totals before retrying.',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: const Color(0xFF7F1D1D),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (final oos in report.outOfStockOrders.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  '• ${oos.orderNumber}: ${oos.insufficientItems.map((i) => '${i.displayName} (Req ${i.requestedStock}, Avail ${i.availableStock})').join(', ')}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppConstants.posTextDark,
+                                  ),
+                                ),
+                              ),
+                            if (report.outOfStockOrders.length > 5)
+                              Text(
+                                '+ ${report.outOfStockOrders.length - 5} more affected order(s)',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConstants.posRed,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (report.message.trim().isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -567,9 +966,17 @@ class _OmittedOrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeLabel = item.occupiedByOrder.isNotEmpty
-        ? 'Live: ${item.occupiedByOrder}'
-        : 'Occupied';
+    final badgeLabel = item.isOrderClosed
+        ? 'Closed Online'
+        : (item.conflictType == 'subterminal_modified'
+            ? 'Modified Online'
+            : (item.occupiedByOrder.isNotEmpty
+                ? 'Live: ${item.occupiedByOrder}'
+                : 'Occupied'));
+    final addedRaw = item.omittedChanges?['added_items'];
+    final addedList = addedRaw is List
+        ? addedRaw.whereType<Map>().toList()
+        : const <Map>[];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -658,6 +1065,54 @@ class _OmittedOrderTile extends StatelessWidget {
                   height: 1.35,
                   color: const Color(0xFF78350F),
                 ),
+              ),
+            ),
+          ],
+          if (addedList.isNotEmpty || item.omittedChanges != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 24),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Omitted Changes:',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF92400E),
+                    ),
+                  ),
+                  if (addedList.isNotEmpty)
+                    Text(
+                      addedList
+                          .map((a) =>
+                              '+ ${a['quantity'] ?? 1}x ${a['product_name'] ?? 'Item'}')
+                          .join(', '),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                  if ((item.omittedChanges?['target_order_status']
+                              ?.toString() ??
+                          '')
+                      .isNotEmpty)
+                    Text(
+                      'Offline Status: ${item.omittedChanges!['target_order_status']}',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppConstants.posTextMedium,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -803,18 +1258,20 @@ class _SwitchPosModeDialog extends StatelessWidget {
   final bool currentlyOffline;
   final int pendingCount;
   final int failedCount;
+  final int outOfStockCount;
   final int omittedCount;
 
   const _SwitchPosModeDialog({
     required this.currentlyOffline,
     required this.pendingCount,
     required this.failedCount,
+    this.outOfStockCount = 0,
     required this.omittedCount,
   });
 
   @override
   Widget build(BuildContext context) {
-    final queuedTotal = pendingCount + failedCount;
+    final queuedTotal = pendingCount + failedCount + outOfStockCount;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       backgroundColor: Colors.white,
@@ -1000,12 +1457,16 @@ class _ModeChoiceCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppConstants.posTextDark,
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.posTextDark,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1055,6 +1516,144 @@ class _ModeChoiceCard extends StatelessWidget {
   }
 }
 
+class _ConfirmModeSwitchDialog extends StatelessWidget {
+  final PosConnectionMode targetMode;
+  final int queuedTotal;
+
+  const _ConfirmModeSwitchDialog({
+    required this.targetMode,
+    required this.queuedTotal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final toOffline = targetMode == PosConnectionMode.offline;
+    final accent = toOffline ? const Color(0xFFD97706) : AppConstants.posGreen;
+    final headerBg =
+        toOffline ? const Color(0xFFFFFBEB) : AppConstants.posGreenLight;
+    final headerBorder =
+        toOffline ? const Color(0xFFFDE68A) : AppConstants.posGreenBorder;
+    final badgeBg =
+        toOffline ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7);
+
+    final title = toOffline
+        ? 'Switch to Offline Mode?'
+        : 'Switch to Online Mode?';
+    final subtitle = toOffline
+        ? 'Orders will be stored locally using your saved terminal'
+        : 'Local data will synchronize with the backend server';
+    final body = toOffline
+        ? 'Are you sure you want to switch from Online Mode to Offline Mode?\n\n'
+            'Your current user session and saved terminal will be kept automatically, '
+            'and you will be navigated directly to the Dashboard without restarting the app.'
+        : 'Are you sure you want to switch from Offline Mode to Online Mode?'
+            '${queuedTotal > 0 ? '\n\n$queuedTotal pending offline order(s) will be synchronized to the backend & KDS.' : '\n\nLive backend synchronization and real-time updates will resume.'}';
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DialogBannerHeader(
+              backgroundColor: headerBg,
+              borderColor: headerBorder,
+              badgeBackground: badgeBg,
+              icon: toOffline
+                  ? Icons.cloud_off_rounded
+                  : Icons.cloud_done_rounded,
+              accentColor: accent,
+              title: title,
+              subtitle: subtitle,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Text(
+                body,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  height: 1.48,
+                  color: AppConstants.posTextDark,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+                border: Border(
+                  top: BorderSide(color: AppConstants.posBorder, width: 1),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    key: const Key('confirm_mode_switch_cancel_btn'),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppConstants.posTextDark,
+                      side: const BorderSide(
+                        color: AppConstants.posBorderMedium,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    key: const Key('confirm_mode_switch_ok_btn'),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      toOffline ? 'Switch to Offline' : 'Switch to Online',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _OfflineSyncProgressDialog extends StatefulWidget {
   const _OfflineSyncProgressDialog();
 
@@ -1078,7 +1677,9 @@ class _OfflineSyncProgressDialogState
   @override
   void initState() {
     super.initState();
-    _startSync();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startSync();
+    });
   }
 
   Future<void> _startSync() async {
@@ -1197,6 +1798,13 @@ class _OfflineSyncProgressDialogState
                       border: AppConstants.posGreenBorder,
                       textColor: AppConstants.posGreenDark,
                     ),
+                    if (_progress.outOfStockOrders > 0)
+                      _ProgressStatPill(
+                        label: 'Out of Stock: ${_progress.outOfStockOrders}',
+                        background: AppConstants.posRedLight,
+                        border: const Color(0xFFFECACA),
+                        textColor: AppConstants.posRed,
+                      ),
                     if (_progress.omittedOrders > 0)
                       _ProgressStatPill(
                         label: 'Omitted: ${_progress.omittedOrders}',

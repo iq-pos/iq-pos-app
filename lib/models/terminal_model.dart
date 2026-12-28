@@ -21,6 +21,14 @@ class TerminalModel {
   final String terminalType;
   final String status;
   final bool printReceipt;
+  final String? deviceId;
+  final String? deviceName;
+  final String pairingStatus;
+  final String approvalStatus;
+  final String? pairedAt;
+  final String? approvedAt;
+  final int? approvedBy;
+  final String? approvedByName;
   final String? createdAt;
 
   const TerminalModel({
@@ -34,15 +42,33 @@ class TerminalModel {
     required this.terminalType,
     required this.status,
     this.printReceipt = true,
+    this.deviceId,
+    this.deviceName,
+    this.pairingStatus = pairingUnpaired,
+    this.approvalStatus = approvalApproved,
+    this.pairedAt,
+    this.approvedAt,
+    this.approvedBy,
+    this.approvedByName,
     this.createdAt,
   });
 
   static const String typePrimary = 'Primary';
   static const String typeSub = 'Sub';
+  static const String pairingPaired = 'Paired';
+  static const String pairingUnpaired = 'Unpaired';
+  static const String approvalApproved = 'Approved';
+  static const String approvalPending = 'Pending';
+  static const String approvalRejected = 'Rejected';
 
   bool get isPrimary => terminalType == typePrimary;
   bool get isSub => !isPrimary;
   bool get isActive => status == 'Active';
+  bool get isPaired =>
+      pairingStatus == pairingPaired && (deviceId?.trim().isNotEmpty ?? false);
+  bool get isApproved => approvalStatus == approvalApproved;
+  bool get isPendingApproval => approvalStatus == approvalPending;
+  bool get isRejectedApproval => approvalStatus == approvalRejected;
 
   /// Whether this terminal may print receipts and kitchen tickets.
   /// Only the Primary terminal owns printing.
@@ -61,6 +87,16 @@ class TerminalModel {
         ? rawLocId
         : (rawLocId is num ? rawLocId.toInt() : int.tryParse('${rawLocId ?? ''}'));
 
+    final rawApprovedBy = json['approved_by'];
+    final parsedApprovedBy = rawApprovedBy is int
+        ? rawApprovedBy
+        : (rawApprovedBy is num
+            ? rawApprovedBy.toInt()
+            : int.tryParse('${rawApprovedBy ?? ''}'));
+
+    final rawPairing = json['pairing_status']?.toString().trim();
+    final rawApproval = json['approval_status']?.toString().trim();
+
     return TerminalModel(
       id: json['id'] is int
           ? json['id'] as int
@@ -74,6 +110,20 @@ class TerminalModel {
       terminalType: json['terminal_type']?.toString() ?? typeSub,
       status: json['status']?.toString() ?? 'Active',
       printReceipt: parsePrintReceipt(json['print_receipt']),
+      deviceId: json['device_id']?.toString(),
+      deviceName: json['device_name']?.toString(),
+      pairingStatus: (rawPairing == pairingPaired || rawPairing == pairingUnpaired)
+          ? rawPairing!
+          : pairingUnpaired,
+      approvalStatus: (rawApproval == approvalApproved ||
+              rawApproval == approvalPending ||
+              rawApproval == approvalRejected)
+          ? rawApproval!
+          : approvalApproved,
+      pairedAt: json['paired_at']?.toString(),
+      approvedAt: json['approved_at']?.toString(),
+      approvedBy: parsedApprovedBy,
+      approvedByName: json['approved_by_name']?.toString(),
       createdAt: json['created_at']?.toString(),
     );
   }
@@ -89,6 +139,14 @@ class TerminalModel {
     String? terminalType,
     String? status,
     bool? printReceipt,
+    String? deviceId,
+    String? deviceName,
+    String? pairingStatus,
+    String? approvalStatus,
+    String? pairedAt,
+    String? approvedAt,
+    int? approvedBy,
+    String? approvedByName,
     String? createdAt,
   }) {
     return TerminalModel(
@@ -102,6 +160,14 @@ class TerminalModel {
       terminalType: terminalType ?? this.terminalType,
       status: status ?? this.status,
       printReceipt: printReceipt ?? this.printReceipt,
+      deviceId: deviceId ?? this.deviceId,
+      deviceName: deviceName ?? this.deviceName,
+      pairingStatus: pairingStatus ?? this.pairingStatus,
+      approvalStatus: approvalStatus ?? this.approvalStatus,
+      pairedAt: pairedAt ?? this.pairedAt,
+      approvedAt: approvedAt ?? this.approvedAt,
+      approvedBy: approvedBy ?? this.approvedBy,
+      approvedByName: approvedByName ?? this.approvedByName,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -117,6 +183,14 @@ class TerminalModel {
         'terminal_type': terminalType,
         'status': status,
         'print_receipt': printReceipt,
+        if (deviceId != null) 'device_id': deviceId,
+        if (deviceName != null) 'device_name': deviceName,
+        'pairing_status': pairingStatus,
+        'approval_status': approvalStatus,
+        if (pairedAt != null) 'paired_at': pairedAt,
+        if (approvedAt != null) 'approved_at': approvedAt,
+        if (approvedBy != null) 'approved_by': approvedBy,
+        if (approvedByName != null) 'approved_by_name': approvedByName,
         'created_at': createdAt,
       };
 

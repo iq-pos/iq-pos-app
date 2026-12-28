@@ -460,7 +460,7 @@ class AuthService {
 
   /// Clears active session credentials while retaining business identity and
   /// locally stored license expiration date for offline and startup checks.
-  Future<void> logout() async {
+  Future<void> logout({bool preserveLocation = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConstants.prefToken);
     final userJson = prefs.getString(AppConstants.prefUser);
@@ -472,7 +472,9 @@ class AuthService {
       } catch (_) {}
     }
     activeUserNotifier.value = null;
-    await LocationService.instance.clearLocation();
+    if (!preserveLocation) {
+      await LocationService.instance.clearLocation();
+    }
     await UserSqlite.instance.deactivateAllUsers();
     BusinessModuleService.instance.resetToDefault();
   }

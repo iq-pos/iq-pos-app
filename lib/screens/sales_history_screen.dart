@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
@@ -8,26 +8,21 @@ import '../services/order_pdf_service.dart';
 import '../services/order_service.dart';
 import '../services/print_gate.dart';
 import '../services/printer_service.dart';
-import '../services/receipt_auto_print.dart';
 import '../services/receipt_service.dart';
 import '../services/report_email_service.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/refund_calculator.dart';
 import '../widgets/api_error_toaster.dart';
-import '../widgets/app_dropdown.dart';
 import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/date_range_picker_popup.dart';
-import '../widgets/payment_method_dialog.dart';
 import '../widgets/receipt_preview_dialog.dart';
 import '../widgets/refund_dialog.dart';
-import '../widgets/cash_float/register_closed_dialog.dart';
-import '../widgets/product_sync_required_dialog.dart';
 
 enum _SalesHistoryPrintChoice { orderReceipt, kitchenReceipt, bothReceipts }
 
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  SALES HISTORY SCREEN
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class SalesHistoryScreen extends StatefulWidget {
   final VoidCallback? onMenuToggle;
@@ -42,86 +37,243 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   bool _isLoading = true;
 
   // Filter state
-  String _selectedStatusFilter = 'All'; // 'All' | 'Completed' | 'Pending' | 'Canceled'
   DateTime? _startDate;
   DateTime? _endDate;
 
-  // Data state
+  // Data state (Completed orders fetched directly from the orders table)
   List<dynamic> _orders = [];
-  Map<String, dynamic> _stats = {
-    'all': 0,
-    'completed': 0,
-    'pending': 0,
-    'cancelled': 0,
-  };
 
-  // Pagination state (40 orders per page)
+  // Infinite scroll pagination state (20 orders per batch)
+  static const int _pageSize = 20;
+  final ScrollController _scrollController = ScrollController();
   int _currentPage = 1;
-  int _totalPages  = 1;
-  static const int _pageSize = 40;
+  bool _hasMore = true;
+  bool _isLoadingMore = false;
+  int _totalOrders = 0;
+  String? _loadMoreError;
+  int _loadGeneration = 0;
+  final Set<String> _seenOrderKeys = <String>{};
 
   @override
   void initState() {
     super.initState();
-    _fetchData();
+    _scrollController.addListener(_onScroll);
+    _fetchData(reset: true);
   }
 
-  Future<void> _fetchData({int? page}) async {
-    final pageToLoad = page ?? _currentPage;
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_isLoading || _isLoadingMore || !_hasMore || _loadMoreError != null) {
+      return;
+    }
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMoreOrders();
+    }
+  }
+
+  String _orderUniqueKey(dynamic raw) {
+    if (raw is Map) {
+      final rawId = raw['id'];
+      if (rawId != null && '$rawId'.isNotEmpty && AppConstants.parseInt(rawId) != 0) {
+        return 'id:${AppConstants.parseInt(rawId)}';
+      }
+      final orderNum = raw['order_number']?.toString().trim() ?? '';
+      if (orderNum.isNotEmpty) {
+        return 'num:$orderNum';
+      }
+    }
+    return 'obj:${identityHashCode(raw)}';
+  }
+
+  bool _isCompletedOrder(dynamic raw) {
+    if (raw is! Map) return false;
+    return (raw['order_status']?.toString().trim() ?? '') ==
+        OrderService.statusCompleted;
+  }
+
+  bool _computeHasMore({
+    required int pageLoaded,
+    required int rawBatchLength,
+    required int addedCount,
+    required Map<String, dynamic> ordersRes,
+  }) {
+    if (rawBatchLength < _pageSize) return false;
+    final pagination = ordersRes['pagination'];
+    final paginationMap =
+        pagination is Map<String, dynamic> ? pagination : null;
+    if (paginationMap != null && paginationMap['totalPages'] != null) {
+      final totalPages = AppConstants.parseInt(paginationMap['totalPages'], 1);
+      return pageLoaded < totalPages;
+    }
+    final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+    if (rawTotal != null) {
+      final total = AppConstants.parseInt(rawTotal, 0);
+      return pageLoaded * _pageSize < total;
+    }
+    // Guard against endless loops if an endpoint omits totals and repeats rows.
+    if (addedCount == 0) return false;
+    return true;
+  }
+
+  Future<void> _fetchData({bool reset = true}) async {
+    final gen = ++_loadGeneration;
+    if (reset) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+      setState(() {
+        _isLoading = true;
+        _isLoadingMore = false;
+        _loadMoreError = null;
+        _currentPage = 1;
+        _hasMore = true;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
+        _isLoadingMore = false;
+        _loadMoreError = null;
+      });
+    }
 
     // Format dates for API query (yyyy-MM-dd)
     final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
-    final endStr   = _endDate != null   ? _formatDateYMD(_endDate!)   : '';
+    final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
 
-    // Map status filter to backend query
-    String statusQuery = '';
-    if (_selectedStatusFilter == 'Completed') statusQuery = OrderService.statusCompleted;
-    if (_selectedStatusFilter == 'Pending')   statusQuery = OrderService.statusPending;
-    if (_selectedStatusFilter == 'Canceled')  statusQuery = OrderService.statusCancelled;
-
-    // Fetch stats + orders in parallel
-    final statsRes  = await OrderService.instance.getOrderStats();
+    // Single Orders API call constrained to Completed orders (orders table only).
     final ordersRes = await OrderService.instance.getOrders(
-      page:      pageToLoad,
-      limit:     _pageSize,
-      status:    statusQuery,
+      page: 1,
+      limit: _pageSize,
+      status: OrderService.statusCompleted,
       startDate: startStr,
-      endDate:   endStr,
+      endDate: endStr,
     );
 
-    if (!mounted) return;
+    if (!mounted || gen != _loadGeneration) return;
 
     setState(() {
-      if (statsRes['success'] == true && statsRes['stats'] != null) {
-        _stats = statsRes['stats'] as Map<String, dynamic>;
-      }
-
       if (ordersRes['success'] == true) {
-        _orders      = ordersRes['orders'] as List<dynamic>? ?? [];
-        final pagination = ordersRes['pagination'] as Map<String, dynamic>? ?? {};
-        _currentPage = AppConstants.parseInt(pagination['page'], pageToLoad);
-        _totalPages  = AppConstants.parseInt(pagination['totalPages'], 1);
+        final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
+        _seenOrderKeys.clear();
+        final deduped = <dynamic>[];
+        for (final ord in rawOrders) {
+          if (!_isCompletedOrder(ord)) continue;
+          final key = _orderUniqueKey(ord);
+          if (_seenOrderKeys.add(key)) {
+            deduped.add(ord);
+          }
+        }
+        _orders = deduped;
+        final pagination = ordersRes['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        _currentPage = AppConstants.parseInt(paginationMap?['page'], 1);
+        final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+        _totalOrders = rawTotal != null
+            ? AppConstants.parseInt(rawTotal, deduped.length)
+            : deduped.length;
+        _hasMore = _computeHasMore(
+          pageLoaded: _currentPage,
+          rawBatchLength: rawOrders.length,
+          addedCount: deduped.length,
+          ordersRes: ordersRes,
+        );
+      } else if (reset) {
+        _orders = [];
+        _seenOrderKeys.clear();
+        _totalOrders = 0;
+        _hasMore = false;
       }
 
       _isLoading = false;
     });
   }
 
+  Future<void> _loadMoreOrders() async {
+    if (_isLoading || _isLoadingMore || !_hasMore) return;
+
+    final gen = _loadGeneration;
+    final nextPage = _currentPage + 1;
+    final startStr = _startDate != null ? _formatDateYMD(_startDate!) : '';
+    final endStr = _endDate != null ? _formatDateYMD(_endDate!) : '';
+
+    setState(() {
+      _isLoadingMore = true;
+      _loadMoreError = null;
+    });
+
+    final ordersRes = await OrderService.instance.getOrders(
+      page: nextPage,
+      limit: _pageSize,
+      status: OrderService.statusCompleted,
+      startDate: startStr,
+      endDate: endStr,
+    );
+
+    if (!mounted || gen != _loadGeneration) return;
+
+    setState(() {
+      if (ordersRes['success'] == true) {
+        final rawOrders = ordersRes['orders'] as List<dynamic>? ?? [];
+        final added = <dynamic>[];
+        for (final ord in rawOrders) {
+          if (!_isCompletedOrder(ord)) continue;
+          final key = _orderUniqueKey(ord);
+          if (_seenOrderKeys.add(key)) {
+            added.add(ord);
+          }
+        }
+        if (added.isNotEmpty) {
+          _orders = [..._orders, ...added];
+        }
+        final pagination = ordersRes['pagination'];
+        final paginationMap =
+            pagination is Map<String, dynamic> ? pagination : null;
+        _currentPage = AppConstants.parseInt(paginationMap?['page'], nextPage);
+        final rawTotal = paginationMap?['total'] ?? ordersRes['total'];
+        if (rawTotal != null) {
+          _totalOrders = AppConstants.parseInt(rawTotal, _orders.length);
+        } else if (_orders.length > _totalOrders) {
+          _totalOrders = _orders.length;
+        }
+        _hasMore = _computeHasMore(
+          pageLoaded: _currentPage,
+          rawBatchLength: rawOrders.length,
+          addedCount: added.length,
+          ordersRes: ordersRes,
+        );
+        _loadMoreError = null;
+      } else {
+        _loadMoreError =
+            ordersRes['message']?.toString() ?? 'Failed to load more orders';
+      }
+
+      _isLoadingMore = false;
+    });
+  }
+
   void _applyFilter() {
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
   void _clearFilter() {
     setState(() {
-      _selectedStatusFilter = 'All';
       _startDate = null;
-      _endDate   = null;
+      _endDate = null;
     });
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
-  // ── DATE RANGE ────────────────────────────────────────────────
+  // â”€â”€ DATE RANGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Opens the same range calendar the Analytics dashboard uses.
   ///
@@ -139,7 +291,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: CompactDateRangePickerPopup(
           // With no filter set yet, open on the last week rather than an
-          // arbitrary date — it is the range people pick most.
+          // arbitrary date â€” it is the range people pick most.
           initialStartDate:
               _startDate ?? now.subtract(const Duration(days: 7)),
           initialEndDate: _endDate ?? now,
@@ -152,97 +304,21 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       _startDate = picked.start;
       _endDate = picked.end;
     });
-    _fetchData(page: 1);
+    _fetchData(reset: true);
   }
 
-  // ── DELETE CANCELED ORDERS ────────────────────────────────────
-
-  Future<void> _confirmDeleteCanceledOrders() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(color: AppConstants.posRedLight, borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.delete_forever_rounded, color: AppConstants.posRed, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Text('Delete Canceled Orders', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: AppConstants.posTextDark)),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to permanently delete ALL canceled orders? This action cannot be undone.',
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppConstants.posRed,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: Text('Delete All', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      final res = await OrderService.instance.deleteCancelledOrders();
-      if (!mounted) return;
-
-      if (res['success'] == true) {
-        _showSnackBar(res['message'] ?? 'Canceled orders deleted successfully.');
-        _fetchData(page: 1);
-      } else {
-        _showSnackBar(res['message'] ?? 'Failed to delete canceled orders', isError: true);
-      }
-    }
-  }
-
-  // ── PENDING ORDER ACTIONS ─────────────────────────────────────
-
-  /// Immediately shows the Pending Order dialog with fixed dimensions and only
-  /// a loader inside until the full order details are retrieved.
-  Future<void> _showPendingOrderActionsModal(Map<String, dynamic> rawOrder) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => _PendingOrderActionsDialog(
-        rawOrder: rawOrder,
-        state: this,
-      ),
-    );
-  }
-
-  // ── ORDER DETAILS MODAL ───────────────────────────────────────
+  // â”€â”€ ORDER DETAILS MODAL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Sends an order's receipt to every enabled USB / LAN printer, using the
   /// same receipt layout as the JavaScript implementation.
   ///
   /// Immediately displays the Receipt Preview popup with its fixed dimensions
   /// and shows a loader while fetching the order data and preparing the print job.
-  Future<void> _printReceiptFor(Map<String, dynamic> order) =>
-      _openOrderReceiptPreview(order, includeKitchen: true, useClaimedKitchen: true);
-
   Future<void> _openOrderReceiptPreview(
     Map<String, dynamic> order, {
     bool includeKitchen = false,
     bool useClaimedKitchen = false,
   }) async {
-    final orderId = AppConstants.parseInt(order['id']);
-    if (orderId != 0) {
-      ReceiptAutoPrint.instance.markAsPrinted(orderId);
-    }
-
     await showReceiptPreview(
       context: context,
       forceShowPreview: true,
@@ -496,7 +572,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           ],
         ),
         content: Text(
-          'Refund #${refund['refund_number']} of ₹${AppConstants.parseDouble(refund['refund_total_amount']).toStringAsFixed(2)} was processed.\n\nWould you like to print the Refund Voucher / Receipt now?',
+          'Refund #${refund['refund_number']} of â‚¹${AppConstants.parseDouble(refund['refund_total_amount']).toStringAsFixed(2)} was processed.\n\nWould you like to print the Refund Voucher / Receipt now?',
           style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark),
         ),
         actions: [
@@ -534,97 +610,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  Future<void> _handlePendingOrderCompletion({
-    required Map<String, dynamic> order,
-    required String orderNum,
-    required String orderType,
-    required String? tableName,
-    required double grandTotal,
-    required int? customerId,
-    required String? customerName,
-    required double? customerCredits,
-    int? customerPoints,
-    required int orderId,
-  }) async {
-    // Call GET /api/products/sync-status before Complete Order
-    final syncResult = await checkProductSyncBeforeProceeding(
-      context,
-      actionTitle: 'Complete Order',
-    );
-    if (syncResult == ProductSyncGateResult.synced ||
-        syncResult == ProductSyncGateResult.cancelled) {
-      return;
-    }
-
-    final selection = await showPaymentMethodSelectionDialog(
-      context,
-      orderNumber: orderNum,
-      subtitle: orderType == OrderService.typeDineIn
-          ? 'Dine-In · ${tableName ?? ''}'
-          : 'Quick Sale · Pending Order',
-      grandTotal: grandTotal,
-      customerId: customerId,
-      customerName: customerName,
-      customerCredits: customerCredits,
-      customerPoints: customerPoints,
-    );
-    if (selection == null || !mounted) return;
-    final chosenPayment = selection.paymentMethod;
-    final splitPayments = selection.splitPayments;
-
-    if (!RegisterClosedDialog.checkCanTransact(
-      context: context,
-      paymentMethod: chosenPayment,
-    )) {
-      return;
-    }
-    final res = await OrderService.instance.updateOrderStatus(
-      orderId,
-      OrderService.statusCompleted,
-      paymentMethod: chosenPayment,
-      splitPayments: splitPayments,
-    );
-    if (res['success'] == true && mounted) {
-      final completedOrder = Map<String, dynamic>.from(order)
-        ..['payment_method'] = chosenPayment
-        ..['order_status'] = OrderService.statusCompleted;
-      if (splitPayments != null && splitPayments.isNotEmpty) {
-        completedOrder['split_payments'] = splitPayments;
-      }
-      for (final key in [
-        'subtotal',
-        'discount_amount',
-        'tax_amount',
-        'tax_percentage',
-        'grand_total',
-        'applied_coupon_id',
-        'applied_coupon_code',
-        'coupon_discount_amount',
-        'coupon_deduction_mode',
-        'coupon_details',
-        'customer_credits',
-        'customer_points',
-        'points_earned',
-        'points_redeemed',
-      ]) {
-        if (res[key] != null) completedOrder[key] = res[key];
-      }
-      _showSnackBar('Order #$orderNum marked as Completed ($chosenPayment).');
-      await _printReceiptFor(completedOrder);
-      if (!mounted) return;
-      _fetchData();
-    } else if (mounted) {
-      if (res['register_closed'] == true) {
-        RegisterClosedDialog.handleRegisterClosedResponse(
-          context,
-          customMessage: res['message'] as String?,
-        );
-      } else {
-        _showSnackBar(res['message'] as String? ?? 'Failed to complete order.', isError: true);
-      }
-    }
-  }
-
   Future<void> _handleRefundForOrder(Map<String, dynamic> order) async {
     final res = await showRefundDialog(context, rawOrder: order);
     if (res != null && res['success'] == true && mounted) {
@@ -632,8 +617,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       final amt = AppConstants.parseDouble(refMap?['refund_total_amount']);
       final creditsRestored = AppConstants.parseDouble(refMap?['credits_restored']);
       final msg = creditsRestored > 0
-          ? 'Refund processed: ₹${amt.toStringAsFixed(2)} (₹${creditsRestored.toStringAsFixed(2)} restored to Customer Credits)'
-          : 'Refund processed: ₹${amt.toStringAsFixed(2)}';
+          ? 'Refund processed: â‚¹${amt.toStringAsFixed(2)} (â‚¹${creditsRestored.toStringAsFixed(2)} restored to Customer Credits)'
+          : 'Refund processed: â‚¹${amt.toStringAsFixed(2)}';
       _showSnackBar(msg);
       _fetchData();
       if (mounted) {
@@ -642,7 +627,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     }
   }
 
-  // ── SEND ORDER PDF POPUP ──────────────────────────────────────
+  // â”€â”€ SEND ORDER PDF POPUP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Opens the Send Order PDF dialog allowing the user to enter a recipient
   /// email, quickly append @gmail.com, and dispatch the generated PDF.
@@ -721,7 +706,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 final result = await ReportEmailService.instance.sendReportPdf(
                   pdfFile: pdfFile,
                   recipientEmail: email,
-                  subject: 'IQ POS Order Receipt — #$orderNum',
+                  subject: 'IQ POS Order Receipt â€” #$orderNum',
                   message: 'Hello,\n\nPlease find attached the order receipt PDF for Order #$orderNum.\n\nThank you for choosing IQ POS!',
                 );
 
@@ -790,7 +775,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Order #$orderNum • ₹${grandTotal.toStringAsFixed(2)}',
+                          'Order #$orderNum â€¢ â‚¹${grandTotal.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF4B5563)),
                         ),
                       ],
@@ -979,7 +964,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text('$prefix₹${value.toStringAsFixed(2)}',
+          Text('$prefixâ‚¹${value.toStringAsFixed(2)}',
               style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? Colors.black)),
         ],
       ),
@@ -1082,7 +1067,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   ),
                 ),
                 Text(
-                  '-₹${info.effectiveCouponDiscount.toStringAsFixed(2)}',
+                  '-â‚¹${info.effectiveCouponDiscount.toStringAsFixed(2)}',
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -1100,7 +1085,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        '• ${c.couponName}${c.couponCode != null && c.couponCode!.isNotEmpty ? ' (${c.couponCode})' : ''}',
+                        'â€¢ ${c.couponName}${c.couponCode != null && c.couponCode!.isNotEmpty ? ' (${c.couponCode})' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
@@ -1111,7 +1096,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       ),
                     ),
                     Text(
-                      '-₹${c.actualDiscountAmount.toStringAsFixed(2)}',
+                      '-â‚¹${c.actualDiscountAmount.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -1157,7 +1142,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 ),
               ),
               Text(
-                '-₹${info.couponDiscount.toStringAsFixed(2)}',
+                '-â‚¹${info.couponDiscount.toStringAsFixed(2)}',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1190,7 +1175,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               ),
               if (info.couponAppliedAt != null)
                 Text(
-                  '· Applied ${_formatDateTime(info.couponAppliedAt)}',
+                  'Â· Applied ${_formatDateTime(info.couponAppliedAt)}',
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: AppConstants.posTextMedium,
@@ -1278,7 +1263,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   String _formatDateTime(String? raw) {
-    if (raw == null || raw.isEmpty) return '—';
+    if (raw == null || raw.isEmpty) return 'â€”';
     try {
       final dt = DateTime.parse(raw).toLocal();
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1287,7 +1272,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       final yearStr  = dt.year.toString();
       final hourStr  = dt.hour.toString().padLeft(2, '0');
       final minStr   = dt.minute.toString().padLeft(2, '0');
-      return '$monthStr $dayStr, $yearStr · $hourStr:$minStr';
+      return '$monthStr $dayStr, $yearStr Â· $hourStr:$minStr';
     } catch (_) {
       return raw.substring(0, raw.length > 16 ? 16 : raw.length);
     }
@@ -1299,9 +1284,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return str.replaceAllMapped(reg, (Match m) => '${m[1]},');
   }
 
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  BUILD
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   @override
   Widget build(BuildContext context) {
@@ -1311,23 +1296,29 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         Expanded(
           child: Container(
             color: AppConstants.posBackground,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Summary Cards
-                  _buildSummaryCards(),
-                  const SizedBox(height: 20),
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 1. Filter Bar Box
+                        _buildFilterBox(),
+                        const SizedBox(height: 20),
+                      ],
+                    ),
+                  ),
+                ),
 
-                  // 2. Filter Bar Box
-                  _buildFilterBox(),
-                  const SizedBox(height: 20),
+                // 3. Orders Data Table (lazy-built slivers for smooth infinite scroll)
+                ..._buildOrdersTableSlivers(),
 
-                  // 3. Orders Data Table
-                  _buildOrdersTableBox(),
-                ],
-              ),
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
             ),
           ),
         ),
@@ -1335,7 +1326,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ── TOP BAR ──────────────────────────────────────────────────
+  // â”€â”€ TOP BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _buildTopBar() {
     return Container(
@@ -1373,95 +1364,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
-  //  1. SUMMARY CARDS
-  // ══════════════════════════════════════════════════
-
-  Widget _buildSummaryCards() {
-    final allCnt       = AppConstants.parseInt(_stats['all']);
-    final completedCnt = AppConstants.parseInt(_stats['completed']);
-    final pendingCnt   = AppConstants.parseInt(_stats['pending']);
-    final cancelledCnt = AppConstants.parseInt(_stats['cancelled']);
-
-    return Row(
-      children: [
-        Expanded(child: _summaryCard('All Orders', _formatNumber(allCnt), Icons.grid_view_rounded, const Color(0xFFEEF2FF), const Color(0xFF4F46E5), 'All')),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Completed', _formatNumber(completedCnt), Icons.check_circle_rounded, const Color(0xFFECFDF5), const Color(0xFF10B981), 'Completed', countColor: const Color(0xFF10B981))),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Pending', _formatNumber(pendingCnt), Icons.pending_actions_rounded, const Color(0xFFEFF6FF), const Color(0xFF3B82F6), 'Pending')),
-        const SizedBox(width: 14),
-        Expanded(child: _summaryCard('Canceled', _formatNumber(cancelledCnt), Icons.cancel_rounded, const Color(0xFFFEF2F2), const Color(0xFFEF4444), 'Canceled')),
-      ],
-    );
-  }
-
-  Widget _summaryCard(String title, String countStr, IconData icon, Color bg, Color iconColor, String statusKey, {Color? countColor}) {
-    final isSelected = _selectedStatusFilter == statusKey;
-
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedStatusFilter = statusKey);
-        _fetchData(page: 1);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected ? AppConstants.posGreen : const Color(0xFFE5E7EB),
-            width: isSelected ? 2.0 : 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected ? AppConstants.posGreen.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, size: 22, color: iconColor),
-            ),
-            const SizedBox(width: 14),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  countStr,
-                  style: GoogleFonts.inter(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: countColor ?? AppConstants.posTextDark,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ══════════════════════════════════════════════════
-  //  2. FILTER BOX
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  //  1. FILTER BOX
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   Widget _buildFilterBox() {
-    final showDeleteBtn = _selectedStatusFilter == 'Canceled';
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1481,7 +1388,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               const Icon(Icons.filter_list_rounded, size: 18, color: AppConstants.posTextDark),
               const SizedBox(width: 8),
               Text(
-                'FILTER BY DATE & STATUS',
+                'FILTER BY DATE',
                 style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: AppConstants.posTextDark, letterSpacing: 0.5),
               ),
             ],
@@ -1494,13 +1401,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.end,
             children: [
-              // 1. Status Filter Button Popup
-              _buildStatusFilterDropdown(),
-
-              // 2. Date Range Field
+              // 1. Date Range Field
               _buildDateRangeField(),
 
-              // 3. Apply Filter Button
+              // 2. Apply Filter Button
               SizedBox(
                 height: 46,
                 child: ElevatedButton(
@@ -1515,7 +1419,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 ),
               ),
 
-              // 4. Clear Filter Button
+              // 3. Clear Filter Button
               SizedBox(
                 height: 46,
                 child: OutlinedButton(
@@ -1529,23 +1433,6 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   child: Text('Clear Filter', style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
               ),
-
-              // Delete Canceled Orders Button (ONLY visible when Canceled filter selected)
-              if (showDeleteBtn)
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: _confirmDeleteCanceledOrders,
-                    icon: const Icon(Icons.delete_forever_rounded, size: 16, color: Colors.white),
-                    label: Text('Delete Canceled Orders', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppConstants.posRed,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      elevation: 0,
-                    ),
-                  ),
-                ),
             ],
           ),
         ],
@@ -1553,38 +1440,10 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  Widget _buildStatusFilterDropdown() {
-    // Four fixed options, so no search box — the same control as everywhere
-    // else, just without the filter field.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('STATUS', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppConstants.posTextMedium)),
-        const SizedBox(height: 4),
-        AppDropdown<String>(
-          value: _selectedStatusFilter,
-          width: 190,
-          hint: 'All Orders',
-          icon: Icons.tune_rounded,
-          items: const [
-            AppDropdownItem(value: 'All', label: 'All Orders'),
-            AppDropdownItem(value: 'Completed', label: 'Completed Orders'),
-            AppDropdownItem(value: 'Pending', label: 'Pending Orders'),
-            AppDropdownItem(value: 'Canceled', label: 'Canceled Orders'),
-          ],
-          onChanged: (val) {
-            setState(() => _selectedStatusFilter = val);
-            _fetchData(page: 1);
-          },
-        ),
-      ],
-    );
-  }
-
   Widget _buildDateRangeField() {
     final hasRange = _startDate != null && _endDate != null;
     final label = hasRange
-        ? '${_formatDateDMY(_startDate!)}  →  ${_formatDateDMY(_endDate!)}'
+        ? '${_formatDateDMY(_startDate!)}  â†’  ${_formatDateDMY(_endDate!)}'
         : 'All dates';
 
     return Column(
@@ -1630,40 +1489,119 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
-  //  3. ORDERS DATA TABLE
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  //  3. ORDERS DATA TABLE (INFINITE SCROLL)
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-  Widget _buildOrdersTableBox() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Table Data or Loading
-          _isLoading
-              ? const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator(color: AppConstants.posGreen)),
-                )
-              : _orders.isEmpty
-                  ? _buildEmptyTableState()
-                  : _buildDataTable(),
+  List<Widget> _buildOrdersTableSlivers() {
+    const borderSide = BorderSide(color: Color(0xFFE5E7EB));
 
-          // Pagination Bar (at bottom)
-          if (!_isLoading && _orders.isNotEmpty) ...[
-            const Divider(height: 1, color: Color(0xFFF0F0F0)),
-            _buildPaginationBar(),
-          ],
-        ],
+    if (_isLoading || _orders.isEmpty) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverToBoxAdapter(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: _isLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppConstants.posGreen,
+                        ),
+                      ),
+                    )
+                  : _buildEmptyTableState(),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      // Rounded table card header
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+              border: Border.fromBorderSide(borderSide),
+            ),
+            child: Row(
+              children: [
+                _headerCell('ORDER ID', flex: 2),
+                _headerCell('DATE & TIME', flex: 3),
+                _headerCell('TABLE/CUSTOMER', flex: 2),
+                _headerCell('TYPE', flex: 2),
+                _headerCell('COUPON / DISCOUNT', flex: 3),
+                _headerCell('STATUS', flex: 3),
+                _headerCell('NET AMOUNT', flex: 2, alignRight: true),
+              ],
+            ),
+          ),
+        ),
       ),
-    );
+
+      // Lazily built order rows
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, i) {
+              final ord = _orders[i] as Map<String, dynamic>;
+              final isLast = i == _orders.length - 1;
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    left: borderSide,
+                    right: borderSide,
+                    bottom: isLast
+                        ? BorderSide.none
+                        : const BorderSide(color: Color(0xFFF8F8F8)),
+                  ),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: _buildOrderRow(ord),
+                ),
+              );
+            },
+            childCount: _orders.length,
+          ),
+        ),
+      ),
+
+      // Rounded table card footer (infinite scroll loader / retry / end marker)
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
+              border: Border.fromBorderSide(borderSide),
+            ),
+            child: _buildInfiniteScrollFooter(),
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildEmptyTableState() {
@@ -1674,48 +1612,12 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           children: [
             const Icon(Icons.search_off_rounded, size: 44, color: AppConstants.posTextLight),
             const SizedBox(height: 12),
-            Text('No orders found matching filters', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
+            Text('No completed orders found', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
             const SizedBox(height: 4),
-            Text('Try clearing or adjusting date/status filters', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight)),
+            Text('Try clearing or adjusting the date filter', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight)),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildDataTable() {
-    return Column(
-      children: [
-        // Table Header Row
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-          ),
-          child: Row(
-            children: [
-              _headerCell('ORDER ID', flex: 2),
-              _headerCell('DATE & TIME', flex: 3),
-              _headerCell('TABLE/CUSTOMER', flex: 2),
-              _headerCell('TYPE', flex: 2),
-              _headerCell('COUPON / DISCOUNT', flex: 3),
-              _headerCell('STATUS', flex: 3),
-              _headerCell('NET AMOUNT', flex: 2, alignRight: true),
-            ],
-          ),
-        ),
-        const Divider(height: 1, color: Color(0xFFF0F0F0)),
-
-        // Data Rows
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _orders.length,
-          separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF8F8F8)),
-          itemBuilder: (_, i) => _buildOrderRow(_orders[i] as Map<String, dynamic>),
-        ),
-      ],
     );
   }
 
@@ -1737,14 +1639,13 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     final tableName    = ord['table_name']   as String?;
     final customerName = ord['customer_name'] as String?;
     final customerPhone = ord['customer_phone'] as String?;
-    final status       = ord['order_status'] as String? ?? 'Pending';
+    final status       = ord['order_status'] as String? ?? OrderService.statusCompleted;
     final refundStatus = ord['refund_status'] as String? ?? 'No Refund';
     final refundedAmt  = AppConstants.parseDouble(ord['total_refunded_amount']);
     final grandTotal   = AppConstants.parseDouble(ord['grand_total']);
     final netAmount    = (grandTotal - refundedAmt).clamp(0.0, double.infinity);
     final normalDisc   = AppConstants.parseDouble(ord['discount_amount']);
     final couponInfo   = ReceiptOrder.fromOrderMap(ord);
-    final isPending    = (status == 'Pending');
 
     String tableCustomerText = 'Takeaway';
     if (orderType == 'DineIn') {
@@ -1758,13 +1659,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     }
 
     return InkWell(
-      onTap: () {
-        if (isPending) {
-          _showPendingOrderActionsModal(ord);
-        } else {
-          _showOrderDetailsModal(ord);
-        }
-      },
+      onTap: () => _showOrderDetailsModal(ord),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
@@ -1808,7 +1703,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       [
                         if (customerName != null && customerName.isNotEmpty) customerName,
                         if (customerPhone != null && customerPhone.isNotEmpty) customerPhone,
-                      ].join(' • '),
+                      ].join(' â€¢ '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppConstants.posTextMedium),
@@ -1872,7 +1767,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             Expanded(
               flex: 2,
               child: Text(
-                '₹${netAmount.toStringAsFixed(2)}',
+                'â‚¹${netAmount.toStringAsFixed(2)}',
                 textAlign: TextAlign.right,
                 style: GoogleFonts.inter(
                   fontSize: 14,
@@ -1890,7 +1785,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   Widget _buildCouponTableCell(ReceiptOrder couponInfo, double normalDisc) {
     if (!couponInfo.hasCoupon && normalDisc <= 0) {
       return Text(
-        '—',
+        'â€”',
         style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight),
       );
     }
@@ -1911,7 +1806,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             ),
           ),
           Text(
-            '-₹${normalDisc.toStringAsFixed(2)}',
+            '-â‚¹${normalDisc.toStringAsFixed(2)}',
             style: GoogleFonts.inter(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
@@ -1957,7 +1852,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               ),
             _couponTypeBadge(typeLabel),
             Text(
-              '-₹${couponInfo.couponDiscount.toStringAsFixed(2)}',
+              '-â‚¹${couponInfo.couponDiscount.toStringAsFixed(2)}',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
@@ -1970,7 +1865,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              'Manual: -₹${normalDisc.toStringAsFixed(2)}',
+              'Manual: -â‚¹${normalDisc.toStringAsFixed(2)}',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -2036,214 +1931,30 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
-  //  4. PAGINATION BAR
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  //  4. INFINITE SCROLL FOOTER
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-  Widget _buildPaginationBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Previous Page Button
-          IconButton(
-            onPressed: _currentPage > 1 ? () => _fetchData(page: _currentPage - 1) : null,
-            icon: Icon(Icons.chevron_left_rounded, color: _currentPage > 1 ? AppConstants.posTextDark : AppConstants.posTextLight),
-          ),
-          const SizedBox(width: 8),
-
-          // Page Number Buttons
-          ..._buildPageNumbers(),
-
-          const SizedBox(width: 8),
-          // Next Page Button
-          IconButton(
-            onPressed: _currentPage < _totalPages ? () => _fetchData(page: _currentPage + 1) : null,
-            icon: Icon(Icons.chevron_right_rounded, color: _currentPage < _totalPages ? AppConstants.posTextDark : AppConstants.posTextLight),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildPageNumbers() {
-    final List<Widget> pages = [];
-    const maxShown = 5;
-
-    int start = (_currentPage - 2).clamp(1, _totalPages);
-    int end   = (start + maxShown - 1).clamp(1, _totalPages);
-    if (end - start < maxShown - 1) {
-      start = (end - maxShown + 1).clamp(1, _totalPages);
-    }
-
-    if (start > 1) {
-      pages.add(_pageChip(1));
-      if (start > 2) pages.add(_ellipsisChip());
-    }
-
-    for (int i = start; i <= end; i++) {
-      pages.add(_pageChip(i));
-    }
-
-    if (end < _totalPages) {
-      if (end < _totalPages - 1) pages.add(_ellipsisChip());
-      pages.add(_pageChip(_totalPages));
-    }
-
-    return pages;
-  }
-
-  Widget _pageChip(int pageNum) {
-    final isSelected = pageNum == _currentPage;
-    return GestureDetector(
-      onTap: () => _fetchData(page: pageNum),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        width: 34, height: 34,
-        decoration: BoxDecoration(
-          color: isSelected ? AppConstants.posGreen : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(
-          child: Text(
-            '$pageNum',
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? Colors.white : AppConstants.posTextDark,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _ellipsisChip() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text('...', style: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 13)),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════
-//  IMMEDIATE PENDING ORDER ACTIONS DIALOG
-// ══════════════════════════════════════════════════════
-
-class _PendingOrderActionsDialog extends StatefulWidget {
-  final Map<String, dynamic> rawOrder;
-  final _SalesHistoryScreenState state;
-
-  const _PendingOrderActionsDialog({
-    required this.rawOrder,
-    required this.state,
-  });
-
-  @override
-  State<_PendingOrderActionsDialog> createState() => _PendingOrderActionsDialogState();
-}
-
-class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> {
-  bool _isLoading = true;
-  String? _errorMessage;
-  Map<String, dynamic>? _order;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOrder();
-  }
-
-  Future<void> _loadOrder() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final order = await ReceiptService.fetchFullOrder(widget.rawOrder);
-      if (!mounted) return;
-      setState(() {
-        _order = order;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      final sanitized = ApiErrorHelper.sanitizeFailureMessage(
-        e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''),
-      );
-      ApiErrorToaster.showIfStandardFailure(context, message: sanitized);
-      setState(() {
-        _isLoading = false;
-        _errorMessage = sanitized;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final orderNum = _order?['order_number'] as String? ??
-        widget.rawOrder['order_number'] as String? ??
-        'ORD-0000';
-
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.pending_actions_rounded, color: Color(0xFF3B82F6), size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Pending Order — #$orderNum',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 450,
-        height: 480,
-        child: _buildBody(context),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBody(BuildContext context) {
-    if (_isLoading) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildInfiniteScrollFooter() {
+    if (_isLoadingMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(
-              width: 38,
-              height: 38,
+              width: 18,
+              height: 18,
               child: CircularProgressIndicator(
-                strokeWidth: 3.0,
+                strokeWidth: 2.2,
                 color: AppConstants.posGreen,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(width: 10),
             Text(
-              'Loading pending order...',
+              'Loading more orders...',
               style: GoogleFonts.inter(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
               ),
@@ -2253,255 +1964,68 @@ class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> 
       );
     }
 
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppConstants.posRedLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.error_outline_rounded, color: AppConstants.posRed, size: 28),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Failed to load pending order',
-                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton.icon(
-                onPressed: _loadOrder,
-                icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
-                label: Text('Retry', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppConstants.posGreen,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    if (_loadMoreError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 16,
+              color: AppConstants.posRed,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                _loadMoreError!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: AppConstants.posRed,
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            TextButton.icon(
+              onPressed: _loadMoreOrders,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('Retry'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppConstants.posGreenDark,
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    final order = _order!;
-    final orderId = AppConstants.parseInt(order['id']);
-    final orderNum = order['order_number'] as String? ?? 'ORD-0000';
-    final items = order['items'] as List<dynamic>? ?? [];
-    final subtotal = AppConstants.parseDouble(order['subtotal']);
-    final discount = AppConstants.parseDouble(order['discount_amount']);
-    final taxAmount = AppConstants.parseDouble(order['tax_amount']);
-    final taxPct = AppConstants.parseDouble(order['tax_percentage']);
-    final grandTotal = AppConstants.parseDouble(order['grand_total']);
-    final receiptInfo = ReceiptOrder.fromOrderMap(order);
-    final createdAt = order['created_at'] as String? ?? '';
-    final orderType = order['order_type'] as String? ?? 'QuickSale';
-    final floorName = order['floor_name'] as String?;
-    final tableName = order['table_name'] as String?;
-    final customerId = order['customer_id'] != null ? AppConstants.parseInt(order['customer_id']) : null;
-    final customerName = order['customer_name'] as String?;
-    final customerCredits = order['customer_credits'] != null ? AppConstants.parseDouble(order['customer_credits']) : null;
-    final customerPoints = order['customer_points'] != null ? AppConstants.parseInt(order['customer_points']) : null;
+    final footerLabel = _hasMore
+        ? (_totalOrders > _orders.length
+            ? 'Showing ${_formatNumber(_orders.length)} of ${_formatNumber(_totalOrders)} orders â€” scroll to load more'
+            : 'Showing ${_formatNumber(_orders.length)} orders â€” scroll to load more')
+        : 'All ${_formatNumber(_orders.length)} orders loaded';
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              widget.state._statusBadge('Pending'),
-              const Spacer(),
-              Text(widget.state._formatDateTime(createdAt), style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black87)),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Center(
+        child: Text(
+          footerLabel,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppConstants.posTextLight,
           ),
-          const SizedBox(height: 8),
-          Text(
-            orderType == OrderService.typeDineIn
-                ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
-                : (orderType == OrderService.typeDelivery
-                    ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
-                    : 'Quick Sale · Takeaway'),
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
-          ),
-          const SizedBox(height: 14),
-          if (items.isNotEmpty) ...[
-            Text('Items (${items.length}):', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black)),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 180),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: items.length,
-                itemBuilder: (_, i) {
-                  final it = items[i] as Map<String, dynamic>;
-                  final rawName = it['product_name'] as String? ?? 'Product';
-                  final qty = AppConstants.parseInt(it['quantity'], 1);
-                  final price = AppConstants.parseDouble(it['price']);
-                  final total = price * qty;
-
-                  final nameLines = rawName.split('\n');
-                  final mainName = nameLines.first;
-                  final subLines = ReceiptItem.buildOrderItemSubLines(it);
-                  final itemNote = normalizeItemNote(it['notes']?.toString());
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                mainName,
-                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black),
-                              ),
-                            ),
-                            Text('x$qty', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
-                            const SizedBox(width: 12),
-                            Text('₹${total.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black)),
-                          ],
-                        ),
-                        if (subLines.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8, top: 2),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: subLines.map((line) {
-                                return Text(
-                                  line,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        if (itemNote != null)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8, top: 4),
-                            child: ItemNoteChip(note: itemNote),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            const Divider(height: 16),
-            if (receiptInfo.hasCoupon) ...[
-              widget.state._couponDetailsBanner(receiptInfo),
-              const SizedBox(height: 10),
-            ],
-            ...widget.state._buildFinancialBreakdownRows(
-              subtotal: subtotal,
-              normalDiscount: discount,
-              taxAmount: taxAmount,
-              taxPct: taxPct,
-              receiptOrder: receiptInfo,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text('Grand Total:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black)),
-                const Spacer(),
-                Text('₹${grandTotal.toStringAsFixed(2)}',
-                    style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Complete Order Button
-          GestureDetector(
-            onTap: () {
-              Navigator.pop(context);
-              widget.state._handlePendingOrderCompletion(
-                order: order,
-                orderNum: orderNum,
-                orderType: orderType,
-                tableName: tableName,
-                grandTotal: grandTotal,
-                customerId: customerId,
-                customerName: customerName,
-                customerCredits: customerCredits,
-                customerPoints: customerPoints,
-                orderId: orderId,
-              );
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppConstants.posGreen,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Text('Complete Order', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Cancel Order Button
-          GestureDetector(
-            onTap: () async {
-              Navigator.pop(context);
-              final res = await OrderService.instance.updateOrderStatus(orderId, OrderService.statusCancelled);
-              if (res['success'] == true && widget.state.mounted) {
-                widget.state._showSnackBar('Order #$orderNum canceled.');
-                widget.state._fetchData();
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppConstants.posRedLight,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppConstants.posRed.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.cancel_rounded, color: AppConstants.posRed, size: 18),
-                  const SizedBox(width: 8),
-                  Text('Cancel Order', style: GoogleFonts.inter(color: AppConstants.posRed, fontWeight: FontWeight.w700, fontSize: 13)),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  IMMEDIATE ORDER DETAILS DIALOG
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class _OrderDetailsDialog extends StatefulWidget {
   final Map<String, dynamic> rawOrder;
@@ -2575,7 +2099,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Order Details — #$orderNum',
+              'Order Details â€” #$orderNum',
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
             ),
           ),
@@ -2731,10 +2255,10 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                     Expanded(
                       child: Text(
                         orderType == OrderService.typeDineIn
-                            ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
+                            ? 'Dine-In Â· ${floorName ?? 'â€”'} Â· ${tableName ?? 'â€”'}'
                             : (orderType == OrderService.typeDelivery
-                                ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
-                                : 'Quick Sale · Takeaway'),
+                                ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' Â· Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
+                                : 'Quick Sale Â· Takeaway'),
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
                       ),
                     ),
@@ -2786,7 +2310,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             [
                               if (customerName != null && customerName.isNotEmpty) customerName,
                               if (customerPhone != null && customerPhone.isNotEmpty) customerPhone,
-                            ].join(' • '),
+                            ].join(' â€¢ '),
                             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
                           ),
                         ),
@@ -2823,7 +2347,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               ),
                               Text('x${it.quantity}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: qtyColor)),
                               const SizedBox(width: 12),
-                              Text('₹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
+                              Text('â‚¹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
                             ],
                           ),
                           if (subLines.isNotEmpty)
@@ -2861,7 +2385,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               const SizedBox(height: 10),
             ],
 
-            // Full money breakdown — the same figures the receipt prints.
+            // Full money breakdown â€” the same figures the receipt prints.
             ...widget.state._buildFinancialBreakdownRows(
               subtotal: subtotal,
               normalDiscount: discount,
@@ -2885,7 +2409,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 children: [
                   Text('Payable Amount:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
-                  Text('₹${receiptInfo.effectivePayableAmount.toStringAsFixed(2)}',
+                  Text('â‚¹${receiptInfo.effectivePayableAmount.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
                 ],
               ),
@@ -2894,7 +2418,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 children: [
                   Text('Grand Total:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
-                  Text('₹${grandTotal.toStringAsFixed(2)}',
+                  Text('â‚¹${grandTotal.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
                 ],
               ),
@@ -2943,7 +2467,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
                             ),
                             Text(
-                              '₹${AppConstants.parseDouble(split['amount']).toStringAsFixed(2)}',
+                              'â‚¹${AppConstants.parseDouble(split['amount']).toStringAsFixed(2)}',
                               style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
                             ),
                           ],
@@ -2962,7 +2486,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                   Text('Net Amount:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
                   Text(
-                    '₹${(grandTotal - totalRefunded).clamp(0.0, double.infinity).toStringAsFixed(2)}',
+                    'â‚¹${(grandTotal - totalRefunded).clamp(0.0, double.infinity).toStringAsFixed(2)}',
                     style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
                   ),
                 ],
@@ -3102,7 +2626,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                         ),
                         const Spacer(),
                         Text(
-                          '₹${totalRefunded.toStringAsFixed(2)}',
+                          'â‚¹${totalRefunded.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

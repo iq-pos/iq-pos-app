@@ -11,16 +11,16 @@ class AppConstants {
   // On Android emulators (e.g. MuMu Player), localhost refers to the emulator
   // itself, so route to the host machine via 10.0.2.2. Override at build time
   // with --dart-define=API_BASE_URL=https://your-server.example.com.
-  static String get baseUrl {
-    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
-    return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-        ? 'http://10.0.2.2:5000'
-        : 'http://localhost:5000';
-  }
+  // static String get baseUrl {
+  //   if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+  //   return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+  //       ? 'http://10.0.2.2:5000'
+  //       : 'http://localhost:5000';
+  // }
+  static const String baseUrl = 'https://admin.iqpos.in';
   // static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
-  /// Static fallback base URL used for Dynamic QR printing when no non-local URL is configured.
-  // static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
-static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
+  /// Default Smart Ordering web URL used for Table, Takeaway, Sign-Up, and Delivery QR codes.
+  static const String dynamicQrBaseUrl = 'https://smart-ordering.iqpos.in';
   
   static const String appUpdateLatestEndpoint = '/api/app-update/latest';
   static const String gitHubLatestReleaseApiUrl =
@@ -90,6 +90,7 @@ static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   static const String syncSettingsEndpoint = '/api/settings/sync';
   static const String printersEndpoint = '/api/printers';
   static const String syncPrintersEndpoint = '/api/printers/sync';
+    static const String validateOfflineSyncStocksEndpoint = '/api/stocks/validate-offline-sync';
 
   // ── SharedPreferences Keys ───────────────────────
   static const String prefToken = 'auth_token';
@@ -113,6 +114,13 @@ static const String dynamicQrBaseUrl = 'http://192.168.1.6:5173';
   /// The terminal this device is acting as. Stored per device, not per user:
   /// the same login on the counter till and on a tablet is two terminals.
   static const String prefTerminal = 'selected_terminal';
+
+  /// Permanently cached terminal & branch bindings retained across logout,
+  /// session resets, and Online <-> Offline mode switches so Offline Mode can
+  /// reuse the previously selected terminal and show cached terminals.
+  static const String prefSavedTerminal = 'saved_terminal_persistent';
+  static const String prefCachedTerminals = 'cached_terminals_list';
+  static const String prefSavedLocation = 'saved_location_persistent';
 
 
   // ── Color Palette ────────────────────────────────

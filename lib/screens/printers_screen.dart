@@ -11,6 +11,7 @@ import '../models/printer_group_model.dart';
 import '../models/printer_settings_model.dart';
 import '../models/receipt_model.dart' show PrintDocument;
 import '../models/receipt_routing_model.dart';
+import '../printing/android_bluetooth_printer.dart';
 import '../printing/android_usb_printer.dart';
 import '../printing/esc_pos.dart';
 import '../printing/inbuilt_printer.dart';
@@ -1112,10 +1113,22 @@ class _PrintersScreenState extends State<PrintersScreen> {
   Widget _buildPrinterRow(PrinterSettings printer) {
     final status = _testStatus[printer.id];
     final isLan = printer.connectionType == 'lan';
-    final badgeBg =
-        isLan ? AppConstants.posGreenLight : const Color(0xFFEEF2FF);
-    final badgeFg =
-        isLan ? AppConstants.posGreen : const Color(0xFF4F46E5);
+    final isWifi = printer.connectionType == 'wifi';
+    final isBt = printer.connectionType == 'bluetooth';
+    final badgeBg = isLan
+        ? AppConstants.posGreenLight
+        : isWifi
+            ? const Color(0xFFE0F2FE)
+            : isBt
+                ? const Color(0xFFEDE9FE)
+                : const Color(0xFFEEF2FF);
+    final badgeFg = isLan
+        ? AppConstants.posGreen
+        : isWifi
+            ? const Color(0xFF0369A1)
+            : isBt
+                ? const Color(0xFF6D28D9)
+                : const Color(0xFF4F46E5);
 
     return Opacity(
       opacity: printer.isEnabled ? 1 : 0.65,
@@ -1182,11 +1195,15 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         runSpacing: 4,
                         children: [
                           Text(
-                            isLan
+                            (isLan || isWifi)
                                 ? '${printer.ipAddress}:${printer.port}'
-                                : (_usesDirectUsb
-                                    ? (printer.usbDeviceKey ?? 'USB')
-                                    : 'USB / OS-installed'),
+                                : isBt
+                                    ? (printer.bluetoothAddress?.isNotEmpty == true
+                                        ? printer.bluetoothAddress!
+                                        : 'Bluetooth')
+                                    : (_usesDirectUsb
+                                        ? (printer.usbDeviceKey ?? 'USB')
+                                        : 'USB / OS-installed'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.robotoMono(
@@ -2024,6 +2041,10 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
   /// Windows, `usb:<vendor>:<product>` on Android. Held apart from
   /// [_printerName] so the list can show something a person would recognise.
   String? _usbDeviceKey;
+  late TextEditingController _bluetoothAddress;
+  List<AndroidBluetoothPrinter> _bluetoothDevices = [];
+  bool _loadingBluetooth = false;
+  String? _bluetoothNotice;
   late TextEditingController _ipAddress;
   late TextEditingController _port;
   late String _paperSize;
@@ -2073,6 +2094,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
     _printerName = TextEditingController(text: p?.printerName ?? '');
     // Printers saved before the split addressed the device by its name.
     _usbDeviceKey = p?.usbDeviceKey ?? (p?.connectionType == 'usb' ? p?.printerName : null);
+    _bluetoothAddress = TextEditingController(text: p?.bluetoothAddress ?? '');
     _ipAddress = TextEditingController(text: p?.ipAddress ?? '');
     _port = TextEditingController(
         text: p?.port != null ? p!.port.toString() : '9100');
@@ -2103,6 +2125,9 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
     }
 
     _loadSystemPrinters();
+    if (_connectionType == 'bluetooth') {
+      _loadBluetoothPrinters();
+    }
     _loadPrinterGroups();
 
     if (_usesDirectUsb) {
@@ -2129,6 +2154,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
     _usbWatch?.cancel();
     _businessName.dispose();
     _printerName.dispose();
+    _bluetoothAddress.dispose();
     _ipAddress.dispose();
     _port.dispose();
     _addrLine1.dispose();
@@ -2144,6 +2170,102 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
     final printers = await PrinterService.instance.getSystemPrinters();
     if (!mounted) return;
     setState(() => _systemPrinters = printers);
+  }
+
+  Future<void> _loadBluetoothPrinters({bool requestPermission = false}) async {
+    if (_connectionType != 'bluetooth') return;
+    if (!kIsWeb && !Platform.isAndroid) {
+      setState(() {
+        _bluetoothDevices = const [];
+        _loadingBluetooth = false;
+        _bluetoothNotice =
+            'Direct Bluetooth printing (SPP) is supported on Android. On Windows, enter a MAC address or pair the printer in Windows Settings and add it as a USB printer.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loadingBluetooth = true;
+      _bluetoothNotice = null;
+    });
+
+    if (requestPermission) {
+      final granted = await requestAndroidBluetoothPermission();
+      if (!mounted) return;
+      if (!granted) {
+        setState(() {
+          _loadingBluetooth = false;
+          _bluetoothNotice =
+              'Bluetooth permission was denied. Please allow Nearby Devices / Bluetooth access to list paired printers.';
+        });
+        return;
+      }
+    }
+
+    var res = await PrinterService.instance.getBluetoothPrinters();
+    if (!mounted) return;
+    if (res.error != null &&
+        res.error!.toLowerCase().contains('permission') &&
+        !requestPermission) {
+      final granted = await requestAndroidBluetoothPermission();
+      if (!mounted) return;
+      if (granted) {
+        res = await PrinterService.instance.getBluetoothPrinters();
+        if (!mounted) return;
+      }
+    }
+
+    setState(() {
+      _loadingBluetooth = false;
+      _bluetoothDevices = res.devices;
+      _bluetoothNotice = res.error;
+    });
+  }
+
+  List<DropdownMenuItem<String>> _bluetoothDropdownItems() {
+    final items = _bluetoothDevices
+        .map((d) => DropdownMenuItem<String>(
+              value: d.address,
+              child: Text(
+                d.isLikelyPrinter
+                    ? '${d.displayName} (${d.address}) ★'
+                    : '${d.displayName} (${d.address})',
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontSize: 13),
+              ),
+            ))
+        .toList();
+
+    final saved = _bluetoothAddress.text.trim();
+    if (saved.isNotEmpty && !_bluetoothDevices.any((d) => d.address == saved)) {
+      final label = _printerName.text.trim().isEmpty
+          ? saved
+          : '${_printerName.text.trim()} ($saved)';
+      items.add(DropdownMenuItem<String>(
+        value: saved,
+        child: Text(
+          '$label — saved',
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: AppConstants.posTextMedium,
+          ),
+        ),
+      ));
+    }
+    return items;
+  }
+
+  void _handlePickBluetoothDevice(String? address) {
+    if (address == null) return;
+    final match = _bluetoothDevices.where((d) => d.address == address).firstOrNull;
+    setState(() {
+      _bluetoothAddress.text = address;
+      if (match != null) {
+        _printerName.text = match.displayName;
+      }
+      _error = '';
+    });
   }
 
   /// The dropdown's options, keyed by platform address: every detected printer,
@@ -2255,10 +2377,16 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
           : 'Printer name is required.');
       return;
     }
-    if (_connectionType == 'lan' &&
+    if ((_connectionType == 'lan' || _connectionType == 'wifi') &&
         (_ipAddress.text.trim().isEmpty || _port.text.trim().isEmpty)) {
-      setState(() =>
-          _error = 'IP address and port are required for LAN printers.');
+      setState(() => _error =
+          'IP address and port are required for ${_connectionType == 'wifi' ? 'Wi-Fi' : 'LAN'} printers.');
+      return;
+    }
+    if (_connectionType == 'bluetooth' &&
+        _bluetoothAddress.text.trim().isEmpty) {
+      setState(() => _error =
+          'Select a paired Bluetooth printer or enter its MAC address.');
       return;
     }
 
@@ -2270,6 +2398,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
       widget.initialPrinter?.effectivePrinterGroups ?? const [],
     );
     final primaryGroup = chosenGroups.isNotEmpty ? chosenGroups.first : null;
+    final isNet = _connectionType == 'lan' || _connectionType == 'wifi';
 
     final result = _isEdit
         ? await PrinterService.instance.update(
@@ -2277,12 +2406,12 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
             businessName: _businessName.text.trim(),
             printerName: _printerName.text.trim(),
             connectionType: _connectionType,
-            usbDeviceKey: _connectionType == 'usb' ? _usbDeviceKey : null,
-            ipAddress:
-                _connectionType == 'lan' ? _ipAddress.text.trim() : null,
-            port: _connectionType == 'lan'
-                ? int.tryParse(_port.text.trim())
+            bluetoothAddress: _connectionType == 'bluetooth'
+                ? _bluetoothAddress.text.trim()
                 : null,
+            usbDeviceKey: _connectionType == 'usb' ? _usbDeviceKey : null,
+            ipAddress: isNet ? _ipAddress.text.trim() : null,
+            port: isNet ? int.tryParse(_port.text.trim()) : null,
             paperSize: _paperSize,
             storeLogo: _storeLogo,
             addrLine1: _nullIfEmpty(_addrLine1.text),
@@ -2309,12 +2438,12 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
             businessName: _businessName.text.trim(),
             printerName: _printerName.text.trim(),
             connectionType: _connectionType,
-            usbDeviceKey: _connectionType == 'usb' ? _usbDeviceKey : null,
-            ipAddress:
-                _connectionType == 'lan' ? _ipAddress.text.trim() : null,
-            port: _connectionType == 'lan'
-                ? int.tryParse(_port.text.trim())
+            bluetoothAddress: _connectionType == 'bluetooth'
+                ? _bluetoothAddress.text.trim()
                 : null,
+            usbDeviceKey: _connectionType == 'usb' ? _usbDeviceKey : null,
+            ipAddress: isNet ? _ipAddress.text.trim() : null,
+            port: isNet ? int.tryParse(_port.text.trim()) : null,
             paperSize: _paperSize,
             storeLogo: _storeLogo,
             addrLine1: _nullIfEmpty(_addrLine1.text),
@@ -2439,7 +2568,11 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                     child: Text(
                       _connectionType == 'lan'
                           ? 'LAN printer settings & group routing sync automatically across terminals.'
-                          : 'USB printer settings & group routing are saved locally on this terminal.',
+                          : _connectionType == 'wifi'
+                              ? 'Wi-Fi printer settings & group routing sync automatically across terminals.'
+                              : _connectionType == 'bluetooth'
+                                  ? 'Bluetooth printer settings & group routing are saved locally on this terminal.'
+                                  : 'USB printer settings & group routing are saved locally on this terminal.',
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12,
@@ -2608,7 +2741,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
       subtitle: 'Connection mode, printer identity, paper size, and item group',
       trailing: Tooltip(
         message:
-            'USB printers are auto-detected; LAN printers connect via IP + port.',
+            'USB printers are auto-detected; LAN and Wi-Fi connect via IP + port; Bluetooth connects to paired SPP printers.',
         child: const Icon(Icons.info_outline_rounded,
             size: 18, color: AppConstants.posGreen),
       ),
@@ -2625,18 +2758,38 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppConstants.posBorderMedium),
             ),
-            child: Row(
+            child: Column(
               children: [
-                _buildConnectionToggleOption(
-                  type: 'usb',
-                  label: 'USB Printer',
-                  icon: Icons.usb_rounded,
+                Row(
+                  children: [
+                    _buildConnectionToggleOption(
+                      type: 'usb',
+                      label: 'USB Printer',
+                      icon: Icons.usb_rounded,
+                    ),
+                    const SizedBox(width: 4),
+                    _buildConnectionToggleOption(
+                      type: 'lan',
+                      label: 'LAN Printer',
+                      icon: Icons.lan_rounded,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                _buildConnectionToggleOption(
-                  type: 'lan',
-                  label: 'LAN Printer',
-                  icon: Icons.lan_rounded,
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    _buildConnectionToggleOption(
+                      type: 'wifi',
+                      label: 'Wi-Fi Printer',
+                      icon: Icons.wifi_rounded,
+                    ),
+                    const SizedBox(width: 4),
+                    _buildConnectionToggleOption(
+                      type: 'bluetooth',
+                      label: 'Bluetooth Printer',
+                      icon: Icons.bluetooth_rounded,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -2700,12 +2853,109 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                     height: 1.4),
               ),
             ),
+        ] else if (_connectionType == 'bluetooth') ...[
+          Row(
+            children: [
+              Expanded(
+                child: _labelWithIcon(
+                    Icons.bluetooth_rounded, 'Paired Bluetooth Printer'),
+              ),
+              InkWell(
+                onTap: _loadingBluetooth
+                    ? null
+                    : () => _loadBluetoothPrinters(requestPermission: true),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_loadingBluetooth)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppConstants.posGreen,
+                          ),
+                        )
+                      else
+                        const Icon(Icons.refresh_rounded,
+                            size: 14, color: AppConstants.posGreen),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Scan',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppConstants.posGreenDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _dropdown(
+            value: _bluetoothAddress.text.trim().isEmpty
+                ? null
+                : _bluetoothAddress.text.trim(),
+            hint: 'Choose a paired Bluetooth printer…',
+            items: _bluetoothDropdownItems(),
+            onChanged: _handlePickBluetoothDevice,
+          ),
+          if (_bluetoothNotice != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _bluetoothNotice!,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  color: const Color(0xFFB45309),
+                  height: 1.4,
+                ),
+              ),
+            )
+          else if (_bluetoothDevices.isEmpty && !_loadingBluetooth)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Pair your thermal printer in device Bluetooth Settings first, then tap Scan to pick it — or enter its MAC address below.',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  color: AppConstants.posTextMedium,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          const SizedBox(height: 14),
+          _labelWithIcon(Icons.print_rounded, 'Printer name'),
+          const SizedBox(height: 6),
+          _textField(
+            _printerName,
+            hint: 'e.g. Handheld BT Printer',
+            prefixIcon: Icons.badge_outlined,
+          ),
+          const SizedBox(height: 14),
+          _labelWithIcon(Icons.bluetooth_connected_rounded, 'MAC address'),
+          const SizedBox(height: 6),
+          _textField(
+            _bluetoothAddress,
+            hint: 'AA:BB:CC:DD:EE:FF',
+            mono: true,
+            prefixIcon: Icons.tag_rounded,
+          ),
         ] else ...[
           _labelWithIcon(Icons.print_rounded, 'Printer name'),
           const SizedBox(height: 6),
           _textField(
             _printerName,
-            hint: 'e.g. Counter printer',
+            hint: _connectionType == 'wifi'
+                ? 'e.g. Wi-Fi Counter printer'
+                : 'e.g. Counter printer',
             prefixIcon: Icons.badge_outlined,
           ),
           const SizedBox(height: 14),
@@ -3384,12 +3634,14 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
             _error = '';
             _printerName.text = '';
             _usbDeviceKey = null;
-            if (type == 'lan' && _port.text.trim().isEmpty) {
+            if ((type == 'lan' || type == 'wifi') && _port.text.trim().isEmpty) {
               _port.text = '9100';
             }
           });
           if (type == 'usb') {
             _loadSystemPrinters();
+          } else if (type == 'bluetooth') {
+            _loadBluetoothPrinters();
           }
         },
         child: AnimatedContainer(

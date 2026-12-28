@@ -25,6 +25,15 @@ class PrinterJobQueue {
     return 'transport:lan:$host:${port ?? 9100}';
   }
 
+  static String wifiTransportKey(String? ipAddress, int? port) {
+    final host = (ipAddress ?? '').trim().toLowerCase();
+    return 'transport:wifi:$host:${port ?? 9100}';
+  }
+
+  static String bluetoothTransportKey(String address) {
+    return 'transport:bluetooth:${address.trim().toLowerCase()}';
+  }
+
   static String usbTransportKey(String deviceName) {
     return 'transport:usb:${deviceName.trim().toLowerCase()}';
   }
@@ -32,9 +41,18 @@ class PrinterJobQueue {
   static const String inbuiltTransportKey = 'transport:inbuilt';
 
   static String printerLogicalKey(PrinterSettings printer) {
-    if (printer.connectionType == 'lan') {
+    final conn = printer.connectionType.trim().toLowerCase();
+    if (conn == 'lan') {
       final host = (printer.ipAddress ?? '').trim().toLowerCase();
       return 'printer:lan:$host:${printer.port ?? 9100}';
+    }
+    if (conn == 'wifi') {
+      final host = (printer.ipAddress ?? '').trim().toLowerCase();
+      return 'printer:wifi:$host:${printer.port ?? 9100}';
+    }
+    if (conn == 'bluetooth') {
+      final addr = (printer.bluetoothAddress ?? printer.printerName).trim().toLowerCase();
+      return 'printer:bluetooth:$addr';
     }
     final dev = (printer.usbDeviceKey ?? printer.printerName).trim().toLowerCase();
     return 'printer:usb:$dev';

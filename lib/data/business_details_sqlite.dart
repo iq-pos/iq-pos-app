@@ -46,7 +46,7 @@ class BusinessDetailsSqlite {
   bool _opened = false;
 
   static const String _fileName = 'pos_business_details.db';
-  static const int _schemaVersion = 6;
+  static const int _schemaVersion = 8;
   static const String _reminderTable = 'license_expiration_reminder';
 
   static int _effectiveLocationId(int? locationId) {
@@ -137,6 +137,9 @@ class BusinessDetailsSqlite {
         module_smart_ordering INTEGER NOT NULL DEFAULT 0,
         module_sales_commission INTEGER NOT NULL DEFAULT 0,
         module_product_tax INTEGER NOT NULL DEFAULT 0,
+        module_location_map INTEGER NOT NULL DEFAULT 0,
+        module_online_mode INTEGER NOT NULL DEFAULT 1,
+        module_food_delivery INTEGER NOT NULL DEFAULT 1,
         expiration_date TEXT,
         license_days_remaining INTEGER,
         is_license_expired INTEGER NOT NULL DEFAULT 0,
@@ -183,6 +186,15 @@ class BusinessDetailsSqlite {
       if (!columns.contains('module_product_tax')) {
         await db.execute('ALTER TABLE business_details ADD COLUMN module_product_tax INTEGER NOT NULL DEFAULT 0');
       }
+      if (!columns.contains('module_location_map')) {
+        await db.execute('ALTER TABLE business_details ADD COLUMN module_location_map INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!columns.contains('module_online_mode')) {
+        await db.execute('ALTER TABLE business_details ADD COLUMN module_online_mode INTEGER NOT NULL DEFAULT 1');
+      }
+      if (!columns.contains('module_food_delivery')) {
+        await db.execute('ALTER TABLE business_details ADD COLUMN module_food_delivery INTEGER NOT NULL DEFAULT 1');
+      }
       if (!columns.contains('expiration_date')) {
         await db.execute('ALTER TABLE business_details ADD COLUMN expiration_date TEXT');
       }
@@ -227,6 +239,9 @@ class BusinessDetailsSqlite {
           module_smart_ordering INTEGER NOT NULL DEFAULT 0,
           module_sales_commission INTEGER NOT NULL DEFAULT 0,
           module_product_tax INTEGER NOT NULL DEFAULT 0,
+          module_location_map INTEGER NOT NULL DEFAULT 0,
+          module_online_mode INTEGER NOT NULL DEFAULT 1,
+          module_food_delivery INTEGER NOT NULL DEFAULT 1,
           expiration_date TEXT,
           license_days_remaining INTEGER,
           is_license_expired INTEGER NOT NULL DEFAULT 0,

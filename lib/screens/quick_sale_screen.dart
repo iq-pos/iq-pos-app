@@ -19,6 +19,7 @@ import '../state/product_catalog.dart';
 import '../state/stock_store.dart';
 import '../utils/cart_signature.dart';
 import '../utils/order_pricing.dart';
+import '../utils/proportional_price.dart';
 import '../widgets/apply_coupon_dialog.dart';
 import '../widgets/cart_quantity_dialog.dart';
 import '../widgets/category_selector.dart';
@@ -27,9 +28,9 @@ import '../widgets/product_image.dart';
 import '../widgets/product_search_bar.dart';
 import '../widgets/variation_selection_dialog.dart';
 import '../services/order_service.dart';
+import '../services/post_payment_receipt_coordinator.dart';
 import '../services/product_service.dart';
 import '../services/receipt_auto_print.dart';
-import '../services/receipt_service.dart';
 import '../models/receipt_model.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
@@ -55,24 +56,36 @@ class _CartItem {
   final ProductVariationModel? selectedVariation;
   int quantity;
   double customPrice;
+  bool isPriceOverridden;
   List<ProductModifierModel> selectedModifiers;
-  final List<SelectedModifierEntry> modifierEntries;
-  final List<SelectedComboItemConfig> comboSelections;
+  List<SelectedModifierEntry> modifierEntries;
+  List<SelectedComboItemConfig> comboSelections;
   String? notes;
+  double? originalBasePrice;
+  double? adjustedBasePrice;
+  List<SelectedModifierEntry>? originalModifierEntries;
+  List<SelectedComboItemConfig>? originalComboSelections;
+  List<ProductModifierModel>? originalLegacyModifiers;
 
   _CartItem({
     required this.product,
     this.selectedVariation,
     int quantity = 1,
     double? customPrice,
+    this.isPriceOverridden = false,
     List<ProductModifierModel>? selectedModifiers,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
     this.notes,
+    this.originalBasePrice,
+    this.adjustedBasePrice,
+    this.originalModifierEntries,
+    this.originalComboSelections,
+    this.originalLegacyModifiers,
   }) : quantity = quantity,
        selectedModifiers = selectedModifiers ?? [],
-       modifierEntries = modifierEntries ?? const [],
-       comboSelections = comboSelections ?? const [],
+       modifierEntries = List<SelectedModifierEntry>.from(modifierEntries ?? const []),
+       comboSelections = List<SelectedComboItemConfig>.from(comboSelections ?? const []),
        customPrice =
            customPrice ??
            ((selectedVariation?.price ?? product.price) +
@@ -92,8 +105,193 @@ class _CartItem {
                          )));
 
   double get unitPrice => customPrice;
-  double get total => unitPrice * quantity;
+  double get total => roundMoney2(unitPrice * quantity);
   double get basePrice => selectedVariation?.price ?? product.price;
+  double get effectiveOriginalBasePrice => originalBasePrice ?? basePrice;
+  double get modifiersPerUnit {
+    if (modifierEntries.isNotEmpty) {
+      return modifierEntries.fold(0.0, (s, m) => s + m.totalPerParentUnit);
+    }
+    if (comboSelections.isNotEmpty) {
+      return comboSelections.fold(0.0, (s, c) => s + c.modifiersTotal);
+    }
+    return selectedModifiers.fold(0.0, (s, m) => s + m.price);
+  }
+
+  List<ProportionalModInput> get originalProportionalModifiers {
+    if (originalComboSelections != null && originalComboSelections!.isNotEmpty) {
+      return [
+        for (final ci in originalComboSelections!)
+          for (final m in ci.selectedModifiers)
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+      ];
+    }
+    if (comboSelections.isNotEmpty) {
+      return [
+        for (final ci in comboSelections)
+          for (final m in ci.selectedModifiers)
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+      ];
+    }
+    if (originalModifierEntries != null && originalModifierEntries!.isNotEmpty) {
+      return [
+        for (final m in originalModifierEntries!)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+    }
+    if (modifierEntries.isNotEmpty) {
+      return [
+        for (final m in modifierEntries)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+    }
+    final legacySrc = (originalLegacyModifiers != null &&
+            originalLegacyModifiers!.isNotEmpty)
+        ? originalLegacyModifiers!
+        : selectedModifiers;
+    if (legacySrc.isEmpty) return const [];
+    final counts = <String, ({double price, int qty})>{};
+    for (final m in legacySrc) {
+      final prev = counts[m.name];
+      counts[m.name] = (price: m.price, qty: (prev?.qty ?? 0) + 1);
+    }
+    return [
+      for (final e in counts.entries)
+        ProportionalModInput(
+          name: e.key,
+          originalUnitPrice: e.value.price,
+          quantity: e.value.qty,
+        ),
+    ];
+  }
+
+  /// Captures immutable original prices on first override and distributes
+  /// [newTotal] proportionally across the base product and all modifiers.
+  void applyProportionalPrice(double newTotal) {
+    if (quantity <= 0) return;
+    originalBasePrice ??= basePrice;
+    originalComboSelections ??= comboSelections
+        .map(
+          (ci) => ci.copyWith(
+            selectedModifiers: ci.selectedModifiers
+                .map((m) => m.copyWith(unitPrice: m.effectiveOriginalUnitPrice))
+                .toList(),
+          ),
+        )
+        .toList();
+    originalModifierEntries ??= modifierEntries
+        .map((m) => m.copyWith(unitPrice: m.effectiveOriginalUnitPrice))
+        .toList();
+    originalLegacyModifiers ??= selectedModifiers
+        .map((m) => ProductModifierModel(id: m.id, productId: m.productId, name: m.name, price: m.price))
+        .toList();
+
+    final targetUnit = roundMoney2(newTotal / quantity);
+
+    if (originalComboSelections!.isNotEmpty) {
+      final flatInputs = <ProportionalModInput>[];
+      for (final ci in originalComboSelections!) {
+        for (final m in ci.selectedModifiers) {
+          flatInputs.add(
+            ProportionalModInput(
+              name: m.modifierName,
+              originalUnitPrice: m.effectiveOriginalUnitPrice,
+              quantity: m.quantity,
+            ),
+          );
+        }
+      }
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: flatInputs,
+        targetUnitPrice: targetUnit,
+      );
+      var flatIdx = 0;
+      comboSelections = [
+        for (final ci in originalComboSelections!)
+          ci.copyWith(
+            selectedModifiers: [
+              for (final m in ci.selectedModifiers)
+                m.copyWith(
+                  unitPrice: split.modifierUnitPrices[flatIdx++],
+                  originalUnitPrice: m.effectiveOriginalUnitPrice,
+                ),
+            ],
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else if (originalModifierEntries!.isNotEmpty) {
+      final inputs = [
+        for (final m in originalModifierEntries!)
+          ProportionalModInput(
+            name: m.modifierName,
+            originalUnitPrice: m.effectiveOriginalUnitPrice,
+            quantity: m.quantity,
+          ),
+      ];
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: inputs,
+        targetUnitPrice: targetUnit,
+      );
+      modifierEntries = [
+        for (var i = 0; i < originalModifierEntries!.length; i++)
+          originalModifierEntries![i].copyWith(
+            unitPrice: split.modifierUnitPrices[i],
+            originalUnitPrice: originalModifierEntries![i].effectiveOriginalUnitPrice,
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else if (originalLegacyModifiers!.isNotEmpty) {
+      final inputs = [
+        for (final m in originalLegacyModifiers!)
+          ProportionalModInput(
+            name: m.name,
+            originalUnitPrice: m.price,
+            quantity: 1,
+          ),
+      ];
+      final split = allocateProportionalItemPrice(
+        originalBasePrice: originalBasePrice!,
+        originalModifiers: inputs,
+        targetUnitPrice: targetUnit,
+      );
+      selectedModifiers = [
+        for (var i = 0; i < originalLegacyModifiers!.length; i++)
+          ProductModifierModel(
+            id: originalLegacyModifiers![i].id,
+            productId: originalLegacyModifiers![i].productId,
+            name: originalLegacyModifiers![i].name,
+            price: split.modifierUnitPrices[i],
+          ),
+      ];
+      adjustedBasePrice = split.basePrice;
+      customPrice = split.unitTotal;
+    } else {
+      adjustedBasePrice = targetUnit;
+      customPrice = targetUnit;
+    }
+
+    isPriceOverridden = true;
+  }
 
   String get signature => cartSignatureV2(
         product: product,
@@ -169,7 +367,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   int? _customerPoints;
 
   // Tax from settings (active business/cart Tax Group or fallback single rate)
-  double _taxPercentage = 5.0;
+  double _taxPercentage = 0.0;
   TaxGroupModel? _activeTaxGroup;
   bool _productBasedTaxEnabled = false;
   List<TaxItemModel> _availableTaxes = const [];
@@ -287,6 +485,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         allModifiers: allMods,
         allModifierSets: allSets,
         productLookup: _catalog.productById,
+        isPriceOverridden: item.isPriceOverridden,
       );
       if (res.changed) {
         _cart[idx] = _CartItem(
@@ -294,10 +493,16 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           selectedVariation: res.selectedVariation,
           quantity: item.quantity,
           customPrice: res.customPrice,
+          isPriceOverridden: item.isPriceOverridden,
           selectedModifiers: item.selectedModifiers,
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
           notes: item.notes,
+          originalBasePrice: item.originalBasePrice,
+          adjustedBasePrice: item.adjustedBasePrice,
+          originalModifierEntries: item.originalModifierEntries,
+          originalComboSelections: item.originalComboSelections,
+          originalLegacyModifiers: item.originalLegacyModifiers,
         );
       }
     }
@@ -2187,8 +2392,13 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
               onDecrement: () => _decrementLine(item),
               onIncrement: () => _incrementLine(item),
               onQuantityChanged: (newQty) => _setLineQuantity(item, newQty),
+              originalBasePrice: item.effectiveOriginalBasePrice,
+              proportionalModifiers: item.originalProportionalModifiers,
               onTotalChanged: (newTotal) {
-                setState(() => item.customPrice = newTotal / item.quantity);
+                if (item.quantity <= 0) return;
+                setState(() {
+                  item.applyProportionalPrice(newTotal);
+                });
                 _revalidateAppliedCoupon();
               },
               onRemove: () => _removeLine(item),
@@ -2406,6 +2616,13 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         });
       }
 
+      final itemTaxBreakdowns = _pricing.itemTaxBreakdowns;
+      final itemTb = idx < itemTaxBreakdowns.length ? itemTaxBreakdowns[idx] : null;
+      final bool hasProdTax = itemTb != null &&
+          itemTb.source == 'product_wise' &&
+          itemTb.productTaxEnabled &&
+          itemTb.totalTaxAmount > 0;
+
       out.add(
         ReceiptItem(
           cartItemId: idx,
@@ -2418,6 +2635,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           comboItems: combos,
           selectedModifiers: mods,
           notes: normalizeItemNote(i.notes),
+          productTaxAmount: hasProdTax ? itemTb.totalTaxAmount : 0.0,
+          hasProductBasedTax: hasProdTax,
         ),
       );
     }
@@ -2461,7 +2680,16 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         isCombo: i.product.isCombo,
         modifierEntries: i.modifierEntries,
         selectedModifiers: i.selectedModifiers,
+        originalLegacyModifiers:
+            i.isPriceOverridden ? i.originalLegacyModifiers : null,
       );
+
+      final effectiveBasePrice = i.isPriceOverridden
+          ? (i.adjustedBasePrice ??
+              ((i.unitPrice - i.modifiersPerUnit) > 0
+                  ? roundMoney2(i.unitPrice - i.modifiersPerUnit)
+                  : 0.0))
+          : i.basePrice;
 
       return {
         'product_id': i.product.id,
@@ -2476,9 +2704,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         },
         'product_name': formattedName,
         'product_type': i.product.productType,
-        'base_price': i.basePrice,
+        'base_price': effectiveBasePrice,
+        'modifiers_total': roundMoney2(i.modifiersPerUnit),
         'quantity': i.quantity,
-        'price': i.unitPrice,
+        'price': roundMoney2(i.unitPrice),
+        if (i.isPriceOverridden) ...{
+          'is_price_overridden': true,
+          'original_base_price': i.effectiveOriginalBasePrice,
+        },
         if (modifiersPayload != null) 'modifiers': modifiersPayload,
         if (i.product.isCombo && i.comboSelections.isNotEmpty)
           'combo_selections':
@@ -2578,6 +2811,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     // Show only a loader while the pending order API request is processing.
     // Once the response is received, display the pending order confirmation details.
     if (mode == 'pending') {
+      if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+        return;
+      }
+      if (!mounted) return;
       final rejectedRes = await showQuickSalePendingOrderDialog(
         context: context,
         initialGrandTotal: _grandTotal,
@@ -2636,6 +2873,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       }
       return;
     }
+
+    if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
+      return;
+    }
+    if (!mounted) return;
 
     // 5.2 Quick Sale – Complete Order and Payment Selection
     // When the user clicks Complete Order:
@@ -2814,6 +3056,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         final finalRoType = serverRoType ?? (_pricing.hasRoundOff ? _roundOffType : null);
 
         final completedId = AppConstants.parseInt(res['order_id'] ?? res['id']);
+        Map<String, dynamic>? kitchenSnapshot;
         if (completedId != 0) {
           ReceiptAutoPrint.instance.markAsPrinted(completedId);
           final fullOrderMap = Map<String, dynamic>.from(
@@ -2824,12 +3067,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           if (!fullOrderMap.containsKey('items') ||
               (fullOrderMap['items'] is List &&
                   (fullOrderMap['items'] as List).isEmpty)) {
-            fullOrderMap['items'] = itemsPayload;
+            fullOrderMap['items'] = [
+              for (final item in itemsPayload) Map<String, dynamic>.from(item),
+            ];
           }
-          await ReceiptService.printKitchenTicket(order: fullOrderMap);
+          kitchenSnapshot = fullOrderMap;
         }
 
-        final businessName = await ReceiptService.resolveBusinessName();
+        // Display preview immediately with cached business name while all
+        // remaining metadata, kitchen claim/detail fetch/print, and customer
+        // thermal printing execute independently in the background.
+        final cachedBusinessName =
+            PostPaymentReceiptCoordinator.resolveCachedBusinessName();
 
         completedOrderNumber = orderNum;
         completedGrandTotal = paidTotal;
@@ -2888,10 +3137,20 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         );
         final receiptItems = _buildReceiptItems();
 
+        final postPaymentJob =
+            PostPaymentReceiptCoordinator.instance.startQuickSalePostPayment(
+          order: receiptOrder,
+          items: receiptItems,
+          kitchenOrderSnapshot: kitchenSnapshot ?? const <String, dynamic>{},
+          shouldPrintKitchen: kitchenSnapshot != null,
+          initialBusinessName: cachedBusinessName,
+        );
+
         return ReceiptLoadPayload(
           order: receiptOrder,
           items: receiptItems,
-          businessName: businessName,
+          businessName: cachedBusinessName,
+          externalJob: postPaymentJob,
         );
       },
     );

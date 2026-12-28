@@ -15,6 +15,10 @@ class LocationModel {
   final String? state;
   final String? postalCode;
   final String? country;
+  final double? latitude;
+  final double? longitude;
+  final String? placeId;
+  final String? formattedAddress;
   final String timezone;
   final bool isDefault;
   final String status;
@@ -39,6 +43,10 @@ class LocationModel {
     this.state,
     this.postalCode,
     this.country,
+    this.latitude,
+    this.longitude,
+    this.placeId,
+    this.formattedAddress,
     this.timezone = 'UTC',
     this.isDefault = false,
     this.status = 'Active',
@@ -51,6 +59,24 @@ class LocationModel {
   });
 
   bool get isActive => status.toLowerCase() == 'active';
+
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      latitude!.isFinite &&
+      longitude!.isFinite &&
+      latitude! >= -90 &&
+      latitude! <= 90 &&
+      longitude! >= -180 &&
+      longitude! <= 180;
+
+  static double? _parseDoubleOrNull(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    final s = '$v'.trim();
+    if (s.isEmpty) return null;
+    return double.tryParse(s);
+  }
 
   String get displayLabel {
     final cleanCode = locationCode.trim();
@@ -86,6 +112,10 @@ class LocationModel {
       state: json['state']?.toString(),
       postalCode: json['postal_code']?.toString(),
       country: json['country']?.toString(),
+      latitude: _parseDoubleOrNull(json['latitude']),
+      longitude: _parseDoubleOrNull(json['longitude']),
+      placeId: json['place_id']?.toString(),
+      formattedAddress: json['formatted_address']?.toString(),
       timezone: json['timezone']?.toString() ?? 'UTC',
       isDefault: _parseBool(json['is_default']),
       status: json['status']?.toString() ?? 'Active',
@@ -112,6 +142,10 @@ class LocationModel {
         'state': state,
         'postal_code': postalCode,
         'country': country,
+        'latitude': latitude,
+        'longitude': longitude,
+        'place_id': placeId,
+        'formatted_address': formattedAddress,
         'timezone': timezone,
         'is_default': isDefault,
         'status': status,
@@ -142,6 +176,10 @@ class LocationModel {
     String? state,
     String? postalCode,
     String? country,
+    double? latitude,
+    double? longitude,
+    String? placeId,
+    String? formattedAddress,
     String? timezone,
     bool? isDefault,
     String? status,
@@ -166,6 +204,10 @@ class LocationModel {
       state: state ?? this.state,
       postalCode: postalCode ?? this.postalCode,
       country: country ?? this.country,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      placeId: placeId ?? this.placeId,
+      formattedAddress: formattedAddress ?? this.formattedAddress,
       timezone: timezone ?? this.timezone,
       isDefault: isDefault ?? this.isDefault,
       status: status ?? this.status,

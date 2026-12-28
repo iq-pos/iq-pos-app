@@ -587,7 +587,7 @@ void main() {
       expect(bytes58, isNotEmpty);
     });
 
-    test('buildCategoryReportLines formats continuous product table without category headings, and has single overall summary', () {
+    test('buildCategoryReportLines groups products by category with category subtotals and overall summary', () {
       final payload = _sampleProductPayload();
       final lines = buildCategoryReportLines(
         businessName: 'IQ Bistro Test',
@@ -602,12 +602,13 @@ void main() {
 
       expect(joined, contains('CATEGORY REPORT'));
       expect(joined, contains('CATEGORY SALES SUMMARY'));
+      expect(joined, contains('Pizza - 15'));
+      expect(joined, contains('Beverages - 8'));
       expect(joined, contains('Margherita'));
       expect(joined, contains('Pepperoni Feast'));
       expect(joined, contains('Cold Coffee'));
-      // Must NOT contain category headings
-      expect(joined, isNot(contains('Pizza -')));
-      expect(joined, isNot(contains('Beverages -')));
+      expect(joined, contains('Sub Total (Pizza)'));
+      expect(joined, contains('Sub Total (Beverages)'));
       // Bottom summary
       expect(joined, contains('Total Qty'));
       expect(joined, contains('Total Return Qty'));
@@ -832,12 +833,13 @@ void main() {
       expect(find.textContaining('Margherita'), findsOneWidget);
       expect(find.textContaining('Pepperoni Feast'), findsOneWidget);
       expect(find.textContaining('Cold Coffee'), findsOneWidget);
-      // No category headings in Category Report
-      expect(find.textContaining('Pizza - 15'), findsNothing);
-      expect(find.textContaining('Beverages - 8'), findsNothing);
-      expect(find.textContaining('Total Qty'), findsOneWidget);
-      expect(find.textContaining('Total Return Qty'), findsOneWidget);
-      expect(find.textContaining('Sub Total'), findsOneWidget);
+      expect(find.textContaining('Pizza - 15'), findsOneWidget);
+      expect(find.textContaining('Beverages - 8'), findsOneWidget);
+      expect(find.textContaining('Sub Total (Pizza)'), findsOneWidget);
+      expect(find.textContaining('Sub Total (Beverages)'), findsOneWidget);
+      expect(find.textContaining('Total Qty'), findsWidgets);
+      expect(find.textContaining('Total Return Qty'), findsWidgets);
+      expect(find.textContaining('Sub Total'), findsWidgets);
       expect(find.textContaining('Rs 1840.00'), findsOneWidget);
       expect(requests, contains('GET /api/reports/category'));
     });
@@ -1156,12 +1158,13 @@ void main() {
         expect(find.textContaining('Rs 100.00'), findsOneWidget);
         expect(find.textContaining('Rs 800.00'), findsWidgets);
 
-        // Category Report remains completely untouched
+        // Category Report groups by category and displays modifiers + base + combined total
         await tester.tap(find.text('Category Report').first);
         await tester.pumpAndSettle();
         expect(find.textContaining('CATEGORY REPORT'), findsOneWidget);
-        expect(find.textContaining('Extra Cheese'), findsNothing);
-        expect(find.textContaining('Rs 700.00'), findsNothing);
+        expect(find.textContaining('> Extra Cheese'), findsOneWidget);
+        expect(find.textContaining('Rs 700.00'), findsOneWidget);
+        expect(find.textContaining('Rs 100.00'), findsOneWidget);
         expect(find.textContaining('Rs 800.00'), findsWidgets);
       },
     );

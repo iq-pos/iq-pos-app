@@ -274,22 +274,41 @@ class UserSqlite {
 
     String? existingHash = _memoryFallback[user.id]?.offlineCredentialHash;
     String? existingSalt = _memoryFallback[user.id]?.offlineSalt;
+    Map<String, Object?>? existingRow;
     bool effectiveIsActive;
     if (_db != null) {
       final existing = await _db!.query(
         tableName,
-        columns: ['is_active', 'offline_credential_hash', 'offline_salt'],
         where: 'id = ?',
         whereArgs: [user.id],
         limit: 1,
       );
       if (existing.isNotEmpty) {
-        existingHash ??= existing.first['offline_credential_hash']?.toString();
-        existingSalt ??= existing.first['offline_salt']?.toString();
+        existingRow = existing.first;
+        existingHash ??= existingRow['offline_credential_hash']?.toString();
+        existingSalt ??= existingRow['offline_salt']?.toString();
       }
-      effectiveIsActive = isActive ?? (existing.isNotEmpty ? _parseIsActive(existing.first['is_active']) : (_memoryFallback[user.id]?.isActive ?? false));
+      effectiveIsActive = isActive ??
+          (existingRow != null
+              ? _parseIsActive(existingRow['is_active'])
+              : (_memoryFallback[user.id]?.isActive ?? false));
     } else {
-      effectiveIsActive = isActive ?? (_memoryFallback[user.id]?.isActive ?? false);
+      effectiveIsActive =
+          isActive ?? (_memoryFallback[user.id]?.isActive ?? false);
+    }
+
+    final existingMod = _memoryFallback[user.id]?.moduleConfig;
+    int resolveModuleInt(String key, bool? memVal, {required int fallback}) {
+      if (rawUserJson != null && rawUserJson.containsKey(key)) {
+        return _boolToInt(rawUserJson[key], fallback: fallback);
+      }
+      if (existingRow != null && existingRow[key] != null) {
+        return _boolToInt(existingRow[key], fallback: fallback);
+      }
+      if (memVal != null) {
+        return memVal ? 1 : 0;
+      }
+      return fallback;
     }
 
     String? finalHash = existingHash;
@@ -298,6 +317,13 @@ class UserSqlite {
       finalSalt = _generateSalt();
       finalHash = _hashSecret(finalSalt, offlineSecret);
     }
+
+    final existingRenewalStatus = existingRow?['renewal_status']?.toString() ??
+        _memoryFallback[user.id]?.renewalStatus;
+    final existingRenewalDate = existingRow?['renewal_date']?.toString() ??
+        _memoryFallback[user.id]?.renewalDate;
+    final existingUpdatedAt = existingRow?['updated_at']?.toString() ??
+        _memoryFallback[user.id]?.updatedAt;
 
     final row = <String, Object?>{
       'id': user.id,
@@ -310,33 +336,66 @@ class UserSqlite {
       'role': user.role,
       'created_at': user.createdAt,
       'status': user.status,
-      'updated_at': rawUserJson?['updated_at']?.toString() ?? nowIso,
+      'updated_at':
+          rawUserJson?['updated_at']?.toString() ?? existingUpdatedAt ?? nowIso,
       'customer_id': user.customerId,
       'owner_name': user.ownerName,
       'expiration_date': user.expirationDate,
-      'renewal_status': rawUserJson?['renewal_status']?.toString() ?? 'None',
+      'renewal_status': rawUserJson?['renewal_status']?.toString() ??
+          existingRenewalStatus ??
+          'None',
       'license_days_remaining': user.licenseDaysRemaining,
       'address': user.address,
       'addr_line1': user.addrLine1,
       'addr_line2': user.addrLine2,
       'logo_path': user.logoPath,
-      'renewal_date': rawUserJson?['renewal_date']?.toString(),
-      'module_dine_in': _boolToInt(rawUserJson?['module_dine_in'], fallback: 0),
-      'module_quick_sale':
-          _boolToInt(rawUserJson?['module_quick_sale'], fallback: 1),
-      'module_analytics_dashboard':
-          _boolToInt(rawUserJson?['module_analytics_dashboard'], fallback: 0),
-      'module_printers':
-          _boolToInt(rawUserJson?['module_printers'], fallback: 0),
-      'module_barcode': _boolToInt(rawUserJson?['module_barcode'], fallback: 0),
-      'module_email_configuration':
-          _boolToInt(rawUserJson?['module_email_configuration'], fallback: 0),
-      'module_stock_management':
-          _boolToInt(rawUserJson?['module_stock_management'], fallback: 0),
-      'module_smart_ordering':
-          _boolToInt(rawUserJson?['module_smart_ordering'], fallback: 0),
-      'module_sales_commission':
-          _boolToInt(rawUserJson?['module_sales_commission'], fallback: 0),
+      'renewal_date':
+          rawUserJson?['renewal_date']?.toString() ?? existingRenewalDate,
+      'module_dine_in': resolveModuleInt(
+        'module_dine_in',
+        existingMod?.moduleDineIn,
+        fallback: 0,
+      ),
+      'module_quick_sale': resolveModuleInt(
+        'module_quick_sale',
+        existingMod?.moduleQuickSale,
+        fallback: 1,
+      ),
+      'module_analytics_dashboard': resolveModuleInt(
+        'module_analytics_dashboard',
+        existingMod?.moduleAnalyticsDashboard,
+        fallback: 0,
+      ),
+      'module_printers': resolveModuleInt(
+        'module_printers',
+        existingMod?.modulePrinters,
+        fallback: 0,
+      ),
+      'module_barcode': resolveModuleInt(
+        'module_barcode',
+        existingMod?.moduleBarcode,
+        fallback: 0,
+      ),
+      'module_email_configuration': resolveModuleInt(
+        'module_email_configuration',
+        existingMod?.moduleEmailConfiguration,
+        fallback: 0,
+      ),
+      'module_stock_management': resolveModuleInt(
+        'module_stock_management',
+        existingMod?.moduleStockManagement,
+        fallback: 0,
+      ),
+      'module_smart_ordering': resolveModuleInt(
+        'module_smart_ordering',
+        existingMod?.moduleSmartOrdering,
+        fallback: 0,
+      ),
+      'module_sales_commission': resolveModuleInt(
+        'module_sales_commission',
+        existingMod?.moduleSalesCommission,
+        fallback: 0,
+      ),
       'session_token': cleanToken,
       'last_login_at': nowIso,
       'offline_credential_hash': finalHash,

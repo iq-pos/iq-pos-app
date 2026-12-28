@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_constants.dart';
 import '../../screens/terminal_selection_screen.dart';
+import '../../services/app_mode_controller.dart';
 import '../../services/cash_float_service.dart';
 import '../../services/session.dart';
+import '../../services/terminal_service.dart';
+import 'open_shift_dialog.dart';
 
 /// Informational modal displayed on Terminal Selection when selecting a Subterminal
 /// before an active Cash Register shift has been opened on the Primary Terminal.
@@ -52,6 +55,26 @@ class RegisterClosedDialog extends StatelessWidget {
         (route) => false,
       );
     }
+  }
+
+  /// In Offline Mode, checks the Cash Register Open/Closed status directly from
+  /// local SQLite (`cash_shifts_local`) without making any API call. Shows
+  /// [CashRegisterSetupDialog] and returns `false` when closed.
+  ///
+  /// In Online Mode, returns `true` so existing API-based validation runs unchanged.
+  static Future<bool> checkOfflineRegisterFromSqlite(
+    BuildContext context,
+  ) async {
+    if (!AppModeController.instance.isOfflineMode) return true;
+    final isOpen =
+        await CashFloatService.instance.validateOfflineCashRegisterFromSqlite();
+    if (!isOpen) {
+      if (context.mounted) {
+        await showSetupPrompt(context);
+      }
+      return false;
+    }
+    return true;
   }
 
   /// Guards in-app POS order, payment, and refund actions when no Cash Register shift is open.
@@ -222,6 +245,17 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
     if (_isNavigating) return;
     setState(() => _isNavigating = true);
     try {
+      // In Offline Mode on a Primary terminal, keep the saved terminal bound
+      // and open the offline register directly rather than kicking the cashier
+      // back to Select Your Terminal.
+      if (AppModeController.instance.isOfflineMode &&
+          TerminalService.instance.current?.isPrimary == true) {
+        final rootNavigator = Navigator.of(context, rootNavigator: true);
+        final hostContext = rootNavigator.context;
+        Navigator.of(context).pop();
+        await OpenShiftDialog.show(hostContext);
+        return;
+      }
       await RegisterClosedDialog.navigateToTerminalSelection(context);
     } catch (_) {
       if (mounted) {

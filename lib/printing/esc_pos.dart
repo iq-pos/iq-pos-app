@@ -8,6 +8,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+// ignore: depend_on_referenced_packages
+import 'package:qr/qr.dart';
+
 import '../models/receipt_model.dart';
 import '../models/tax_model.dart';
 import '../utils/refund_calculator.dart';
@@ -342,6 +345,68 @@ Uint8List generateEscPosQrCode(String text, {int moduleSize = 8}) {
   return Uint8List.fromList(bytes);
 }
 
+/// Rasterizes [qrUrl] directly into a crisp 1-bit monochrome `GS v 0` ESC/POS
+/// bit-image with a 4-module white quiet zone so it prints reliably on 58mm/80mm
+/// USB, LAN, and inbuilt thermal printers (even models without native `GS ( k` QR).
+Uint8List rasterizeQrToEscPos(
+  String qrUrl, {
+  String paperSize = PaperSize.mm80,
+}) {
+  final trimmed = qrUrl.trim();
+  if (trimmed.isEmpty) return Uint8List(0);
+  try {
+    final qrCode = QrCode.fromData(
+      data: trimmed,
+      errorCorrectLevel: QrErrorCorrectLevel.M,
+    );
+    final qrImage = QrImage(qrCode);
+    final moduleCount = qrImage.moduleCount;
+    if (moduleCount <= 0) return Uint8List(0);
+
+    const quietModules = 4;
+    final totalModules = moduleCount + quietModules * 2;
+    final maxDots = paperSize == PaperSize.mm58 ? 352 : 384;
+    final pxPerMod = (maxDots ~/ totalModules).clamp(3, 10);
+    final qrPixelSize = totalModules * pxPerMod;
+    final widthBytes = (qrPixelSize + 7) ~/ 8;
+    final padX = ((widthBytes * 8) - qrPixelSize) ~/ 2;
+    final height = qrPixelSize;
+
+    final header = Uint8List.fromList([
+      _gs,
+      0x76,
+      0x30,
+      0x00,
+      widthBytes % 256,
+      widthBytes ~/ 256,
+      height % 256,
+      height ~/ 256,
+    ]);
+    final data = Uint8List(widthBytes * height);
+
+    for (var row = 0; row < moduleCount; row++) {
+      final yStart = (row + quietModules) * pxPerMod;
+      for (var col = 0; col < moduleCount; col++) {
+        if (!qrImage.isDark(row, col)) continue;
+        final xStart = padX + (col + quietModules) * pxPerMod;
+        for (var dy = 0; dy < pxPerMod; dy++) {
+          final rowOffset = (yStart + dy) * widthBytes;
+          for (var dx = 0; dx < pxPerMod; dx++) {
+            final x = xStart + dx;
+            data[rowOffset + (x >> 3)] |= (1 << (7 - (x & 7)));
+          }
+        }
+      }
+    }
+
+    return _concat([header, data, _bytes('\n')]);
+  } catch (err) {
+    // ignore: avoid_print
+    print('Failed to rasterize QR to ESC/POS: $err');
+    return Uint8List(0);
+  }
+}
+
 /// Builds the raw ESC/POS byte stream for a Smart Ordering QR Playcard.
 Future<Uint8List> buildQrPlacardBuffer({
   required String businessName,
@@ -359,6 +424,7 @@ Future<Uint8List> buildQrPlacardBuffer({
 
   final parts = <Uint8List>[
     _init,
+    _setLeftMarginZero,
     _alignCenter,
   ];
 
@@ -394,20 +460,27 @@ Future<Uint8List> buildQrPlacardBuffer({
 
   parts.add(sep);
 
-  // Rasterized QR Code image
+  // Rasterized QR Code image (always falls back to crisp 1-bit `GS v 0` QR raster
+  // when no PNG bytes are supplied or image decoding fails, then native `GS ( k`).
+  Uint8List qrBuffer = Uint8List(0);
   if (qrImageBytes != null && qrImageBytes.isNotEmpty) {
     final qrSize = paperSize == PaperSize.mm58 ? 240 : 288;
-    final qrBuffer = await convertImageToEscPos(
+    qrBuffer = await convertImageToEscPos(
       qrImageBytes,
       targetWidth: qrSize,
       targetHeight: qrSize,
     );
-    if (qrBuffer.isNotEmpty) {
-      parts.addAll([_alignCenter, qrBuffer]);
-    }
-  } else {
-    // Native ESC/POS QR code fallback
-    final nativeQr = generateEscPosQrCode(qrUrl, moduleSize: paperSize == PaperSize.mm58 ? 6 : 8);
+  }
+  if (qrBuffer.isEmpty && qrUrl.trim().isNotEmpty) {
+    qrBuffer = rasterizeQrToEscPos(qrUrl, paperSize: paperSize);
+  }
+  if (qrBuffer.isNotEmpty) {
+    parts.addAll([_alignCenter, qrBuffer]);
+  } else if (qrUrl.trim().isNotEmpty) {
+    final nativeQr = generateEscPosQrCode(
+      qrUrl,
+      moduleSize: paperSize == PaperSize.mm58 ? 6 : 8,
+    );
     parts.addAll([_alignCenter, nativeQr, _bytes('\n')]);
   }
 
@@ -676,6 +749,10 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes('$nl\n'));
       }
     }
+    if ((receipt.productWiseTaxPrint ?? false) && item.shouldShowProductTax) {
+      parts.add(_bytes(
+          '  Product Tax - ${formatMoney(item.productTaxAmount)}\n'));
+    }
   }
 
   parts.add(sep);
@@ -694,16 +771,13 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     }
 
     // ── Tax (printed above discount section) ──
-    if (taxVal > 0 || order.hasProductWiseTax) {
-      if (order.hasDetailedTaxBreakdown) {
-        for (final t in order.taxBreakdown) {
-          parts.add(_bytes(
-              '${padLine(t.displayLabel, '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-        }
-      } else {
-        parts.add(_bytes(
-            '${padLine(taxLabel, '+ ${formatMoney(taxVal)}', width)}\n'));
-      }
+    for (final row in order.summaryTaxDisplayRows(
+      consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      fallbackTaxLabel: taxLabel,
+      fallbackItems: items,
+    )) {
+      parts.add(_bytes(
+          '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
     }
 
     // ── Discount (only when > 0) ──
@@ -746,16 +820,13 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
           '${padLine('Taxable Subtotal', formatMoney(taxableSubtotal), width)}\n'));
     }
 
-    if (taxVal > 0 || order.hasProductWiseTax) {
-      if (order.hasDetailedTaxBreakdown) {
-        for (final t in order.taxBreakdown) {
-          parts.add(_bytes(
-              '${padLine(t.displayLabel, '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-        }
-      } else {
-        parts.add(_bytes(
-            '${padLine(taxLabel, '+ ${formatMoney(taxVal)}', width)}\n'));
-      }
+    for (final row in order.summaryTaxDisplayRows(
+      consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      fallbackTaxLabel: taxLabel,
+      fallbackItems: items,
+    )) {
+      parts.add(_bytes(
+          '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
     }
 
     if (afterCoupons.isNotEmpty) {
@@ -855,16 +926,11 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes(
             '${padLine('Rem. Coupon', '- ${formatMoney(remSplit.beforeGst)}', width)}\n'));
       }
-      if ((order.taxAmount ?? 0) > 0 || order.hasProductWiseTax) {
-        if (order.hasDetailedTaxBreakdown) {
-          for (final t in order.effectiveRemainingTaxBreakdown) {
-            parts.add(_bytes(
-                '${padLine('Rem. ${t.displayLabel}', '+ ${formatMoney(t.taxAmount)}', width)}\n'));
-          }
-        } else {
-          parts.add(_bytes(
-              '${padLine('Rem. Tax', '+ ${formatMoney(rem.taxAmount)}', width)}\n'));
-        }
+      for (final row in order.remainingSummaryTaxDisplayRows(
+        consolidateProductTax: receipt.effectiveShowProductTaxInSummary,
+      )) {
+        parts.add(_bytes(
+            '${padLine(row.label, '+ ${formatMoney(row.amount)}', width)}\n'));
       }
       if (remSplit.afterGst > 0) {
         parts.add(_bytes(
@@ -1630,6 +1696,17 @@ List<ThermalReceiptLine> buildShiftZReportLines({
     final revDiscount =
         hasRev ? parseNum(rev['discount']) : parseNum(summary['discount']);
     final revGst = hasRev ? parseNum(rev['gst']) : parseNum(summary['gst']);
+    final revTbForProd = (rev['tax_breakdown'] is List &&
+            (rev['tax_breakdown'] as List).isNotEmpty)
+        ? rev['tax_breakdown']
+        : summary['tax_breakdown'];
+    final revProductBasedTax = rev.containsKey('product_based_tax')
+        ? parseNum(rev['product_based_tax'])
+        : (summary.containsKey('product_based_tax')
+            ? parseNum(summary['product_based_tax'])
+            : OrderTaxBreakdownItem.parseList(revTbForProd)
+                .where((t) => t.taxSource == 'product_wise')
+                .fold<double>(0.0, (s, t) => s + t.taxAmount));
 
     final rawCb = rev['coupon_breakdown'] ?? summary['coupon_breakdown'];
     final cb = rawCb is Map
@@ -1852,6 +1929,9 @@ List<ThermalReceiptLine> buildShiftZReportLines({
       }
     }
     lines.addAll([
+      ThermalReceiptLine(
+        padLine('Product Based Tax:', formatRs(revProductBasedTax), width),
+      ),
       ThermalReceiptLine(sep, isSeparator: true),
       ThermalReceiptLine(
           padLine('NET SALES:', formatRs(revNetSales), width),
@@ -1939,6 +2019,39 @@ Uint8List buildShiftZReport({
     ),
     prebuiltLogoEscPos: prebuiltLogoEscPos,
   );
+}
+
+/// Extracts clean display title and indented variation attribute lines from a
+/// Product/Category report product entry without duplicating parent/variation text.
+({String title, List<String> variationLines}) _extractReportVariationMeta(
+  Map<String, dynamic> prod,
+) {
+  final rawProductName = (prod['product_name']?.toString() ?? 'Product').trim();
+  final rawParentName = prod['parent_product_name']?.toString().trim() ?? '';
+  final rawVarLabel = prod['variation_label']?.toString().trim() ?? '';
+  final rawOptions = prod['variation_options'];
+
+  final variationLines = <String>[];
+  if (rawOptions is List) {
+    for (final entry in rawOptions.whereType<Map>()) {
+      final attr = (entry['attribute_name'] ?? entry['name'] ?? '').toString().trim();
+      final opt = (entry['option_name'] ?? entry['value'] ?? '').toString().trim();
+      if (opt.isEmpty) continue;
+      variationLines.add(attr.isNotEmpty ? '$attr: $opt' : opt);
+    }
+  }
+  if (variationLines.isEmpty && rawVarLabel.isNotEmpty) {
+    variationLines.add(rawVarLabel);
+  }
+
+  String title = rawParentName.isNotEmpty ? rawParentName : rawProductName;
+  if (rawParentName.isEmpty && variationLines.isNotEmpty && rawVarLabel.isNotEmpty) {
+    final suffix = '($rawVarLabel)';
+    if (title.endsWith(suffix)) {
+      title = title.substring(0, title.length - suffix.length).trim();
+    }
+  }
+  return (title: title.isEmpty ? rawProductName : title, variationLines: variationLines);
 }
 
 /// Builds formatted lines for Product Report grouped by category.
@@ -2066,9 +2179,10 @@ List<ThermalReceiptLine> buildProductReportLines({
       lines.add(ThermalReceiptLine(tableHeader, bold: true));
       lines.add(ThermalReceiptLine(sep, isSeparator: true));
 
-      // 3. Product Rows
+      // 3. Product Rows (with variation attribute lines when present)
       for (final prod in products) {
-        final prodName = prod['product_name']?.toString() ?? 'Product';
+        final meta = _extractReportVariationMeta(prod);
+        final prodName = meta.title;
         final qty = parseIntVal(prod['qty_sold']);
         final rqty = parseIntVal(prod['refund_qty']);
         final netAmount = parseNum(prod['net_amount']);
@@ -2114,6 +2228,23 @@ List<ThermalReceiptLine> buildProductReportLines({
                   wrappedItemLines[i].padRight(itemWidth) +
                   (' ' * priceWidth),
             ));
+          }
+        }
+
+        // Variation attributes (e.g. "  - Size: M", "  - Colour: Red")
+        if (meta.variationLines.isNotEmpty) {
+          const varIndent = '  - ';
+          final varTextWidth = (itemWidth - varIndent.length).clamp(6, itemWidth);
+          for (final vLine in meta.variationLines) {
+            final wrappedVar = _wrapThermalText(vLine, varTextWidth);
+            for (var vi = 0; vi < wrappedVar.length; vi++) {
+              final prefix = vi == 0 ? varIndent : '    ';
+              lines.add(ThermalReceiptLine(
+                emptyPrefix +
+                    (prefix + wrappedVar[vi]).padRight(itemWidth) +
+                    (' ' * priceWidth),
+              ));
+            }
           }
         }
 
@@ -2257,10 +2388,10 @@ Uint8List buildProductReport({
   );
 }
 
-/// Builds formatted lines for Category Report in one continuous section
-/// using the same receipt-style columns as Product Report (Qty, RQty, Item, Price)
-/// without individual category headings, separators, or subtotals, and with
-/// a single overall summary at the bottom (Total Qty, Total Return Qty, Sub Total).
+/// Builds formatted lines for Category Report grouped by category, including
+/// product variations, modifier details & prices, and combined product amounts
+/// (base price + applicable modifier prices), with accurate category subtotals
+/// and an overall report summary.
 List<ThermalReceiptLine> buildCategoryReportLines({
   required String businessName,
   String? address,
@@ -2293,25 +2424,18 @@ List<ThermalReceiptLine> buildCategoryReportLines({
 
   final nowStr = printedAt ?? DateTime.now().toString().substring(0, 16);
 
-  // Flatten all products across all categories
-  final allProducts = <Map<String, dynamic>>[];
-  for (final cat in categories) {
-    final rawProds = cat['products'] as List? ?? [];
-    for (final p in rawProds.whereType<Map>()) {
-      allProducts.add(Map<String, dynamic>.from(p));
-    }
-  }
-
-  // Calculate or retrieve overall totals
   var totalQtySold = parseNum(summary['total_qty'] ?? summary['total_qty_sold']);
   var totalRefundQty = parseIntVal(summary['total_refund_qty']);
   var totalProductSales = parseNum(summary['total_product_sales'] ?? summary['subtotal'] ?? summary['total_sales']);
 
-  if (totalQtySold == 0 && allProducts.isNotEmpty) {
-    for (final p in allProducts) {
-      totalQtySold += parseNum(p['qty_sold']);
-      totalRefundQty += parseIntVal(p['refund_qty']);
-      totalProductSales += parseNum(p['net_amount']);
+  if (totalQtySold == 0 && categories.isNotEmpty) {
+    for (final cat in categories) {
+      final rawProds = cat['products'] as List? ?? [];
+      for (final p in rawProds.whereType<Map>()) {
+        totalQtySold += parseNum(p['qty_sold']);
+        totalRefundQty += parseIntVal(p['refund_qty']);
+        totalProductSales += parseNum(p['net_amount']);
+      }
     }
   }
 
@@ -2358,11 +2482,10 @@ List<ThermalReceiptLine> buildCategoryReportLines({
       'Item'.padRight(itemWidth) +
       'Price'.padLeft(priceWidth);
 
-  lines.add(ThermalReceiptLine(tableHeader, bold: true));
-  lines.add(ThermalReceiptLine(sep, isSeparator: true));
-
-  if (allProducts.isEmpty) {
+  if (categories.isEmpty) {
     lines.addAll([
+      ThermalReceiptLine(tableHeader, bold: true),
+      ThermalReceiptLine(sep, isSeparator: true),
       const ThermalReceiptLine(
         'No category sales recorded for this period.',
         align: ThermalLineAlign.center,
@@ -2370,39 +2493,178 @@ List<ThermalReceiptLine> buildCategoryReportLines({
       ThermalReceiptLine(sep, isSeparator: true),
     ]);
   } else {
-    // Render all products continuously without category headings or dividers
-    for (final prod in allProducts) {
-      final prodName = prod['product_name']?.toString() ?? 'Product';
-      final qty = parseIntVal(prod['qty_sold']);
-      final rqty = parseIntVal(prod['refund_qty']);
-      final netAmount = parseNum(prod['net_amount']);
+    for (var cIdx = 0; cIdx < categories.length; cIdx++) {
+      final cat = categories[cIdx];
+      final catName = cat['category_name']?.toString() ?? 'General';
+      final rawProducts = cat['products'] as List? ?? [];
+      final products = rawProducts
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
 
-      final qtyStr = '$qty'.padRight(qtyWidth);
-      final rqtyStr = '$rqty'.padRight(rqtyWidth);
-      final priceStr = formatRs(netAmount).padLeft(priceWidth);
+      var catQtySold = parseNum(cat['total_qty']);
+      var catRefundQty = parseIntVal(cat['total_refund_qty']);
+      var catSubTotal = parseNum(cat['total_amount'] ?? cat['total_sales']);
 
-      final wrappedItemLines = _wrapThermalText(prodName, itemWidth);
-      if (wrappedItemLines.isEmpty) {
-        lines.add(ThermalReceiptLine(
-          qtyStr + rqtyStr + ''.padRight(itemWidth) + priceStr,
-        ));
-      } else {
-        lines.add(ThermalReceiptLine(
-          qtyStr + rqtyStr + wrappedItemLines[0].padRight(itemWidth) + priceStr,
-        ));
-        for (var i = 1; i < wrappedItemLines.length; i++) {
-          lines.add(ThermalReceiptLine(
-            emptyPrefix +
-                wrappedItemLines[i].padRight(itemWidth) +
-                (' ' * priceWidth),
-          ));
+      if (catQtySold == 0 && products.isNotEmpty) {
+        for (final p in products) {
+          catQtySold += parseNum(p['qty_sold']);
+          catRefundQty += parseIntVal(p['refund_qty']);
+          catSubTotal += parseNum(p['net_amount']);
         }
       }
+
+      final qtyLabel = catQtySold == catQtySold.toInt()
+          ? '${catQtySold.toInt()}'
+          : catQtySold.toStringAsFixed(1);
+
+      if (cIdx > 0) {
+        lines.add(const ThermalReceiptLine(''));
+      }
+
+      // 1. Category Heading (e.g. "Burgers - 3")
+      lines.add(ThermalReceiptLine('$catName - $qtyLabel', bold: true));
+      lines.add(ThermalReceiptLine(sep, isSeparator: true));
+      lines.add(ThermalReceiptLine(tableHeader, bold: true));
+      lines.add(ThermalReceiptLine(sep, isSeparator: true));
+
+      // 2. Products with variations, modifiers, and combined base+modifier price
+      for (final prod in products) {
+        final meta = _extractReportVariationMeta(prod);
+        final prodName = meta.title;
+        final qty = parseIntVal(prod['qty_sold']);
+        final rqty = parseIntVal(prod['refund_qty']);
+        final netAmount = parseNum(prod['net_amount']);
+
+        final rawMods = prod['modifiers'];
+        final mods = rawMods is List
+            ? rawMods
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : const <Map<String, dynamic>>[];
+
+        final modsTotal = mods.fold<double>(
+          0.0,
+          (sum, m) => sum + parseNum(m['net_amount'] ?? m['amount'] ?? m['total']),
+        );
+        final baseAmount = prod['base_net_amount'] != null
+            ? parseNum(prod['base_net_amount'])
+            : ((netAmount - modsTotal) > 0 ? (netAmount - modsTotal) : 0.0);
+        final combinedAmount = mods.isNotEmpty
+            ? (netAmount > 0 ? netAmount : (baseAmount + modsTotal))
+            : netAmount;
+
+        final qtyStr = '$qty'.padRight(qtyWidth);
+        final rqtyStr = '$rqty'.padRight(rqtyWidth);
+        final priceStr = formatRs(combinedAmount).padLeft(priceWidth);
+
+        final wrappedItemLines = _wrapThermalText(prodName, itemWidth);
+        if (wrappedItemLines.isEmpty) {
+          lines.add(ThermalReceiptLine(
+            qtyStr + rqtyStr + ''.padRight(itemWidth) + priceStr,
+          ));
+        } else {
+          lines.add(ThermalReceiptLine(
+            qtyStr + rqtyStr + wrappedItemLines[0].padRight(itemWidth) + priceStr,
+          ));
+          for (var i = 1; i < wrappedItemLines.length; i++) {
+            lines.add(ThermalReceiptLine(
+              emptyPrefix +
+                  wrappedItemLines[i].padRight(itemWidth) +
+                  (' ' * priceWidth),
+            ));
+          }
+        }
+
+        // Variation attributes (e.g. "  - Size: M", "  - Colour: Red")
+        if (meta.variationLines.isNotEmpty) {
+          const varIndent = '  - ';
+          final varTextWidth = (itemWidth - varIndent.length).clamp(6, itemWidth);
+          for (final vLine in meta.variationLines) {
+            final wrappedVar = _wrapThermalText(vLine, varTextWidth);
+            for (var vi = 0; vi < wrappedVar.length; vi++) {
+              final prefix = vi == 0 ? varIndent : '    ';
+              lines.add(ThermalReceiptLine(
+                emptyPrefix +
+                    (prefix + wrappedVar[vi]).padRight(itemWidth) +
+                    (' ' * priceWidth),
+              ));
+            }
+          }
+        }
+
+        // Base + Modifier breakdown when modifiers apply (combined total shown on product row)
+        if (mods.isNotEmpty) {
+          lines.add(ThermalReceiptLine(
+            emptyPrefix +
+                '  Base'.padRight(itemWidth) +
+                formatRs(baseAmount).padLeft(priceWidth),
+          ));
+          const modIndent = '  > ';
+          final modTextWidth = (itemWidth - modIndent.length).clamp(6, itemWidth);
+          for (final mod in mods) {
+            final modName =
+                (mod['modifier_name'] ?? mod['name'] ?? 'Modifier').toString().trim();
+            final modQty = parseIntVal(
+              mod['qty_sold'] ?? mod['net_qty'] ?? mod['qty'],
+            );
+            final modAmount = parseNum(
+              mod['net_amount'] ?? mod['amount'] ?? mod['total'],
+            );
+
+            final rawModQty = '$modQty';
+            final modQtyStr = rawModQty.length >= qtyWidth
+                ? '$rawModQty '
+                : rawModQty.padRight(qtyWidth);
+            final modRqtyStr = ' ' * rqtyWidth;
+            final modPriceStr = formatRs(modAmount).padLeft(priceWidth);
+
+            final wrappedModLines = _wrapThermalText(modName, modTextWidth);
+            if (wrappedModLines.isEmpty) {
+              lines.add(ThermalReceiptLine(
+                modQtyStr +
+                    modRqtyStr +
+                    modIndent.padRight(itemWidth) +
+                    modPriceStr,
+              ));
+            } else {
+              lines.add(ThermalReceiptLine(
+                modQtyStr +
+                    modRqtyStr +
+                    (modIndent + wrappedModLines[0]).padRight(itemWidth) +
+                    modPriceStr,
+              ));
+              for (var i = 1; i < wrappedModLines.length; i++) {
+                lines.add(ThermalReceiptLine(
+                  emptyPrefix +
+                      '    ${wrappedModLines[i]}'.padRight(itemWidth) +
+                      (' ' * priceWidth),
+                ));
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Category Subtotal
+      lines.add(ThermalReceiptLine(sep, isSeparator: true));
+      lines.add(ThermalReceiptLine(
+        padLine('Total Qty', catQtySold.toStringAsFixed(1), width),
+      ));
+      lines.add(ThermalReceiptLine(
+        padLine('Total Return Qty', '$catRefundQty', width),
+      ));
+      lines.add(ThermalReceiptLine(
+        padLine('Sub Total ($catName)', formatRs(catSubTotal), width),
+        bold: true,
+      ));
+      lines.add(ThermalReceiptLine(sep, isSeparator: true));
     }
   }
 
   // Single overall summary at the bottom
-  lines.add(ThermalReceiptLine(sep, isSeparator: true));
+  lines.add(ThermalReceiptLine(dSep, isSeparator: true));
   lines.add(ThermalReceiptLine(
     padLine('Total Qty', totalQtySold.toStringAsFixed(1), width),
   ));
@@ -2690,6 +2952,17 @@ Uint8List buildDailyConsolidatedReport({
       ? parseNum(zRev['points'])
       : totalPointsSales;
   final revGst = hasZRev ? parseNum(zRev['gst']) : 0.0;
+  final dailyTbForProd = (zRev['tax_breakdown'] is List &&
+          (zRev['tax_breakdown'] as List).isNotEmpty)
+      ? zRev['tax_breakdown']
+      : summary['tax_breakdown'];
+  final revProductBasedTax = hasZRev && zRev.containsKey('product_based_tax')
+      ? parseNum(zRev['product_based_tax'])
+      : (summary.containsKey('product_based_tax')
+          ? parseNum(summary['product_based_tax'])
+          : OrderTaxBreakdownItem.parseList(dailyTbForProd)
+              .where((t) => t.taxSource == 'product_wise')
+              .fold<double>(0.0, (s, t) => s + t.taxAmount));
 
   final dailyNetSales = hasZComponents
       ? (revGross - revDiscount - revCoupons)
@@ -2811,9 +3084,22 @@ Uint8List buildDailyConsolidatedReport({
       final subRows = <Uint8List>[
         for (final t in parsedDailyTaxBd)
           _bytes('${padLine('  ${t.displayLabel}', formatRs(t.taxAmount), width)}\n'),
+        _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
       ];
       if (subRows.isNotEmpty) {
         parts.insertAll(insertIdx, subRows);
+      }
+    } else {
+      final gstLineBytes = _bytes('${padLine('GST:', formatRs(revGst), width)}\n');
+      final gstIdx = parts.indexWhere(
+        (b) => b.length == gstLineBytes.length &&
+            Iterable<int>.generate(b.length).every((i) => b[i] == gstLineBytes[i]),
+      );
+      if (gstIdx >= 0) {
+        parts.insert(
+          gstIdx + 1,
+          _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
+        );
       }
     }
   }

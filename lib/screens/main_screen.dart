@@ -6,10 +6,12 @@ import '../constants/app_constants.dart';
 import '../constants/pos_sections.dart';
 import '../models/user_model.dart';
 import '../models/business_module_config.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/barcode_scanner_service.dart';
 import '../services/business_module_service.dart';
 import '../services/cash_float_service.dart';
+import '../services/offline_sync_service.dart';
 import '../services/terminal_service.dart';
 import '../services/today_report_background_service.dart';
 import '../widgets/api_error_toaster.dart';
@@ -17,6 +19,8 @@ import '../widgets/app_header.dart';
 import '../widgets/cash_float/close_shift_dialog.dart';
 import '../widgets/cash_float/drawer_status_pill.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
+import '../widgets/offline_module_restricted_card.dart';
+import '../widgets/pending_print_jobs_banner.dart';
 import '../widgets/sidebar_widget.dart';
 import '../widgets/today_report_notification_banner.dart';
 import '../screens/barcode_scanner_screen.dart';
@@ -61,6 +65,10 @@ class _MainScreenState extends State<MainScreen> {
   /// False → grid view  (icon only,    72 px wide)
   bool _isListView = true;
 
+  /// Incremented when switching Online -> Offline so DashboardScreen
+  /// reinitializes cleanly even if it is already selected.
+  int _modeRevision = 0;
+
   UserModel? _currentUser;
 
   @override
@@ -68,6 +76,8 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _loadUser();
     AuthService.instance.activeUserNotifier.addListener(_onActiveUserChanged);
+    OfflineSyncService.instance.autoSwitchReportNotifier
+        .addListener(_onAutoSwitchOnlineCompleted);
     SettingsService.instance.getViewOrdersMode().then((_) {
       if (mounted) setState(() {});
     });
@@ -96,6 +106,8 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     AuthService.instance.activeUserNotifier.removeListener(_onActiveUserChanged);
+    OfflineSyncService.instance.autoSwitchReportNotifier
+        .removeListener(_onAutoSwitchOnlineCompleted);
     SettingsService.instance.syncRevision.removeListener(_onSettingsSynced);
     super.dispose();
   }
@@ -109,6 +121,29 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onSettingsSynced() {
     if (mounted) setState(() {});
+  }
+
+  void _onAutoSwitchOnlineCompleted() {
+    final report = OfflineSyncService.instance.autoSwitchReportNotifier.value;
+    if (!mounted || report == null) return;
+    OfflineSyncService.instance.autoSwitchReportNotifier.value = null;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Automatically switched to Online Mode. ${report.message}',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          backgroundColor: report.ok
+              ? AppConstants.posGreenDark
+              : const Color(0xFFD97706),
+          duration: const Duration(seconds: 5),
+        ),
+      );
   }
 
   void _toggleSidebar() {
@@ -134,6 +169,17 @@ class _MainScreenState extends State<MainScreen> {
     setState(() => _selectedSection = section);
   }
 
+  void _handleSwitchedToOffline() {
+    if (!mounted) return;
+    if (_selectedSection == PosSection.reports) {
+      unawaited(TodayReportBackgroundService.instance.clearAfterViewing());
+    }
+    setState(() {
+      _modeRevision++;
+      _selectedSection = PosSection.dashboard;
+    });
+  }
+
   Future<void> _handleViewGeneratedTodayReport() async {
     await TodayReportBackgroundService.instance.openBannerReportForView();
     if (!mounted) return;
@@ -145,36 +191,12 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _handleCloseSale() async {
     final terminal = TerminalService.instance.current;
     if (terminal == null || !terminal.isPrimary) {
-      showDialog(
+      await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706)),
-              const SizedBox(width: 10),
-              Text(
-                'Close Sale Restricted',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ],
-          ),
-          content: Text(
-            'Close Sale can only be performed from the Primary Terminal, which owns the physical cash drawer.',
-            style: GoogleFonts.inter(fontSize: 13.5),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppConstants.posGreen,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('OK'),
-            ),
-          ],
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.48),
+        builder: (ctx) => CloseSaleRestrictedDialog(
+          terminalName: terminal?.terminalName,
         ),
       );
       return;
@@ -199,6 +221,7 @@ class _MainScreenState extends State<MainScreen> {
   List<PosSection> get _primarySections {
     final isDineIn = BusinessModuleService.instance.isDineInEnabled();
     final isSmartOrdering = BusinessModuleService.instance.isSmartOrderingEnabled();
+    final isFoodDelivery = BusinessModuleService.instance.isFoodDeliveryEnabled();
     final isCommonView = SettingsService.instance.cachedViewOrdersMode == SettingsService.kViewOrdersModeCommon;
 
     if (isCommonView) {
@@ -207,7 +230,7 @@ class _MainScreenState extends State<MainScreen> {
         if (isDineIn) PosSection.dineIn,
         PosSection.quickSale,
         PosSection.viewOrders,
-        PosSection.delivery,
+        if (isFoodDelivery) PosSection.delivery,
       ];
     }
 
@@ -216,6 +239,9 @@ class _MainScreenState extends State<MainScreen> {
         return false;
       }
       if (!isSmartOrdering && section == PosSection.smartOrdering) {
+        return false;
+      }
+      if (!isFoodDelivery && section == PosSection.delivery) {
         return false;
       }
       return true;
@@ -235,11 +261,25 @@ class _MainScreenState extends State<MainScreen> {
     }).toList();
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(PosConnectionMode connectionMode) {
+    if (connectionMode == PosConnectionMode.offline &&
+        kOfflineRestrictedSections.contains(_selectedSection)) {
+      return OfflineModuleRestrictedCard(
+        moduleName: OfflineModuleRestrictedCard.labelForSection(_selectedSection),
+        moduleIcon: _selectedSection.icon,
+        onOpenOfflineHistory: () =>
+            _selectSection(PosSection.offlineSalesHistory),
+        onOpenQuickSale: () => _selectSection(PosSection.quickSale),
+      );
+    }
+
     switch (_selectedSection) {
       case PosSection.dashboard:
         // "New Order" on the dashboard jumps straight to Quick Sale.
-        return DashboardScreen(onNewOrder: () => _selectSection(PosSection.quickSale));
+        return DashboardScreen(
+          key: ValueKey('dashboard_$_modeRevision'),
+          onNewOrder: () => _selectSection(PosSection.quickSale),
+        );
       case PosSection.dineIn:
         // Both ordering screens are header-free — the sidebar is collapsed
         // from its own toggle rather than from inside the screen.
@@ -260,7 +300,12 @@ class _MainScreenState extends State<MainScreen> {
       case PosSection.delivery:
         return DeliveryScreen(onMenuToggle: _toggleSidebar);
       case PosSection.viewOrders:
-        return ViewOrdersScreen(onMenuToggle: _toggleSidebar);
+        return ViewOrdersScreen(
+          onMenuToggle: _toggleSidebar,
+          onOpenOfflineHistory: () =>
+              _selectSection(PosSection.offlineSalesHistory),
+          onOpenQuickSale: () => _selectSection(PosSection.quickSale),
+        );
       case PosSection.salesHistory:
         return SalesHistoryScreen(
           onMenuToggle: _toggleSidebar,
@@ -324,6 +369,7 @@ class _MainScreenState extends State<MainScreen> {
         final isSectionDisabled = (_selectedSection == PosSection.dineIn && !moduleConfig.isDineInEnabled) ||
             (_selectedSection == PosSection.kitchenIn && !moduleConfig.isDineInEnabled) ||
             (_selectedSection == PosSection.smartOrdering && !moduleConfig.isSmartOrderingEnabled) ||
+            (_selectedSection == PosSection.delivery && !moduleConfig.isFoodDeliveryEnabled) ||
             (_selectedSection == PosSection.printers && !moduleConfig.isPrintersEnabled) ||
             (_selectedSection == PosSection.barcodeScanner && !moduleConfig.isBarcodeEnabled) ||
             (_selectedSection == PosSection.analysis && !moduleConfig.isAnalyticsEnabled) ||
@@ -342,6 +388,7 @@ class _MainScreenState extends State<MainScreen> {
               AppHeader(
                 activeSection: _selectedSection,
                 onSectionSelected: _selectSection,
+                onSwitchedToOffline: _handleSwitchedToOffline,
               ),
               Expanded(
                 child: Row(
@@ -376,7 +423,14 @@ class _MainScreenState extends State<MainScreen> {
                               );
                             },
                           ),
-                          Expanded(child: _buildContent()),
+                          const PendingPrintJobsBanner(),
+                          Expanded(
+                            child: ValueListenableBuilder<PosConnectionMode>(
+                              valueListenable:
+                                  AppModeController.instance.modeNotifier,
+                              builder: (_, mode, _) => _buildContent(mode),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -387,6 +441,207 @@ class _MainScreenState extends State<MainScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Clean restriction dialog shown when a non-primary terminal tries to
+/// perform Close Sale.
+class CloseSaleRestrictedDialog extends StatelessWidget {
+  final String? terminalName;
+
+  const CloseSaleRestrictedDialog({super.key, this.terminalName});
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedName = terminalName?.trim() ?? '';
+    final terminalBadge =
+        trimmedName.isNotEmpty ? 'Sub-Terminal · $trimmedName' : 'Sub-Terminal';
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Stack(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Subtle amber accent bar matching the app's restriction cards
+                Container(
+                  height: 4,
+                  color: const Color(0xFFF59E0B),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFFDE68A),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 32,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppConstants.posBorderMedium,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.desktop_windows_rounded,
+                              size: 13.5,
+                              color: AppConstants.posTextMedium,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                terminalBadge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConstants.posTextDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Close Sale Restricted',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.posTextDark,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Close Sale can only be performed from the Primary Terminal, which owns the physical cash drawer.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w400,
+                          color: AppConstants.posTextMedium,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 17,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Please switch to the Primary Terminal to count the cash drawer and close the current shift.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF92400E),
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppConstants.posGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            'OK',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: AppConstants.posTextMedium,
+                ),
+                splashRadius: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

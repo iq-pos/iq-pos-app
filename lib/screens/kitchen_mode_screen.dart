@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/receipt_model.dart';
 import '../services/app_mode_controller.dart';
+import '../services/auth_service.dart';
 import '../services/order_service.dart';
 import '../services/settings_service.dart';
 import '../services/socket_service.dart';
@@ -73,13 +74,17 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
   List<dynamic> _dineInOrders    = [];
   List<dynamic> _quickSaleOrders = [];
   List<dynamic> _deliveryOrders  = [];
-  final Map<int, Map<String, dynamic>> _ticketsByKey = {};
+  final Map<String, Map<String, dynamic>> _ticketsByKey = {};
   String _currentBusinessId = '';
+  int? _currentLocationId;
 
   int _currentPage = 1;
   static const int _pageSize = 50;
   bool _hasMore = false;
   bool _isLoadingMore = false;
+  bool _isFetching = false;
+  bool _queuedRefetch = false;
+  final List<void Function()> _pendingFetchMutations = [];
   int _serverDineInCount = 0;
   int _serverQuickSaleCount = 0;
   int _serverDeliveryCount = 0;
@@ -116,8 +121,12 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     _closedSub  = SocketService.instance.onTicketClosed.listen(_onTicketClosed);
     _orderSub   = SocketService.instance.onOrderChanged.listen(_onOrderChanged);
     _connSub    = SocketService.instance.onConnectionChange.listen(_onSocketConnectionChange);
-    _batchSyncedSub = SocketService.instance.onTicketsBatchSynced.listen((_) {
-      if (mounted && !AppModeController.instance.isOfflineMode) {
+    _batchSyncedSub = SocketService.instance.onTicketsBatchSynced.listen((payload) {
+      if (!mounted || AppModeController.instance.isOfflineMode) return;
+      if (!_matchesBatchScope(payload)) return;
+      if (_isFetching) {
+        _queuedRefetch = true;
+      } else {
         _fetchAllOrders(showSpinner: false);
       }
     });
@@ -183,6 +192,20 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     return evBiz == _currentBusinessId;
   }
 
+  bool _matchesLocation(int? eventLocationId) {
+    if (_currentLocationId == null || _currentLocationId! <= 0) return true;
+    if (eventLocationId == null || eventLocationId <= 0) return true;
+    return eventLocationId == _currentLocationId;
+  }
+
+  bool _matchesBatchScope(Map<String, dynamic> payload) {
+    final evBiz = (payload['business_id'] ?? payload['businessId'])?.toString();
+    if (!_matchesBusiness(evBiz)) return false;
+    final rawLoc = payload['location_id'] ?? payload['locationId'];
+    final evLoc = rawLoc == null ? null : AppConstants.parseInt(rawLoc);
+    return _matchesLocation((evLoc != null && evLoc > 0) ? evLoc : null);
+  }
+
   static bool _isDeliveryTicket(Map<String, dynamic> ticket) {
     final ot = ticket['order_type']?.toString().toLowerCase() ?? '';
     return ot == 'delivery' || AppConstants.parseInt(ticket['delivery_order_id']) > 0;
@@ -231,12 +254,9 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     list.sort(_compareTicketsDesc);
   }
 
-  void _onTicketUpserted(KitchenTicketEvent event) {
-    if (!mounted || AppModeController.instance.isOfflineMode) return;
-    if (!_matchesBusiness(event.businessId)) return;
-
+  void _applyTicketUpserted(KitchenTicketEvent event) {
     if (event.isVoided || event.kitchenTicketStatus == 'Closed') {
-      _onTicketClosed(event);
+      _applyTicketClosed(event);
       return;
     }
 
@@ -245,136 +265,177 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     final isDelivery = event.isDelivery;
     final evDelId = event.deliveryOrderId ?? 0;
 
-    setState(() {
-      final dIdx = _dineInOrders.indexWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
-      final qIdx = _quickSaleOrders.indexWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
-      final delIdx = _deliveryOrders.indexWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
+    final dIdx = _dineInOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    final qIdx = _quickSaleOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    final delIdx = _deliveryOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
 
-      Map<String, dynamic>? existing;
-      if (dIdx >= 0) {
-        existing = _dineInOrders[dIdx] as Map<String, dynamic>;
-      } else if (qIdx >= 0) {
-        existing = _quickSaleOrders[qIdx] as Map<String, dynamic>;
-      } else if (delIdx >= 0) {
-        existing = _deliveryOrders[delIdx] as Map<String, dynamic>;
-      }
+    Map<String, dynamic>? existing;
+    if (dIdx >= 0) {
+      existing = _dineInOrders[dIdx] as Map<String, dynamic>;
+    } else if (qIdx >= 0) {
+      existing = _quickSaleOrders[qIdx] as Map<String, dynamic>;
+    } else if (delIdx >= 0) {
+      existing = _deliveryOrders[delIdx] as Map<String, dynamic>;
+    }
 
-      final merged = Map<String, dynamic>.from(existing ?? {});
-      merged['ticket_id'] = event.ticketId > 0 ? event.ticketId : AppConstants.parseInt(existing?['ticket_id']);
-      if (evDelId > 0) {
-        merged['delivery_order_id'] = evDelId;
-        merged['order_id'] = 0;
-      } else {
-        merged['order_id'] = event.orderId > 0 ? event.orderId : AppConstants.parseInt(existing?['order_id']);
-      }
-      if (event.orderNumber.isNotEmpty) {
-        merged['order_number'] = event.orderNumber;
-      } else {
-        merged['order_number'] = existing?['order_number'] ?? 'ORD-0000';
-      }
-      merged['order_type'] = event.orderType;
-      if (event.businessId != null && event.businessId!.isNotEmpty) {
-        merged['business_id'] = event.businessId;
-      }
-      if (event.tableId != null) merged['table_id'] = event.tableId;
-      if (event.tableName != null) merged['table_name'] = event.tableName;
-      if (event.customerName != null) merged['customer_name'] = event.customerName;
-      if (event.customerPhone != null) merged['customer_phone'] = event.customerPhone;
-      if (event.deliveryAddress != null) merged['delivery_address'] = event.deliveryAddress;
-      if (event.partnerName != null) merged['partner_name'] = event.partnerName;
-      if (event.terminalName != null && event.terminalName!.isNotEmpty) {
-        merged['terminal_name'] = event.terminalName;
-      }
-      if (event.orderSource != null && event.orderSource!.isNotEmpty) {
-        merged['order_source'] = event.orderSource;
-      }
-      if (event.posOrderStatus != null && event.posOrderStatus!.isNotEmpty) {
-        merged['pos_order_status'] = event.posOrderStatus;
-      }
+    final merged = Map<String, dynamic>.from(existing ?? {});
+    merged['ticket_id'] = event.ticketId > 0 ? event.ticketId : AppConstants.parseInt(existing?['ticket_id']);
+    if (evDelId > 0) {
+      merged['delivery_order_id'] = evDelId;
+      merged['order_id'] = 0;
+    } else {
+      merged['order_id'] = event.orderId > 0 ? event.orderId : AppConstants.parseInt(existing?['order_id']);
+    }
+    if (event.orderNumber.isNotEmpty) {
+      merged['order_number'] = event.orderNumber;
+    } else {
+      merged['order_number'] = existing?['order_number'] ?? 'ORD-0000';
+    }
+    merged['order_type'] = event.orderType;
+    if (event.businessId != null && event.businessId!.isNotEmpty) {
+      merged['business_id'] = event.businessId;
+    }
+    if (event.locationId != null && event.locationId! > 0) {
+      merged['location_id'] = event.locationId;
+    }
+    if (event.tableId != null) merged['table_id'] = event.tableId;
+    if (event.tableName != null) merged['table_name'] = event.tableName;
+    if (event.customerName != null) merged['customer_name'] = event.customerName;
+    if (event.customerPhone != null) merged['customer_phone'] = event.customerPhone;
+    if (event.deliveryAddress != null) merged['delivery_address'] = event.deliveryAddress;
+    if (event.partnerName != null) merged['partner_name'] = event.partnerName;
+    if (event.terminalName != null && event.terminalName!.isNotEmpty) {
+      merged['terminal_name'] = event.terminalName;
+    }
+    if (event.orderSource != null && event.orderSource!.isNotEmpty) {
+      merged['order_source'] = event.orderSource;
+    }
+    if (event.posOrderStatus != null && event.posOrderStatus!.isNotEmpty) {
+      merged['pos_order_status'] = event.posOrderStatus;
+    }
 
-      // Preserve original creation timestamp for existing cards so order stays stable.
-      final existingCreated = existing?['created_at']?.toString() ?? '';
-      if (existingCreated.isNotEmpty) {
-        merged['created_at'] = existingCreated;
-      } else {
-        merged['created_at'] = incoming['created_at'];
-      }
-      if (event.updatedAt != null && event.updatedAt!.isNotEmpty) {
-        merged['updated_at'] = event.updatedAt;
-      }
+    // Preserve original creation timestamp for existing cards so order stays stable.
+    final existingCreated = existing?['created_at']?.toString() ?? '';
+    if (existingCreated.isNotEmpty) {
+      merged['created_at'] = existingCreated;
+    } else {
+      merged['created_at'] = incoming['created_at'];
+    }
+    if (event.updatedAt != null && event.updatedAt!.isNotEmpty) {
+      merged['updated_at'] = event.updatedAt;
+    }
 
-      if (event.hasItemsField || existing == null) {
-        merged['items'] = incoming['items'];
-        merged['grand_total'] = event.grandTotal;
-        merged['subtotal'] = event.subtotal;
-      } else if (event.grandTotal > 0) {
-        merged['grand_total'] = event.grandTotal;
-        merged['subtotal'] = event.subtotal;
-      }
+    if (event.hasItemsField || existing == null) {
+      merged['items'] = incoming['items'];
+      merged['grand_total'] = event.grandTotal;
+      merged['subtotal'] = event.subtotal;
+    } else if (event.grandTotal > 0) {
+      merged['grand_total'] = event.grandTotal;
+      merged['subtotal'] = event.subtotal;
+    }
 
-      if (event.hasVoidItemsField) {
-        merged['void_items'] = incoming['void_items'];
-      } else if (existing == null) {
-        merged['void_items'] = incoming['void_items'];
-      }
+    if (event.hasVoidItemsField) {
+      merged['void_items'] = incoming['void_items'];
+    } else if (existing == null) {
+      merged['void_items'] = incoming['void_items'];
+    }
 
-      merged['kitchen_ticket_status'] = event.kitchenTicketStatus.isNotEmpty
-          ? event.kitchenTicketStatus
-          : 'KitchenIn';
+    merged['kitchen_ticket_status'] = event.kitchenTicketStatus.isNotEmpty
+        ? event.kitchenTicketStatus
+        : 'KitchenIn';
 
-      final items = merged['items'] as List<dynamic>? ?? const [];
-      if (items.isEmpty) {
-        _ticketsByKey.remove(_dedupKey(merged));
-        if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
-        if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
-        if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
-        _busyIds.remove(event.ticketId);
-        return;
-      }
-
-      _ticketsByKey[_dedupKey(merged)] = merged;
-      if (isDineIn) {
-        if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
-        if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
-        if (dIdx >= 0) {
-          _dineInOrders[dIdx] = merged;
-        } else {
-          _dineInOrders.insert(0, merged);
-          _sortTicketList(_dineInOrders);
-        }
-      } else if (isDelivery) {
-        if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
-        if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
-        if (delIdx >= 0) {
-          _deliveryOrders[delIdx] = merged;
-        } else {
-          _deliveryOrders.insert(0, merged);
-          _sortTicketList(_deliveryOrders);
-        }
-      } else {
-        if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
-        if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
-        if (qIdx >= 0) {
-          _quickSaleOrders[qIdx] = merged;
-        } else {
-          _quickSaleOrders.insert(0, merged);
-          _sortTicketList(_quickSaleOrders);
-        }
-      }
-
+    final items = merged['items'] as List<dynamic>? ?? const [];
+    _ticketsByKey.removeWhere(
+      (_, t) => _matchesTicketOrOrder(t, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    if (items.isEmpty) {
+      if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
+      if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
+      if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
       _busyIds.remove(event.ticketId);
-    });
+      return;
+    }
+
+    _ticketsByKey[_dedupKey(merged)] = merged;
+    if (isDineIn) {
+      if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
+      if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
+      if (dIdx >= 0) {
+        _dineInOrders[dIdx] = merged;
+      } else {
+        _dineInOrders.insert(0, merged);
+        _sortTicketList(_dineInOrders);
+      }
+    } else if (isDelivery) {
+      if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
+      if (qIdx >= 0) _quickSaleOrders.removeAt(qIdx);
+      if (delIdx >= 0) {
+        _deliveryOrders[delIdx] = merged;
+      } else {
+        _deliveryOrders.insert(0, merged);
+        _sortTicketList(_deliveryOrders);
+      }
+    } else {
+      if (dIdx >= 0) _dineInOrders.removeAt(dIdx);
+      if (delIdx >= 0) _deliveryOrders.removeAt(delIdx);
+      if (qIdx >= 0) {
+        _quickSaleOrders[qIdx] = merged;
+      } else {
+        _quickSaleOrders.insert(0, merged);
+        _sortTicketList(_quickSaleOrders);
+      }
+    }
+
+    _busyIds.remove(event.ticketId);
+  }
+
+  void _onTicketUpserted(KitchenTicketEvent event) {
+    if (!mounted || AppModeController.instance.isOfflineMode) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketUpserted(event));
+    }
+    setState(() => _applyTicketUpserted(event));
+  }
+
+  void _applyTicketReady(KitchenTicketEvent event) {
+    final evDelId = event.deliveryOrderId ?? 0;
+    final dIdx = _dineInOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    final qIdx = _quickSaleOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    final delIdx = _deliveryOrders.indexWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+
+    if (dIdx < 0 && qIdx < 0 && delIdx < 0) return;
+
+    final existing = (dIdx >= 0
+        ? _dineInOrders[dIdx]
+        : (qIdx >= 0 ? _quickSaleOrders[qIdx] : _deliveryOrders[delIdx])) as Map<String, dynamic>;
+    existing['kitchen_ticket_status'] = 'Ready';
+    if (event.orderNumber.isNotEmpty) existing['order_number'] = event.orderNumber;
+    if (event.tableName != null && event.tableName!.isNotEmpty) existing['table_name'] = event.tableName;
+    if (event.customerName != null && event.customerName!.isNotEmpty) existing['customer_name'] = event.customerName;
+    _busyIds.remove(event.ticketId);
   }
 
   void _onTicketReady(KitchenTicketEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
-    if (!_matchesBusiness(event.businessId)) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketReady(event));
+    }
 
     final evDelId = event.deliveryOrderId ?? 0;
     final dIdx = _dineInOrders.indexWhere(
@@ -395,18 +456,31 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     final alreadyReady = existing['kitchen_ticket_status'] == 'Ready';
     if (alreadyReady && !_busyIds.contains(event.ticketId)) return;
 
-    setState(() {
-      existing['kitchen_ticket_status'] = 'Ready';
-      if (event.orderNumber.isNotEmpty) existing['order_number'] = event.orderNumber;
-      if (event.tableName != null && event.tableName!.isNotEmpty) existing['table_name'] = event.tableName;
-      if (event.customerName != null && event.customerName!.isNotEmpty) existing['customer_name'] = event.customerName;
-      _busyIds.remove(event.ticketId);
-    });
+    setState(() => _applyTicketReady(event));
+  }
+
+  void _applyTicketClosed(KitchenTicketEvent event) {
+    final evDelId = event.deliveryOrderId ?? 0;
+    _ticketsByKey.removeWhere((_, t) => _matchesTicketOrOrder(t, event.ticketId, event.orderId, deliveryOrderId: evDelId));
+    _dineInOrders.removeWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    _quickSaleOrders.removeWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    _deliveryOrders.removeWhere(
+      (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
+    );
+    _busyIds.remove(event.ticketId);
   }
 
   void _onTicketClosed(KitchenTicketEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
-    if (!_matchesBusiness(event.businessId)) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
+
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyTicketClosed(event));
+    }
 
     final evDelId = event.deliveryOrderId ?? 0;
     final hasDineIn = _dineInOrders.any(
@@ -420,46 +494,40 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     );
     if (!hasDineIn && !hasQuick && !hasDelivery && !_busyIds.contains(event.ticketId)) return;
 
-    setState(() {
-      _ticketsByKey.removeWhere((_, t) => _matchesTicketOrOrder(t, event.ticketId, event.orderId, deliveryOrderId: evDelId));
-      _dineInOrders.removeWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
-      _quickSaleOrders.removeWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
-      _deliveryOrders.removeWhere(
-        (t) => _matchesTicketOrOrder(t as Map<String, dynamic>, event.ticketId, event.orderId, deliveryOrderId: evDelId),
-      );
-      _busyIds.remove(event.ticketId);
-    });
+    setState(() => _applyTicketClosed(event));
+  }
+
+  void _applyOrderCancelled(int orderId) {
+    _ticketsByKey.removeWhere((_, t) => _matchesTicketOrOrder(t, 0, orderId));
+    _dineInOrders.removeWhere((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, orderId));
+    _quickSaleOrders.removeWhere((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, orderId));
   }
 
   void _onOrderChanged(OrderEvent event) {
     if (!mounted || AppModeController.instance.isOfflineMode) return;
+    if (!_matchesBusiness(event.businessId) || !_matchesLocation(event.locationId)) return;
     if (event.orderStatus != 'Cancelled') return;
+    if (_isFetching) {
+      _pendingFetchMutations.add(() => _applyOrderCancelled(event.orderId));
+    }
     final hasMatch =
         _dineInOrders.any((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, event.orderId)) ||
         _quickSaleOrders.any((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, event.orderId));
     if (!hasMatch) return;
-    setState(() {
-      _ticketsByKey.removeWhere((_, t) => _matchesTicketOrOrder(t, 0, event.orderId));
-      _dineInOrders.removeWhere((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, event.orderId));
-      _quickSaleOrders.removeWhere((t) => _matchesTicketOrOrder(t as Map<String, dynamic>, 0, event.orderId));
-    });
+    setState(() => _applyOrderCancelled(event.orderId));
   }
 
-  static int _dedupKey(Map<String, dynamic> ticket) {
+  static String _dedupKey(Map<String, dynamic> ticket) {
     if (_isDeliveryTicket(ticket)) {
-      final tId = AppConstants.parseInt(ticket['ticket_id']);
-      if (tId > 0) return -tId;
       final dId = AppConstants.parseInt(ticket['delivery_order_id']);
-      return dId > 0 ? -(1000000 + dId) : ticket.hashCode;
+      if (dId > 0) return 'del:$dId';
+      final tId = AppConstants.parseInt(ticket['ticket_id']);
+      return tId > 0 ? 'tkt:$tId' : 'hash:${ticket.hashCode}';
     }
     final oId = AppConstants.parseInt(ticket['order_id']);
-    if (oId > 0) return oId;
+    if (oId > 0) return 'ord:$oId';
     final tId = AppConstants.parseInt(ticket['ticket_id']);
-    return tId > 0 ? -tId : ticket.hashCode;
+    return tId > 0 ? 'tkt:$tId' : 'hash:${ticket.hashCode}';
   }
 
   void _rebuildSplitListsFromMap() {
@@ -487,11 +555,15 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
   /// Loads Page 1 of non-closed kitchen tickets using server-side pagination (50 cards/page).
   Future<void> _fetchAllOrders({bool showSpinner = true}) async {
     final seq = ++_fetchSeq;
+    _isFetching = true;
+    _pendingFetchMutations.clear();
     if (showSpinner) setState(() => _isLoading = true);
 
     try {
       final currentBiz = await SettingsService.resolveCurrentBusinessId();
+      final currentLoc = await AuthService.instance.getLocationId();
       _currentBusinessId = currentBiz.trim();
+      _currentLocationId = (currentLoc != null && currentLoc > 0) ? currentLoc : null;
 
       final res = await OrderService.instance.getKitchenTickets(
         businessId: currentBiz,
@@ -505,6 +577,8 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
           ? (res['tickets'] as List<dynamic>? ?? [])
           : <dynamic>[];
 
+      final replay = List<void Function()>.from(_pendingFetchMutations);
+      _pendingFetchMutations.clear();
       _ticketsByKey.clear();
       for (final raw in allTickets) {
         if (raw is! Map) continue;
@@ -520,6 +594,9 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
         _hasMore = hasMore;
         _isLoadingMore = false;
         _rebuildSplitListsFromMap();
+        for (final mut in replay) {
+          mut();
+        }
         _serverDineInCount = counts.containsKey('dine_in')
             ? AppConstants.parseInt(counts['dine_in'])
             : _dineInOrders.length;
@@ -535,12 +612,22 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && seq == _fetchSeq) setState(() => _isLoading = false);
+    } finally {
+      if (seq == _fetchSeq) {
+        _isFetching = false;
+        _pendingFetchMutations.clear();
+        if (_queuedRefetch && mounted) {
+          _queuedRefetch = false;
+          unawaited(_fetchAllOrders(showSpinner: false));
+        }
+      }
     }
   }
 
   Future<void> _loadNextPage() async {
-    if (_isLoadingMore || !_hasMore) return;
+    if (_isLoadingMore || !_hasMore || _isFetching) return;
+    final seq = _fetchSeq;
     final nextPage = _currentPage + 1;
     setState(() => _isLoadingMore = true);
 
@@ -553,14 +640,15 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
         page: nextPage,
         limit: _pageSize,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _fetchSeq) return;
       final moreTickets = res['success'] == true
           ? (res['tickets'] as List<dynamic>? ?? [])
           : <dynamic>[];
       for (final raw in moreTickets) {
         if (raw is! Map) continue;
         final ticket = Map<String, dynamic>.from(raw);
-        _ticketsByKey[_dedupKey(ticket)] = ticket;
+        final key = _dedupKey(ticket);
+        _ticketsByKey.putIfAbsent(key, () => ticket);
       }
       setState(() {
         _currentPage = nextPage;
@@ -569,7 +657,7 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
         _rebuildSplitListsFromMap();
       });
     } catch (_) {
-      if (mounted) setState(() => _isLoadingMore = false);
+      if (mounted && seq == _fetchSeq) setState(() => _isLoadingMore = false);
     }
   }
 
@@ -835,10 +923,10 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
   // â”€â”€ TOP BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _buildTopBar({required int bothCount}) {
-    final dineInCount    = _serverDineInCount > _dineInOrders.length ? _serverDineInCount : _dineInOrders.length;
-    final quickSaleCount = _serverQuickSaleCount > _quickSaleOrders.length ? _serverQuickSaleCount : _quickSaleOrders.length;
-    final deliveryCount  = _serverDeliveryCount > _deliveryOrders.length ? _serverDeliveryCount : _deliveryOrders.length;
-    final effectiveBothCount = _serverTotalCount > bothCount ? _serverTotalCount : bothCount;
+    final dineInCount    = _hasMore && _serverDineInCount > _dineInOrders.length ? _serverDineInCount : _dineInOrders.length;
+    final quickSaleCount = _hasMore && _serverQuickSaleCount > _quickSaleOrders.length ? _serverQuickSaleCount : _quickSaleOrders.length;
+    final deliveryCount  = _hasMore && _serverDeliveryCount > _deliveryOrders.length ? _serverDeliveryCount : _deliveryOrders.length;
+    final effectiveBothCount = _hasMore && _serverTotalCount > bothCount ? _serverTotalCount : bothCount;
 
     return Container(
       width: double.infinity,

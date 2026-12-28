@@ -155,6 +155,7 @@ class AppInstallOutcome {
 /// Abstract platform adapter so native storage checks, permission queries, and
 /// Android APK installation intents can be swapped cleanly in automated tests.
 abstract class AppUpdatePlatformAdapter {
+  bool get isWindowsPlatform;
   Future<({String version, String buildNumber})> getPackageVersion();
   Future<Directory> getDownloadDirectory();
   Future<int?> getAvailableStorageBytes(String directoryPath);
@@ -165,6 +166,15 @@ abstract class AppUpdatePlatformAdapter {
 
 class DefaultAppUpdatePlatformAdapter implements AppUpdatePlatformAdapter {
   static const MethodChannel _channel = MethodChannel('pos/app_update');
+
+  @visibleForTesting
+  Future<void> Function(String filePath)? windowsInstallerLauncher;
+
+  @visibleForTesting
+  VoidCallback? exitAppCallback;
+
+  @override
+  bool get isWindowsPlatform => !kIsWeb && Platform.isWindows;
 
   @override
   Future<({String version, String buildNumber})> getPackageVersion() async {
@@ -221,11 +231,11 @@ class DefaultAppUpdatePlatformAdapter implements AppUpdatePlatformAdapter {
 
   @override
   Future<AppInstallOutcome> installApk(String filePath) async {
-    if (kIsWeb || !Platform.isAndroid) {
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isWindows)) {
       return AppInstallOutcome(
         success: false,
         errorKind: AppUpdateErrorKind.installFailure,
-        message: 'APK installation is only supported on Android devices.',
+        message: 'In-app update installation is only supported on Android and Windows devices.',
         apkFilePath: filePath,
       );
     }
@@ -235,8 +245,12 @@ class DefaultAppUpdatePlatformAdapter implements AppUpdatePlatformAdapter {
       return const AppInstallOutcome(
         success: false,
         errorKind: AppUpdateErrorKind.installFailure,
-        message: 'Downloaded APK file could not be found on this device.',
+        message: 'Downloaded installer file could not be found on this device.',
       );
+    }
+
+    if (Platform.isWindows) {
+      return _installWindowsUpdate(filePath);
     }
 
     final hasPermission = await canRequestPackageInstalls();
@@ -289,6 +303,53 @@ class DefaultAppUpdatePlatformAdapter implements AppUpdatePlatformAdapter {
       message: 'Failed to launch Android APK installer.',
       apkFilePath: filePath,
     );
+  }
+
+  Future<AppInstallOutcome> _installWindowsUpdate(String filePath) async {
+    final lower = filePath.toLowerCase();
+    if (!lower.endsWith('.exe') && !lower.endsWith('.msix')) {
+      return AppInstallOutcome(
+        success: false,
+        errorKind: AppUpdateErrorKind.installFailure,
+        message: 'Unsupported Windows installer file format.',
+        apkFilePath: filePath,
+      );
+    }
+
+    try {
+      if (windowsInstallerLauncher != null) {
+        await windowsInstallerLauncher!(filePath);
+      } else if (lower.endsWith('.exe')) {
+        await Process.start(
+          filePath,
+          const ['/SILENT', '/CLOSEAPPLICATIONS'],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await Process.start(
+          'cmd',
+          ['/c', 'start', '', filePath],
+          mode: ProcessStartMode.detached,
+        );
+      }
+
+      if (exitAppCallback != null) {
+        exitAppCallback!();
+      } else {
+        // Exit shortly after launching the installer so Windows releases the
+        // file lock on flutter_frontend.exe and bundled DLLs.
+        Future<void>.delayed(const Duration(milliseconds: 450), () => exit(0));
+      }
+
+      return AppInstallOutcome(success: true, apkFilePath: filePath);
+    } catch (e) {
+      return AppInstallOutcome(
+        success: false,
+        errorKind: AppUpdateErrorKind.installFailure,
+        message: 'Failed to launch Windows installer: $e',
+        apkFilePath: filePath,
+      );
+    }
   }
 }
 
@@ -372,8 +433,11 @@ class AppUpdateService {
       );
     }
 
-    final targetUrl =
-        overrideEndpoint ?? '${AppConstants.baseUrl}${AppConstants.appUpdateLatestEndpoint}';
+    final isWindows = platformAdapter.isWindowsPlatform;
+    final defaultEndpoint = isWindows
+        ? '${AppConstants.baseUrl}${AppConstants.appUpdateLatestEndpoint}?platform=windows'
+        : '${AppConstants.baseUrl}${AppConstants.appUpdateLatestEndpoint}';
+    final targetUrl = overrideEndpoint ?? defaultEndpoint;
 
     http.Response response;
     try {
@@ -456,7 +520,7 @@ class AppUpdateService {
       );
     }
 
-    final parsedRelease = parseReleasePayload(payload);
+    final parsedRelease = parseReleasePayload(payload, isWindows: isWindows);
     if (parsedRelease.errorKind != null || parsedRelease.release == null) {
       return AppUpdateCheckResult(
         status: UpdateCheckStatus.error,
@@ -495,7 +559,10 @@ class AppUpdateService {
     AppReleaseInfo? release,
     AppUpdateErrorKind? errorKind,
     String? errorMessage,
-  }) parseReleasePayload(Map<String, dynamic> payload) {
+  }) parseReleasePayload(
+    Map<String, dynamic> payload, {
+    bool isWindows = false,
+  }) {
     final tagName = payload['tag_name']?.toString().trim() ?? '';
     final semver = SemanticVersion.tryParse(tagName);
     if (tagName.isEmpty || semver == null) {
@@ -512,21 +579,25 @@ class AppUpdateService {
       return (
         release: null,
         errorKind: AppUpdateErrorKind.noApkAsset,
-        errorMessage: 'No APK asset found in release $tagName.',
+        errorMessage: isWindows
+            ? 'No Windows installer (.exe/.msix) found in release $tagName.'
+            : 'No APK asset found in release $tagName.',
       );
     }
 
-    final apkCandidates = <AppReleaseAsset>[];
+    final candidates = <AppReleaseAsset>[];
     for (final item in rawAssets) {
       if (item is! Map) continue;
       final map = Map<String, dynamic>.from(item);
       final name = map['name']?.toString().trim() ?? '';
+      final lowerName = name.toLowerCase();
       final browserUrl = map['browser_download_url']?.toString().trim() ?? '';
       final proxyPath = map['proxy_download_path']?.toString().trim();
       final state = map['state']?.toString().trim().toLowerCase() ?? 'uploaded';
-      if (!name.toLowerCase().endsWith('.apk') ||
-          browserUrl.isEmpty ||
-          state == 'starter') {
+      final isSupportedAsset = isWindows
+          ? (lowerName.endsWith('.exe') || lowerName.endsWith('.msix'))
+          : lowerName.endsWith('.apk');
+      if (!isSupportedAsset || browserUrl.isEmpty || state == 'starter') {
         continue;
       }
       final rawId = map['id'];
@@ -534,7 +605,7 @@ class AppUpdateService {
       final rawSize = map['size'];
       final sizeBytes = rawSize is int ? rawSize : (int.tryParse('${rawSize ?? ''}') ?? 0);
 
-      apkCandidates.add(
+      candidates.add(
         AppReleaseAsset(
           id: assetId,
           name: name,
@@ -547,18 +618,35 @@ class AppUpdateService {
       );
     }
 
-    if (apkCandidates.isEmpty) {
+    if (candidates.isEmpty) {
       return (
         release: null,
         errorKind: AppUpdateErrorKind.noApkAsset,
-        errorMessage: 'No APK asset found in release $tagName.',
+        errorMessage: isWindows
+            ? 'No Windows installer (.exe/.msix) found in release $tagName.'
+            : 'No APK asset found in release $tagName.',
       );
     }
 
-    final selectedApk = apkCandidates.firstWhere(
-      (a) => !a.name.toLowerCase().contains('subterminal'),
-      orElse: () => apkCandidates.first,
-    );
+    final nonSubterminal = candidates
+        .where((a) => !a.name.toLowerCase().contains('subterminal'))
+        .toList();
+    final pool = nonSubterminal.isNotEmpty ? nonSubterminal : candidates;
+
+    final AppReleaseAsset selectedAsset;
+    if (isWindows) {
+      selectedAsset = pool.firstWhere(
+        (a) =>
+            a.name.toLowerCase().endsWith('.exe') &&
+            a.name.toLowerCase().contains('setup'),
+        orElse: () => pool.firstWhere(
+          (a) => a.name.toLowerCase().endsWith('.exe'),
+          orElse: () => pool.first,
+        ),
+      );
+    } else {
+      selectedAsset = pool.first;
+    }
 
     return (
       release: AppReleaseInfo(
@@ -570,7 +658,7 @@ class AppUpdateService {
         releaseNotes:
             (payload['release_notes'] ?? payload['body'] ?? '').toString().trim(),
         publishedAt: payload['published_at']?.toString(),
-        apkAsset: selectedApk,
+        apkAsset: selectedAsset,
       ),
       errorKind: null,
       errorMessage: null,
@@ -607,8 +695,14 @@ class AppUpdateService {
 
       final safeName = release.apkAsset.name
           .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final fileName =
-          safeName.toLowerCase().endsWith('.apk') ? safeName : '$safeName.apk';
+      final lowerSafeName = safeName.toLowerCase();
+      final fileName = (lowerSafeName.endsWith('.apk') ||
+              lowerSafeName.endsWith('.exe') ||
+              lowerSafeName.endsWith('.msix'))
+          ? safeName
+          : (platformAdapter.isWindowsPlatform
+              ? '$safeName.exe'
+              : '$safeName.apk');
       finalApkPath = p.join(updatesDir.path, fileName);
       partApkPath = '$finalApkPath.part';
 
@@ -788,6 +882,7 @@ class AppUpdateService {
       case 'GITHUB_UNREACHABLE':
         return AppUpdateErrorKind.noInternet;
       case 'NO_APK_ASSET':
+      case 'NO_INSTALLER_ASSET':
         return AppUpdateErrorKind.noApkAsset;
       case 'INVALID_RELEASE_INFO':
         return AppUpdateErrorKind.invalidReleaseInfo;

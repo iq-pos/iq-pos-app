@@ -17,6 +17,8 @@ import 'package:flutter_frontend/services/app_update_service.dart';
 import 'package:flutter_frontend/utils/semantic_version.dart';
 
 class _FakePlatformAdapter implements AppUpdatePlatformAdapter {
+  @override
+  bool isWindowsPlatform = false;
   String version = '1.0.0';
   String buildNumber = '1';
   Directory tempDir;
@@ -404,6 +406,61 @@ void main() {
       );
       expect(outcome.success, isFalse);
       expect(outcome.errorKind, AppUpdateErrorKind.installFailure);
+    });
+
+    test('checks ?platform=windows and downloads Windows .exe setup installer', () async {
+      adapter.isWindowsPlatform = true;
+      adapter.version = '1.0.0';
+      Uri? requestedUri;
+      AppUpdateService.instance.httpClient = MockClient((req) async {
+        requestedUri = req.url;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'platform': 'windows',
+            'tag_name': 'v1.2.0',
+            'assets': [
+              {
+                'id': 10,
+                'name': 'iq-pos-v1.2.0.apk',
+                'size': 1024,
+                'browser_download_url': 'https://example.com/iq-pos-v1.2.0.apk',
+              },
+              {
+                'id': 11,
+                'name': 'iq-pos-windows-v1.2.0.zip',
+                'size': 2048,
+                'browser_download_url': 'https://example.com/iq-pos-windows-v1.2.0.zip',
+              },
+              {
+                'id': 12,
+                'name': 'iq-pos-windows-setup-v1.2.0.exe',
+                'size': 4096,
+                'browser_download_url': 'https://example.com/iq-pos-windows-setup-v1.2.0.exe',
+                'proxy_download_path': 'https://example.com/iq-pos-windows-setup-v1.2.0.exe',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final check = await AppUpdateService.instance.checkForUpdate();
+      expect(requestedUri?.queryParameters['platform'], equals('windows'));
+      expect(check.hasUpdate, isTrue);
+      expect(check.release?.apkAsset.name, equals('iq-pos-windows-setup-v1.2.0.exe'));
+
+      final exeBytes = List<int>.generate(4096, (i) => i % 256);
+      AppUpdateService.instance.dioOverride = Dio()
+        ..httpClientAdapter = _FakeApkDioAdapter(bytes: exeBytes);
+
+      final outcome = await AppUpdateService.instance.downloadAndInstallUpdate(
+        release: check.release!,
+        onProgress: (_) {},
+      );
+      expect(outcome.success, isTrue);
+      expect(adapter.lastInstalledPath, endsWith('iq-pos-windows-setup-v1.2.0.exe'));
+      expect(File(adapter.lastInstalledPath!).existsSync(), isTrue);
     });
   });
 
