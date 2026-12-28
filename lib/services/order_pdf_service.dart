@@ -427,6 +427,34 @@ class OrderPdfService {
                           ),
                         ),
                       ),
+                    if (it.hasNotes)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(top: 3, left: 6),
+                        child: pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: pw.BoxDecoration(
+                            color: const PdfColor.fromInt(0xFFFFFBEB),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(3),
+                            ),
+                            border: pw.Border.all(
+                              color: const PdfColor.fromInt(0xFFFCD34D),
+                              width: 0.6,
+                            ),
+                          ),
+                          child: pw.Text(
+                            '[Note] ${it.notes!.trim()}',
+                            style: pw.TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: pw.FontWeight.bold,
+                              color: const PdfColor.fromInt(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

@@ -34,6 +34,7 @@ import '../models/receipt_model.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
 import '../widgets/receipt_preview_dialog.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/discount_dialog.dart';
 import '../widgets/payment_method_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
@@ -57,6 +58,7 @@ class _CartItem {
   List<ProductModifierModel> selectedModifiers;
   final List<SelectedModifierEntry> modifierEntries;
   final List<SelectedComboItemConfig> comboSelections;
+  String? notes;
 
   _CartItem({
     required this.product,
@@ -66,6 +68,7 @@ class _CartItem {
     List<ProductModifierModel>? selectedModifiers,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
+    this.notes,
   }) : quantity = quantity,
        selectedModifiers = selectedModifiers ?? [],
        modifierEntries = modifierEntries ?? const [],
@@ -99,6 +102,7 @@ class _CartItem {
         legacyModifiers: selectedModifiers,
         modifierEntries: modifierEntries,
         comboSelections: comboSelections,
+        notes: notes,
       );
 }
 
@@ -293,6 +297,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           selectedModifiers: item.selectedModifiers,
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
+          notes: item.notes,
         );
       }
     }
@@ -2131,7 +2136,36 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     );
   }
 
+  Future<void> _openItemNoteEditor(_CartItem item) async {
+    final result = await showItemNoteDialog(
+      context,
+      productName: item.product.name,
+      initialNote: item.notes,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      item.notes = normalizeItemNote(result);
+    });
+  }
+
+  Future<void> _openItemNoteViewer(_CartItem item) async {
+    final current = normalizeItemNote(item.notes);
+    if (current == null) {
+      await _openItemNoteEditor(item);
+      return;
+    }
+    final shouldEdit = await showItemNoteViewDialog(
+      context,
+      productName: item.product.name,
+      note: current,
+    );
+    if (shouldEdit == true && mounted) {
+      await _openItemNoteEditor(item);
+    }
+  }
+
   Widget _buildCartItem(_CartItem item) {
+    final cleanNote = normalizeItemNote(item.notes);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
@@ -2141,6 +2175,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           // aligned down the cart and wrap cleanly below the name on narrow panes.
           CartItemHeaderRow(
             productName: item.product.name,
+            onNameTap: () => _openItemNoteEditor(item),
+            itemNote: cleanNote,
+            onNoteTap: () => _openItemNoteViewer(item),
             controls: CartItemControls(
               productName: item.product.name,
               quantity: item.quantity,
@@ -2165,6 +2202,15 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             legacyModifiers: item.selectedModifiers,
             formatCurrency: formatCurrency,
           ),
+          if (cleanNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ItemNoteChip(
+                note: cleanNote,
+                compact: true,
+                onTap: () => _openItemNoteViewer(item),
+              ),
+            ),
           if (item.selectedVariation != null &&
               item.selectedVariation!.displayLabel.isNotEmpty)
             Padding(
@@ -2371,6 +2417,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
           lineTotal: i.total,
           comboItems: combos,
           selectedModifiers: mods,
+          notes: normalizeItemNote(i.notes),
         ),
       );
     }
@@ -2436,6 +2483,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
         if (i.product.isCombo && i.comboSelections.isNotEmpty)
           'combo_selections':
               i.comboSelections.map((c) => c.toOrderJson()).toList(),
+        if (normalizeItemNote(i.notes) != null)
+          'notes': normalizeItemNote(i.notes),
       };
     }).toList();
   }

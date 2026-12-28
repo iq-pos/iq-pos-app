@@ -27,9 +27,19 @@ import '../constants/app_constants.dart';
 /// (orderController.js) — that function SHA-1s exactly this, and the Sub
 /// Terminal app builds the same key. A disagreement anywhere here reads as
 /// "this line is brand new" and reprints something the kitchen already has.
-String kitchenItemKey(int? productId, String formattedName, double price) {
+String kitchenItemKey(
+  int? productId,
+  String formattedName,
+  double price, {
+  String? notes,
+}) {
   final cleanName = formattedName.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-  return '${productId ?? 0}|$cleanName|${price.toStringAsFixed(2)}';
+  final cleanNotes = (notes ?? '')
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .trim();
+  final base = '${productId ?? 0}|$cleanName|${price.toStringAsFixed(2)}';
+  return cleanNotes.isNotEmpty ? '$base|note:$cleanNotes' : base;
 }
 
 /// One line of a kitchen ticket: what to cook, or what to cancel.
@@ -41,6 +51,9 @@ class KitchenLine {
   /// Name as printed, sub-lines included.
   final String productName;
 
+  /// Optional item-level modification note for the kitchen.
+  final String? notes;
+
   final double price;
   final int quantity;
 
@@ -49,6 +62,7 @@ class KitchenLine {
     required this.productId,
     this.categoryId,
     required this.productName,
+    this.notes,
     required this.price,
     required this.quantity,
   });
@@ -64,16 +78,20 @@ class KitchenLine {
         : AppConstants.parseInt(raw['category_id']);
     final categoryId = (rawCatId != null && rawCatId > 0) ? rawCatId : null;
     final name = raw['product_name'] as String? ?? 'Product';
+    final rawNotes = raw['notes']?.toString().trim();
+    final notes = (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null;
     final price = AppConstants.parseDouble(raw['price']);
 
     return KitchenLine(
-      // The server's key is a hash of the same three fields; it is opaque here
+      // The server's key is a hash of the same fields; it is opaque here
       // and only ever compared, never parsed. Rebuilt locally when a payload
       // predates it so an older server cannot leave lines unkeyed.
-      itemKey: raw['item_key'] as String? ?? kitchenItemKey(productId, name, price),
+      itemKey: raw['item_key'] as String? ??
+          kitchenItemKey(productId, name, price, notes: notes),
       productId: productId,
       categoryId: categoryId,
       productName: name,
+      notes: notes,
       price: price,
       quantity: AppConstants.parseInt(raw['quantity'], 0),
     );
@@ -84,6 +102,7 @@ class KitchenLine {
         productId: productId,
         categoryId: categoryId,
         productName: productName,
+        notes: notes,
         price: price,
         quantity: newQuantity,
       );
@@ -145,7 +164,12 @@ Map<String, int> kitchenSentFromOrder(Map<String, dynamic> order) {
       final line = KitchenLine.fromJson(Map<String, dynamic>.from(entry));
       // Keyed locally rather than by the server's hash: the cart can only build
       // the local form, and this map is only ever read against a cart.
-      final key = kitchenItemKey(line.productId, line.productName, line.price);
+      final key = kitchenItemKey(
+        line.productId,
+        line.productName,
+        line.price,
+        notes: line.notes,
+      );
       out[key] = (out[key] ?? 0) + line.quantity;
     }
     return out;
@@ -164,9 +188,15 @@ Map<String, int> kitchenSentFromOrder(Map<String, dynamic> order) {
             ? null
             : AppConstants.parseInt(entry['product_id']);
         final productName = entry['product_name'] as String? ?? 'Product';
+        final rawNotes = entry['notes']?.toString().trim();
         final price = AppConstants.parseDouble(entry['price']);
         final qty = AppConstants.parseInt(entry['quantity'], 0);
-        final key = kitchenItemKey(productId, productName, price);
+        final key = kitchenItemKey(
+          productId,
+          productName,
+          price,
+          notes: (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null,
+        );
         out[key] = (out[key] ?? 0) + qty;
       }
       return out;

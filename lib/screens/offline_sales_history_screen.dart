@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../services/offline_sync_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/currency.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/offline_mode_dialog.dart';
 
 /// Displays locally stored offline orders with statuses (Pending, Syncing,
@@ -298,24 +299,35 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                       final it = items[idx];
                       final qty = AppConstants.parseInt(it['quantity'], 1);
                       final price = AppConstants.parseDouble(it['price']);
-                      return Row(
+                      final itemNote = normalizeItemNote(it['notes']?.toString());
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              '$qty x ${it['product_name'] ?? 'Product'}',
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '$qty x ${it['product_name'] ?? 'Product'}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            ),
+                              Text(
+                                formatCurrency(price * qty),
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            formatCurrency(price * qty),
-                            style: GoogleFonts.inter(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                          if (itemNote != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: ItemNoteChip(note: itemNote),
                             ),
-                          ),
                         ],
                       );
                     },

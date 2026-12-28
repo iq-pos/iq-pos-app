@@ -652,6 +652,8 @@ class ReceiptService {
         'product_id': line.productId,
         'category_id': line.categoryId,
         'product_name': line.productName,
+        if (line.notes != null && line.notes!.trim().isNotEmpty)
+          'notes': line.notes!.trim(),
         'quantity': line.quantity,
         'price': line.price,
       }, i));

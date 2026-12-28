@@ -2264,16 +2264,33 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
             ),
           if (itemNotes.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(left: 14, top: 2),
-              child: Text(
-                'Note: $itemNotes',
-                softWrap: true,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  fontStyle: FontStyle.italic,
-                  color: const Color(0xFF92400E),
-                ),
+              padding: const EdgeInsets.only(left: 14, top: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.sticky_note_2_rounded,
+                      size: 13,
+                      color: Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      'Note: $itemNotes',
+                      softWrap: true,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        fontStyle: FontStyle.italic,
+                        color: const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

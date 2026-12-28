@@ -55,6 +55,9 @@ class ReceiptItem {
   final List<ReceiptSubItem> comboItems;
   final List<ReceiptSubItem> selectedModifiers;
   final List<String> rawSubLines;
+  final String? notes;
+
+  bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
   const ReceiptItem({
     required this.cartItemId,
@@ -69,6 +72,7 @@ class ReceiptItem {
     this.comboItems = const [],
     this.selectedModifiers = const [],
     this.rawSubLines = const [],
+    this.notes,
   });
 
   ReceiptItem copyWith({
@@ -84,6 +88,7 @@ class ReceiptItem {
     List<ReceiptSubItem>? comboItems,
     List<ReceiptSubItem>? selectedModifiers,
     List<String>? rawSubLines,
+    String? notes,
   }) {
     return ReceiptItem(
       cartItemId: cartItemId ?? this.cartItemId,
@@ -98,6 +103,7 @@ class ReceiptItem {
       comboItems: comboItems ?? this.comboItems,
       selectedModifiers: selectedModifiers ?? this.selectedModifiers,
       rawSubLines: rawSubLines ?? this.rawSubLines,
+      notes: notes ?? this.notes,
     );
   }
 
@@ -314,6 +320,9 @@ class ReceiptItem {
             ? ProductCatalog.instance.productById(productId)?.labelPrinterEnabled
             : null);
 
+    final rawNotes = raw['notes']?.toString().trim();
+    final itemNotes = (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null;
+
     return ReceiptItem(
       cartItemId: AppConstants.parseInt(raw['id'], index),
       productId: productId,
@@ -326,6 +335,7 @@ class ReceiptItem {
       comboItems: parsed.combos,
       selectedModifiers: parsed.modifiers,
       rawSubLines: parsed.subLines,
+      notes: itemNotes,
     );
   }
 }

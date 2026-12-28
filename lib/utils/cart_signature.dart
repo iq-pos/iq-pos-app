@@ -11,12 +11,15 @@ String cartSignature(
   List<ProductModifierModel> modifiers,
   double unitPrice, {
   int? variationId,
+  String? notes,
 }) {
   final names = modifiers.map((m) => m.name).toList()..sort();
+  final cleanNote = notes?.trim() ?? '';
+  final noteSuffix = cleanNote.isNotEmpty ? '|N:$cleanNote' : '';
   if (variationId != null && variationId > 0) {
-    return '${product.id}|V$variationId|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
+    return '${product.id}|V$variationId|${names.join(',')}|${unitPrice.toStringAsFixed(2)}$noteSuffix';
   }
-  return '${product.id}|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
+  return '${product.id}|${names.join(',')}|${unitPrice.toStringAsFixed(2)}$noteSuffix';
 }
 
 /// Extended cart signature supporting Product Variations, centralized Modifier Sets
@@ -28,9 +31,16 @@ String cartSignatureV2({
   List<ProductModifierModel> legacyModifiers = const [],
   List<SelectedModifierEntry> modifierEntries = const [],
   List<SelectedComboItemConfig> comboSelections = const [],
+  String? notes,
 }) {
   if (modifierEntries.isEmpty && comboSelections.isEmpty) {
-    return cartSignature(product, legacyModifiers, unitPrice, variationId: variationId);
+    return cartSignature(
+      product,
+      legacyModifiers,
+      unitPrice,
+      variationId: variationId,
+      notes: notes,
+    );
   }
 
   final parts = <String>[
@@ -59,7 +69,9 @@ String cartSignatureV2({
     parts.add('M[${modParts.join(',')}]');
   }
 
-  return '${product.id}|${parts.join(';')}|${unitPrice.toStringAsFixed(2)}';
+  final cleanNote = notes?.trim() ?? '';
+  final noteSuffix = cleanNote.isNotEmpty ? '|N:$cleanNote' : '';
+  return '${product.id}|${parts.join(';')}|${unitPrice.toStringAsFixed(2)}$noteSuffix';
 }
 
 /// Reconciles one cart item's product, modifier entries, and combo selections

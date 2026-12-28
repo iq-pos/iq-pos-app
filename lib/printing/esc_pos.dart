@@ -132,10 +132,51 @@ ReceiptItem _normalizePrintableItem(ReceiptItem item) {
     lineTotal: item.lineTotal,
     refundedQuantity: item.refundedQuantity,
     isRefunded: item.isRefunded,
+    notes: item.notes,
   );
 }
 
-void _appendKitchenDishLines(List<Uint8List> parts, ReceiptItem rawItem) {
+List<String> _wrapThermalNoteLines(
+  String note, {
+  required String firstPrefix,
+  required String contPrefix,
+  required int width,
+}) {
+  final clean = note.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+  if (clean.isEmpty) return const [];
+  final maxFirst = (width - firstPrefix.length).clamp(10, width);
+  final maxCont = (width - contPrefix.length).clamp(10, width);
+  final out = <String>[];
+
+  for (final paragraph in clean.split('\n')) {
+    final words = paragraph.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) continue;
+    var current = '';
+    var isFirstLine = out.isEmpty;
+    for (final word in words) {
+      final limit = isFirstLine ? maxFirst : maxCont;
+      if (current.isEmpty) {
+        current = word;
+      } else if (current.length + 1 + word.length <= limit) {
+        current = '$current $word';
+      } else {
+        out.add('${isFirstLine ? firstPrefix : contPrefix}$current');
+        isFirstLine = false;
+        current = word;
+      }
+    }
+    if (current.isNotEmpty) {
+      out.add('${isFirstLine ? firstPrefix : contPrefix}$current');
+    }
+  }
+  return out;
+}
+
+void _appendKitchenDishLines(
+  List<Uint8List> parts,
+  ReceiptItem rawItem, {
+  int width = 48,
+}) {
   final item = _normalizePrintableItem(rawItem);
   parts.addAll([
     _sizeDouble,
@@ -157,6 +198,21 @@ void _appendKitchenDishLines(List<Uint8List> parts, ReceiptItem rawItem) {
     final modText = formatKitchenReceiptModifierLabel(mod);
     if (modText.isNotEmpty) {
       parts.add(_bytes('    * $modText\n'));
+    }
+  }
+  if (item.hasNotes) {
+    final noteLines = _wrapThermalNoteLines(
+      item.notes!,
+      firstPrefix: '    [*] NOTE: ',
+      contPrefix: '        ',
+      width: width,
+    );
+    if (noteLines.isNotEmpty) {
+      parts.add(_boldOn);
+      for (final nl in noteLines) {
+        parts.add(_bytes('$nl\n'));
+      }
+      parts.add(_boldOff);
     }
   }
   parts.add(_bytes('\n'));
@@ -609,6 +665,17 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
         parts.add(_bytes('  > $modText\n'));
       }
     }
+    if (item.hasNotes) {
+      final noteLines = _wrapThermalNoteLines(
+        item.notes!,
+        firstPrefix: '  [*] Note: ',
+        contPrefix: '      ',
+        width: width,
+      );
+      for (final nl in noteLines) {
+        parts.add(_bytes('$nl\n'));
+      }
+    }
   }
 
   parts.add(sep);
@@ -959,7 +1026,7 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   // name is a wrong dish. The quantity leads its own line for the same reason.
   void addDishes(List<ReceiptItem> items) {
     for (final item in items) {
-      _appendKitchenDishLines(parts, item);
+      _appendKitchenDishLines(parts, item, width: width);
     }
   }
 
@@ -1087,7 +1154,7 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   int totalQty = 0;
   for (final item in voidItems) {
     totalQty += item.quantity;
-    _appendKitchenDishLines(parts, item);
+    _appendKitchenDishLines(parts, item, width: width);
   }
 
   parts.addAll([

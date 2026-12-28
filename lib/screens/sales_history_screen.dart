@@ -15,6 +15,7 @@ import '../utils/api_error_helper.dart';
 import '../utils/refund_calculator.dart';
 import '../widgets/api_error_toaster.dart';
 import '../widgets/app_dropdown.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/date_range_picker_popup.dart';
 import '../widgets/payment_method_dialog.dart';
 import '../widgets/receipt_preview_dialog.dart';
@@ -2356,6 +2357,7 @@ class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> 
                   final nameLines = rawName.split('\n');
                   final mainName = nameLines.first;
                   final subLines = ReceiptItem.buildOrderItemSubLines(it);
+                  final itemNote = normalizeItemNote(it['notes']?.toString());
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2391,6 +2393,11 @@ class _PendingOrderActionsDialogState extends State<_PendingOrderActionsDialog> 
                                 );
                               }).toList(),
                             ),
+                          ),
+                        if (itemNote != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8, top: 4),
+                            child: ItemNoteChip(note: itemNote),
                           ),
                       ],
                     ),
@@ -2835,6 +2842,11 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                                   );
                                 }).toList(),
                               ),
+                            ),
+                          if (it.hasNotes)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8, top: 4),
+                              child: ItemNoteChip(note: it.notes!),
                             ),
                         ],
                       ),
