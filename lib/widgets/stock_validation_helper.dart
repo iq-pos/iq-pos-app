@@ -6,8 +6,29 @@ import '../models/product_model.dart';
 import '../models/product_variation_model.dart';
 import '../models/stock_record_model.dart';
 import '../services/app_mode_controller.dart';
+import '../services/product_service.dart';
 import '../services/stock_service.dart';
 import '../state/stock_store.dart';
+import '../utils/api_error_helper.dart';
+
+/// Thrown during in-popup pre-order checks when the cash register is closed.
+class RegisterClosedPreCheckException implements Exception {
+  const RegisterClosedPreCheckException();
+}
+
+/// Thrown during in-popup pre-order checks when tracked items lack stock.
+class InsufficientStockPreCheckException implements Exception {
+  final String message;
+  final List<StockValidationInsufficientItem> insufficientItems;
+
+  const InsufficientStockPreCheckException({
+    required this.message,
+    this.insufficientItems = const [],
+  });
+
+  @override
+  String toString() => message;
+}
 
 /// Returns true when an API response represents HTTP `409` Out of Stock.
 bool isOutOfStockErrorResult(Map<String, dynamic> res) {
@@ -39,14 +60,13 @@ String buildOutOfStockErrorMessage(Map<String, dynamic> res) {
   return msg.isNotEmpty ? msg : 'Insufficient stock for one or more items.';
 }
 
-/// Validates cart items against `POST /api/stocks/validate` (when online)
-/// or SQLite `stocks` (when offline).
-///
-/// Strictly filters payload to Track-Stock-enabled items ONLY, aggregates
-/// quantities by `(product_id, variation_id)`, and **skips the validation API
-/// call completely when no items have Track Stock enabled**.
-Future<bool> validateCartStocksBeforeOrder(
-  BuildContext context,
+/// Performs stock validation without displaying a dialog so callers running
+/// inside an already-open loading popup can decide how to present errors.
+Future<({
+  bool valid,
+  String? message,
+  List<StockValidationInsufficientItem> insufficientItems,
+})> validateCartStocksData(
   Iterable<({
     ProductModel product,
     ProductVariationModel? variation,
@@ -63,7 +83,11 @@ Future<bool> validateCartStocksBeforeOrder(
 
   // Req 6: If all items have Track Stock disabled (or zero net additions), skip API.
   if (payload.isEmpty) {
-    return true;
+    return (
+      valid: true,
+      message: null,
+      insufficientItems: const <StockValidationInsufficientItem>[],
+    );
   }
 
   if (AppModeController.instance.isLocalQueueMode) {
@@ -108,29 +132,121 @@ Future<bool> validateCartStocksBeforeOrder(
       }
     }
 
-    if (insufficient.isEmpty) return true;
-    if (!context.mounted) return false;
-    await showOutOfStockDialog(
-      context,
+    if (insufficient.isEmpty) {
+      return (
+        valid: true,
+        message: null,
+        insufficientItems: const <StockValidationInsufficientItem>[],
+      );
+    }
+    return (
+      valid: false,
       message: 'Some items do not have sufficient offline stock.',
       insufficientItems: insufficient,
     );
-    return false;
   }
 
   final result = await StockService.instance.validateTrackedItems(
     items: payload,
     excludeOrderId: excludeOrderId,
   );
+  if (result.valid) {
+    return (
+      valid: true,
+      message: null,
+      insufficientItems: const <StockValidationInsufficientItem>[],
+    );
+  }
+  return (
+    valid: false,
+    message: result.message ??
+        'Some items are out of stock or have insufficient quantity.',
+    insufficientItems: result.insufficientItems,
+  );
+}
 
-  if (result.valid) return true;
+/// Runs unified pre-order checks (single `sync-status` call + cash register
+/// check + tracked stock validation) **inside** an already-open popup loader
+/// so the popup appears immediately on button press with zero duplicate API calls.
+Future<void> runPreOrderChecksInPopup({
+  required String actionTitle,
+  required Iterable<({
+    ProductModel product,
+    ProductVariationModel? variation,
+    int quantity,
+  })> lines,
+  int? excludeOrderId,
+  Map<String, int> existingSentByScopeKey = const {},
+}) async {
+  if (!AppModeController.instance.isOfflineMode) {
+    final status = await ProductService.instance.checkSyncStatus();
+    if (!status.reachable) {
+      final isOfflineErr = status.failureReason == 'offline';
+      throw Exception(
+        isOfflineErr
+            ? ApiErrorHelper.internetUnavailableMessage
+            : ApiErrorHelper.standardErrorMessage,
+      );
+    }
+    if (status.syncRequired) {
+      throw ProductSyncRequiredException(
+        message: status.message?.isNotEmpty == true
+            ? status.message!
+            : 'Some products have been updated in the Admin Panel. Please update products before $actionTitle.',
+        pendingProductIds: status.pendingProductIds,
+        pendingModifierIds: status.pendingModifierIds,
+        pendingModifierSetIds: status.pendingModifierSetIds,
+        pendingCount: status.pendingCount,
+      );
+    }
+    if (!status.isRegisterOpen) {
+      throw const RegisterClosedPreCheckException();
+    }
+  }
+
+  final stockRes = await validateCartStocksData(
+    lines,
+    excludeOrderId: excludeOrderId,
+    existingSentByScopeKey: existingSentByScopeKey,
+  );
+  if (!stockRes.valid) {
+    throw InsufficientStockPreCheckException(
+      message: stockRes.message ??
+          'Some items are out of stock or have insufficient quantity.',
+      insufficientItems: stockRes.insufficientItems,
+    );
+  }
+}
+
+/// Validates cart items against `POST /api/stocks/validate` (when online)
+/// or SQLite `stocks` (when offline).
+///
+/// Strictly filters payload to Track-Stock-enabled items ONLY, aggregates
+/// quantities by `(product_id, variation_id)`, and **skips the validation API
+/// call completely when no items have Track Stock enabled**.
+Future<bool> validateCartStocksBeforeOrder(
+  BuildContext context,
+  Iterable<({
+    ProductModel product,
+    ProductVariationModel? variation,
+    int quantity,
+  })> lines, {
+  int? excludeOrderId,
+  Map<String, int> existingSentByScopeKey = const {},
+}) async {
+  final res = await validateCartStocksData(
+    lines,
+    excludeOrderId: excludeOrderId,
+    existingSentByScopeKey: existingSentByScopeKey,
+  );
+  if (res.valid) return true;
   if (!context.mounted) return false;
 
   await showOutOfStockDialog(
     context,
-    message: result.message ??
+    message: res.message ??
         'Some items are out of stock or have insufficient quantity.',
-    insufficientItems: result.insufficientItems,
+    insufficientItems: res.insufficientItems,
   );
   return false;
 }

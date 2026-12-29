@@ -3143,10 +3143,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ],
                               ),
                             ),
-                            Switch.adaptive(
+                            _buildPosSwitch(
                               value: _draftProductBasedTaxEnabled,
-                              activeThumbColor: AppConstants.posGreen,
-                              activeTrackColor: AppConstants.posGreenLight,
                               onChanged: (val) => setState(() {
                                 _draftProductBasedTaxEnabled = val;
                                 _taxFeedback = null;
@@ -3476,10 +3474,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ],
                               ),
                             ),
-                            Switch.adaptive(
+                            _buildPosSwitch(
                               value: _draftProductBasedTaxEnabled,
-                              activeThumbColor: AppConstants.posGreen,
-                              activeTrackColor: AppConstants.posGreenLight,
                               onChanged: (val) => setState(() {
                                 _draftProductBasedTaxEnabled = val;
                                 _taxFeedback = null;
@@ -4024,27 +4020,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(width: 16),
-            Switch(
+            _buildPosSwitch(
               key: switchKey,
               value: value,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              thumbColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.disabled)) {
-                  return Colors.white.withValues(alpha: 0.9);
-                }
-                return Colors.white;
-              }),
-              trackColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.disabled)) {
-                  return const Color(0xFFE2E8F0);
-                }
-                if (states.contains(WidgetState.selected)) {
-                  return AppConstants.posGreen;
-                }
-                return const Color(0xFFCBD5E1);
-              }),
-              trackOutlineColor:
-                  const WidgetStatePropertyAll(Colors.transparent),
               onChanged: onChanged,
             ),
           ],
@@ -5078,9 +5056,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Switch(
+                      _buildPosSwitch(
                         value: _draftRegisterWithPassword,
-                        activeTrackColor: AppConstants.posGreen,
                         onChanged: (val) => setState(() {
                           _draftRegisterWithPassword = val;
                           _smartOrderingFeedback = null;
@@ -5118,9 +5095,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Switch(
+                      _buildPosSwitch(
                         value: _draftShowPrintQrInCart,
-                        activeTrackColor: AppConstants.posGreen,
                         onChanged: (val) => setState(() {
                           _draftShowPrintQrInCart = val;
                           _smartOrderingFeedback = null;
@@ -5273,10 +5249,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ],
                               ),
                             ),
-                            Switch.adaptive(
+                            _buildPosSwitch(
                               value: _draftProductBasedTaxEnabled,
-                              activeThumbColor: AppConstants.posGreen,
-                              activeTrackColor: AppConstants.posGreenLight,
                               onChanged: (val) => setState(() {
                                 _draftProductBasedTaxEnabled = val;
                                 _taxFeedback = null;
@@ -5510,10 +5484,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                Switch.adaptive(
+                _buildPosSwitch(
                   value: _draftEnableSendEmail,
-                  activeTrackColor: AppConstants.posGreen,
-                  activeThumbColor: Colors.white,
                   onChanged: (val) {
                     setState(() {
                       _draftEnableSendEmail = val;
@@ -5675,7 +5647,171 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  /// Shared clean POS toggle switch used across all Settings & Configuration
+  /// sections to avoid Material 3 dark/black track outlines or hover backgrounds.
+  Widget _buildPosSwitch({
+    Key? key,
+    required bool value,
+    ValueChanged<bool>? onChanged,
+  }) {
+    return Switch(
+      key: key,
+      value: value,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      splashRadius: 18,
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return Colors.white.withValues(alpha: 0.9);
+        }
+        return Colors.white;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return const Color(0xFFE2E8F0);
+        }
+        if (states.contains(WidgetState.selected)) {
+          return AppConstants.posGreen;
+        }
+        return const Color(0xFFCBD5E1);
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.pressed) ||
+            states.contains(WidgetState.hovered)) {
+          return states.contains(WidgetState.selected)
+              ? AppConstants.posGreen.withValues(alpha: 0.12)
+              : const Color(0xFF64748B).withValues(alpha: 0.10);
+        }
+        return Colors.transparent;
+      }),
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _buildAutoCheckIntervalOption({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? AppConstants.posGreen : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? AppConstants.posGreen
+                  : const Color(0xFFD1D5DB),
+              width: selected ? 1.4 : 1.0,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppConstants.posGreen.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : const [
+                    BoxShadow(
+                      color: Color(0x06000000),
+                      blurRadius: 3,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: selected ? Colors.white : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppConstants.posTextDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepperIconButton({
+    required Key key,
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) {
+    final enabled = onTap != null;
+    return Material(
+      color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: enabled
+                  ? const Color(0xFFD1D5DB)
+                  : const Color(0xFFE5E7EB),
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled
+                ? AppConstants.posTextDark
+                : const Color(0xFF9CA3AF),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildOfflineModeSettingsCard() {
+    final currentCustomMins =
+        (int.tryParse(_autoSwitchIntervalCtrl.text.trim()) ??
+                (_draftAutoSwitchIntervalSeconds / 60).round())
+            .clamp(
+      SettingsService.minCustomAutoSwitchOnlineMinutes,
+      SettingsService.maxCustomAutoSwitchOnlineMinutes,
+    );
+
+    void updateCustomMinutes(int mins) {
+      final clamped = mins.clamp(
+        SettingsService.minCustomAutoSwitchOnlineMinutes,
+        SettingsService.maxCustomAutoSwitchOnlineMinutes,
+      );
+      setState(() {
+        _autoSwitchIntervalCtrl.text = '$clamped';
+        _draftAutoSwitchIntervalSeconds = clamped * 60;
+        _offlineModeFeedback = null;
+      });
+    }
+
     return _configCard(
       icon: Icons.cloud_sync_rounded,
       title: 'Offline Mode Settings',
@@ -5686,206 +5822,411 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
                   width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: _draftAutoSwitchOnline
                         ? const Color(0xFFF0FDF4)
-                        : const Color(0xFFF9FAFB),
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _draftAutoSwitchOnline
                           ? const Color(0xFF86EFAC)
-                          : const Color(0xFFE5E7EB),
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: SwitchListTile.adaptive(
-                      key: const ValueKey('auto_switch_online_toggle'),
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppConstants.posGreen,
-                      activeTrackColor: AppConstants.posGreenLight,
-                      title: Text(
-                        'Automatic Switch to Online Mode',
-                        style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppConstants.posTextDark,
-                        ),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          _draftAutoSwitchOnline
-                              ? 'Enabled: While in Offline Mode, the POS periodically checks server reachability, automatically syncs queued offline orders in safe batches, and switches back to Online Mode.'
-                              : 'Disabled: Automatic Online switching and background connectivity checks are completely turned off. Use the header switch to return to Online Mode manually.',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: AppConstants.posTextMedium,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                      value: _draftAutoSwitchOnline,
-                      onChanged: (val) => setState(() {
-                        _draftAutoSwitchOnline = val;
-                        _offlineModeFeedback = null;
-                      }),
-                    ),
-                  ),
-                ),
-                if (_draftAutoSwitchOnline) ...[
-                  const SizedBox(height: 18),
-                  const Divider(color: Color(0xFFF3F4F6), height: 1),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Auto-Check Interval',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppConstants.posTextDark,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'How often the POS checks server connectivity while in Offline Mode (default: 30 Seconds).',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: AppConstants.posTextMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      for (final sec
-                          in SettingsService.presetAutoSwitchOnlineIntervalsSeconds)
-                        ChoiceChip(
-                          key: ValueKey('auto_switch_preset_$sec'),
-                          label: Text(_presetLabelForSeconds(sec)),
-                          selected: !_draftAutoSwitchIsCustom &&
-                              _draftAutoSwitchIntervalSeconds == sec,
-                          selectedColor: AppConstants.posGreen,
-                          backgroundColor: const Color(0xFFF3F4F6),
-                          labelStyle: GoogleFonts.inter(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: !_draftAutoSwitchIsCustom &&
-                                    _draftAutoSwitchIntervalSeconds == sec
-                                ? Colors.white
-                                : AppConstants.posTextDark,
-                          ),
-                          onSelected: (_) => setState(() {
-                            _draftAutoSwitchIsCustom = false;
-                            _draftAutoSwitchIntervalSeconds = sec;
-                            _offlineModeFeedback = null;
-                          }),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: _draftAutoSwitchOnline
+                              ? AppConstants.posGreenLight
+                              : const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ChoiceChip(
-                        key: const ValueKey('auto_switch_preset_custom'),
-                        label: const Text('Custom'),
-                        selected: _draftAutoSwitchIsCustom,
-                        selectedColor: AppConstants.posGreen,
-                        backgroundColor: const Color(0xFFF3F4F6),
-                        labelStyle: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: _draftAutoSwitchIsCustom
-                              ? Colors.white
-                              : AppConstants.posTextDark,
+                        child: Icon(
+                          _draftAutoSwitchOnline
+                              ? Icons.wifi_protected_setup_rounded
+                              : Icons.cloud_off_rounded,
+                          size: 20,
+                          color: _draftAutoSwitchOnline
+                              ? AppConstants.posGreenDark
+                              : const Color(0xFF64748B),
                         ),
-                        onSelected: (_) => setState(() {
-                          _draftAutoSwitchIsCustom = true;
-                          final parsedMins =
-                              int.tryParse(_autoSwitchIntervalCtrl.text.trim());
-                          final effectiveMins = (parsedMins != null &&
-                                  parsedMins >=
-                                      SettingsService
-                                          .minCustomAutoSwitchOnlineMinutes &&
-                                  parsedMins <=
-                                      SettingsService
-                                          .maxCustomAutoSwitchOnlineMinutes)
-                              ? parsedMins
-                              : (_draftAutoSwitchIntervalSeconds / 60)
-                                  .round()
-                                  .clamp(
-                                    SettingsService
-                                        .minCustomAutoSwitchOnlineMinutes,
-                                    SettingsService
-                                        .maxCustomAutoSwitchOnlineMinutes,
-                                  );
-                          _autoSwitchIntervalCtrl.text = '$effectiveMins';
-                          _draftAutoSwitchIntervalSeconds = effectiveMins * 60;
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Automatic Switch to Online Mode',
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppConstants.posTextDark,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _draftAutoSwitchOnline
+                                  ? 'Enabled: While in Offline Mode, the POS periodically checks server reachability, automatically syncs queued offline orders in safe batches, and switches back to Online Mode.'
+                                  : 'Disabled: Automatic Online switching and background connectivity checks are completely turned off. Use the header switch to return to Online Mode manually.',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: AppConstants.posTextMedium,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      _buildPosSwitch(
+                        key: const ValueKey('auto_switch_online_toggle'),
+                        value: _draftAutoSwitchOnline,
+                        onChanged: (val) => setState(() {
+                          _draftAutoSwitchOnline = val;
                           _offlineModeFeedback = null;
                         }),
                       ),
                     ],
                   ),
-                  if (_draftAutoSwitchIsCustom) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 170,
-                          child: TextField(
-                            key: const ValueKey('auto_switch_interval_input'),
-                            controller: _autoSwitchIntervalCtrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onChanged: (val) {
-                              final parsedMins = int.tryParse(val.trim());
-                              setState(() {
-                                if (parsedMins != null) {
-                                  _draftAutoSwitchIntervalSeconds =
-                                      parsedMins * 60;
-                                }
-                                _offlineModeFeedback = null;
-                              });
-                            },
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: 'Custom (Minutes)',
-                              suffixText: 'min',
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 11,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD1D5DB),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: !_draftAutoSwitchOnline
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border:
+                                  Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.timer_outlined,
+                                      size: 18,
+                                      color: AppConstants.posGreenDark,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Auto-Check Interval',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppConstants.posTextDark,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppConstants.posGreenLight,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppConstants.posGreenBorder,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Every ${_formatAutoSwitchInterval(_draftAutoSwitchIntervalSeconds)}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppConstants.posGreenDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                  color: AppConstants.posGreen,
-                                  width: 1.5,
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Choose how often the POS checks server connectivity while in Offline Mode (default: 30 Seconds).',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: AppConstants.posTextMedium,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final sec in SettingsService
+                                        .presetAutoSwitchOnlineIntervalsSeconds)
+                                      _buildAutoCheckIntervalOption(
+                                        key: ValueKey('auto_switch_preset_$sec'),
+                                        label: _presetLabelForSeconds(sec),
+                                        icon: Icons.schedule_rounded,
+                                        selected: !_draftAutoSwitchIsCustom &&
+                                            _draftAutoSwitchIntervalSeconds ==
+                                                sec,
+                                        onTap: () => setState(() {
+                                          _draftAutoSwitchIsCustom = false;
+                                          _draftAutoSwitchIntervalSeconds = sec;
+                                          _offlineModeFeedback = null;
+                                        }),
+                                      ),
+                                    _buildAutoCheckIntervalOption(
+                                      key: const ValueKey(
+                                        'auto_switch_preset_custom',
+                                      ),
+                                      label: 'Custom',
+                                      icon: Icons.tune_rounded,
+                                      selected: _draftAutoSwitchIsCustom,
+                                      onTap: () => setState(() {
+                                        _draftAutoSwitchIsCustom = true;
+                                        final parsedMins = int.tryParse(
+                                          _autoSwitchIntervalCtrl.text.trim(),
+                                        );
+                                        final effectiveMins = (parsedMins !=
+                                                    null &&
+                                                parsedMins >=
+                                                    SettingsService
+                                                        .minCustomAutoSwitchOnlineMinutes &&
+                                                parsedMins <=
+                                                    SettingsService
+                                                        .maxCustomAutoSwitchOnlineMinutes)
+                                            ? parsedMins
+                                            : (_draftAutoSwitchIntervalSeconds /
+                                                    60)
+                                                .round()
+                                                .clamp(
+                                                  SettingsService
+                                                      .minCustomAutoSwitchOnlineMinutes,
+                                                  SettingsService
+                                                      .maxCustomAutoSwitchOnlineMinutes,
+                                                );
+                                        _autoSwitchIntervalCtrl.text =
+                                            '$effectiveMins';
+                                        _draftAutoSwitchIntervalSeconds =
+                                            effectiveMins * 60;
+                                        _offlineModeFeedback = null;
+                                      }),
+                                    ),
+                                  ],
+                                ),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topLeft,
+                                  child: !_draftAutoSwitchIsCustom
+                                      ? const SizedBox.shrink()
+                                      : Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 14),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFFE2E8F0),
+                                              ),
+                                            ),
+                                            child: Wrap(
+                                              spacing: 12,
+                                              runSpacing: 10,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  'Custom Interval',
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppConstants
+                                                        .posTextDark,
+                                                  ),
+                                                ),
+                                                Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    _buildStepperIconButton(
+                                                      key: const ValueKey(
+                                                        'auto_switch_interval_dec',
+                                                      ),
+                                                      icon: Icons.remove_rounded,
+                                                      onTap: currentCustomMins >
+                                                              SettingsService
+                                                                  .minCustomAutoSwitchOnlineMinutes
+                                                          ? () =>
+                                                              updateCustomMinutes(
+                                                                currentCustomMins -
+                                                                    1,
+                                                              )
+                                                          : null,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    SizedBox(
+                                                      width: 108,
+                                                      child: TextField(
+                                                        key: const ValueKey(
+                                                          'auto_switch_interval_input',
+                                                        ),
+                                                        controller:
+                                                            _autoSwitchIntervalCtrl,
+                                                        keyboardType:
+                                                            TextInputType
+                                                                .number,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: AppConstants
+                                                              .posTextDark,
+                                                        ),
+                                                        inputFormatters: [
+                                                          FilteringTextInputFormatter
+                                                              .digitsOnly,
+                                                        ],
+                                                        onChanged: (val) {
+                                                          final parsedMins =
+                                                              int.tryParse(
+                                                            val.trim(),
+                                                          );
+                                                          setState(() {
+                                                            if (parsedMins !=
+                                                                null) {
+                                                              _draftAutoSwitchIntervalSeconds =
+                                                                  parsedMins *
+                                                                      60;
+                                                            }
+                                                            _offlineModeFeedback =
+                                                                null;
+                                                          });
+                                                        },
+                                                        decoration:
+                                                            InputDecoration(
+                                                          isDense: true,
+                                                          suffixText: 'min',
+                                                          suffixStyle:
+                                                              GoogleFonts.inter(
+                                                            fontSize: 11.5,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: const Color(
+                                                              0xFF64748B,
+                                                            ),
+                                                          ),
+                                                          filled: true,
+                                                          fillColor: const Color(
+                                                            0xFFF8FAFC,
+                                                          ),
+                                                          contentPadding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 10,
+                                                          ),
+                                                          border:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: Color(
+                                                                0xFFD1D5DB,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          enabledBorder:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: Color(
+                                                                0xFFD1D5DB,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          focusedBorder:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: AppConstants
+                                                                  .posGreen,
+                                                              width: 1.5,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    _buildStepperIconButton(
+                                                      key: const ValueKey(
+                                                        'auto_switch_interval_inc',
+                                                      ),
+                                                      icon: Icons.add_rounded,
+                                                      onTap: currentCustomMins <
+                                                              SettingsService
+                                                                  .maxCustomAutoSwitchOnlineMinutes
+                                                          ? () =>
+                                                              updateCustomMinutes(
+                                                                currentCustomMins +
+                                                                    1,
+                                                              )
+                                                          : null,
+                                                    ),
+                                                  ],
+                                                ),
+                                                Text(
+                                                  'Range: 1–60 minutes',
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: const Color(
+                                                      0xFF64748B,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            'Enter 1–60 minutes.',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: AppConstants.posTextMedium,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+                ),
               ],
             ),
       footer: _isLoadingOfflineMode
@@ -5972,10 +6313,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
-                      Switch.adaptive(
+                      _buildPosSwitch(
                         value: _draftRoundOffEnabled,
-                        activeTrackColor: AppConstants.posGreen,
-                        activeThumbColor: Colors.white,
                         onChanged: (val) {
                           setState(() {
                             _draftRoundOffEnabled = val;

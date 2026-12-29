@@ -8,7 +8,10 @@ import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/currency.dart';
 import 'api_error_toaster.dart';
+import 'cash_float/register_closed_dialog.dart';
+import 'custom_numeric_keypad.dart';
 import 'product_sync_required_dialog.dart';
+import 'stock_validation_helper.dart';
 
 /// Result returned by [PaymentMethodSelectionDialog].
 ///
@@ -184,6 +187,7 @@ class _PaymentMethodSelectionDialogState
 
   // Split payment state
   bool _isSplitMode = false;
+  int? _activeKeypadLineIndex;
   final List<_SplitPaymentLine> _splitLines = [];
 
   // Locally synchronized points redemption conversion (100 Points = ₹X)
@@ -367,6 +371,28 @@ class _PaymentMethodSelectionDialogState
         await widget.preLoadCheck!();
         if (!mounted) return;
         _isSyncRequired = false;
+      } on RegisterClosedPreCheckException {
+        if (!mounted) return;
+        final nav = Navigator.of(context);
+        final hostCtx = nav.context;
+        nav.pop();
+        if (hostCtx.mounted) {
+          await RegisterClosedDialog.showSetupPrompt(hostCtx);
+        }
+        return;
+      } on InsufficientStockPreCheckException catch (e) {
+        if (!mounted) return;
+        final nav = Navigator.of(context);
+        final hostCtx = nav.context;
+        nav.pop();
+        if (hostCtx.mounted) {
+          await showOutOfStockDialog(
+            hostCtx,
+            message: e.message,
+            insufficientItems: e.insufficientItems,
+          );
+        }
+        return;
       } on ProductSyncRequiredException catch (e) {
         if (!mounted) return;
         setState(() {
@@ -799,11 +825,14 @@ class _PaymentMethodSelectionDialogState
 
     return Dialog(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: ConstrainedBox(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
         constraints: BoxConstraints(
-          maxWidth: _isSplitMode ? 520 : 440,
-          maxHeight: _isSplitMode ? 640 : 580,
+          maxWidth: _isSplitMode ? 540 : 440,
+          maxHeight: _isSplitMode ? 680 : 580,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -826,12 +855,16 @@ class _PaymentMethodSelectionDialogState
                       color: AppConstants.posGreenLight,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      _isSplitMode
-                          ? Icons.call_split_rounded
-                          : Icons.payments_rounded,
-                      color: AppConstants.posGreen,
-                      size: 22,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        _isSplitMode
+                            ? Icons.call_split_rounded
+                            : Icons.payments_rounded,
+                        key: ValueKey('pay_hdr_icon_$_isSplitMode'),
+                        color: AppConstants.posGreen,
+                        size: 22,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -839,12 +872,22 @@ class _PaymentMethodSelectionDialogState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _isSplitMode ? 'Split Payment' : 'Select Payment Type',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppConstants.posTextDark,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.centerLeft,
+                            children: [...previous, ?current],
+                          ),
+                          child: Text(
+                            _isSplitMode
+                                ? 'Split Payment'
+                                : 'Select Payment Type',
+                            key: ValueKey('pay_hdr_title_$_isSplitMode'),
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppConstants.posTextDark,
+                            ),
                           ),
                         ),
                         if (metaParts.isNotEmpty) ...[
@@ -921,11 +964,53 @@ class _PaymentMethodSelectionDialogState
                 ),
               ),
 
-            // Body
+            // Body (smooth transition between Single and Split Payment)
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: _buildBody(),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    reverseDuration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      final keyStr = child.key is ValueKey<String>
+                          ? (child.key as ValueKey<String>).value
+                          : '';
+                      final begin = keyStr == 'pay_body_split'
+                          ? const Offset(0.03, 0)
+                          : const Offset(-0.03, 0);
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: begin,
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        _isLoading
+                            ? 'pay_body_loading'
+                            : (_errorMessage != null
+                                ? 'pay_body_error'
+                                : (_methods.isEmpty
+                                    ? 'pay_body_empty'
+                                    : (_isSplitMode
+                                        ? 'pay_body_split'
+                                        : 'pay_body_single'))),
+                      ),
+                      child: _buildBody(),
+                    ),
+                  ),
+                ),
               ),
             ),
 
@@ -1779,6 +1864,36 @@ class _PaymentMethodSelectionDialogState
     );
   }
 
+  Future<void> _openSplitAmountKeypad(
+    int index,
+    _SplitPaymentLine line,
+  ) async {
+    final otherSum = _splitTotalAllocated - line.amount;
+    final grandTotal = widget.grandTotal ?? 0.0;
+    final availableForLine = (grandTotal - otherSum).clamp(0.0, grandTotal);
+    setState(() => _activeKeypadLineIndex = index);
+
+    final nextAmount = await showRightSideAmountKeypadDialog(
+      context: context,
+      title: 'Tender ${index + 1} • ${line.method}',
+      initialAmount: line.amount,
+      remainingToFill: availableForLine > 0.005 ? availableForLine : null,
+      totalPayable: grandTotal > 0 ? grandTotal : null,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _activeKeypadLineIndex = null;
+      if (nextAmount != null) {
+        line.controller.text =
+            nextAmount > 0 ? nextAmount.toStringAsFixed(2) : '';
+        if (_isPointsLine(line)) {
+          _syncSplitPointsFromAmount(line);
+        }
+      }
+    });
+  }
+
   Widget _buildSplitLineCard(int index, _SplitPaymentLine line) {
     final isCredits = _isCreditsLine(line);
     final isPoints = _isPointsLine(line);
@@ -1794,6 +1909,7 @@ class _PaymentMethodSelectionDialogState
         isPoints && line.amount > 0 && linePointsUsed > availablePoints;
     final remaining = _splitRemaining;
     final canFillRemaining = remaining > 0.005;
+    final isKeypadActive = _activeKeypadLineIndex == index;
 
     final maxCapCurrency = (line.amount + remaining)
         .clamp(0.0, maxPointsCurrency);
@@ -1811,61 +1927,100 @@ class _PaymentMethodSelectionDialogState
       redeemAmount: _pointsRedeemAmount,
     );
 
-    return Container(
-      padding: const EdgeInsets.all(12),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: (isCreditsExceeded || isPointsExceeded)
-              ? const Color(0xFFFECACA)
-              : const Color(0xFFE2E8F0),
+              ? const Color(0xFFFCA5A5)
+              : (isKeypadActive
+                  ? AppConstants.posGreen
+                  : const Color(0xFFE2E8F0)),
+          width: isKeypadActive ? 1.6 : 1.0,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Row 1: Index badge + Payment Method Dropdown + Remove button
           Row(
             children: [
-              // Tender index pill
               Container(
-                width: 26,
-                height: 26,
+                width: 28,
+                height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppConstants.posGreen.withValues(alpha: 0.14),
+                  color: AppConstants.posGreenLight,
                   shape: BoxShape.circle,
+                  border: Border.all(color: AppConstants.posGreenBorder),
                 ),
                 child: Text(
                   '${index + 1}',
                   style: GoogleFonts.inter(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
                   ),
                 ),
               ),
               const SizedBox(width: 10),
-
-              // Method Dropdown
               Expanded(
-                flex: 3,
                 child: DropdownButtonFormField<String>(
+                  key: ValueKey('split_method_dropdown_$index'),
                   value: _methods.any((m) => m['name']?.toString() == line.method)
                       ? line.method
                       : (_methods.isNotEmpty
                           ? _methods.first['name']?.toString()
                           : null),
                   isExpanded: true,
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppConstants.posTextDark,
+                  ),
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFF475569),
+                  ),
                   decoration: InputDecoration(
+                    labelText: 'Payment Method',
+                    labelStyle: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF64748B),
+                    ),
+                    isDense: true,
                     contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                     ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: AppConstants.posGreen,
+                        width: 1.5,
+                      ),
+                    ),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: const Color(0xFFF8FAFC),
                   ),
                   items: _methods.map((m) {
                     final name = m['name']?.toString().trim() ?? '';
@@ -1878,10 +2033,10 @@ class _PaymentMethodSelectionDialogState
                         children: [
                           Icon(
                             iconForPaymentMethod(code: code, name: name),
-                            size: 16,
-                            color: const Color(0xFF475569),
+                            size: 17,
+                            color: AppConstants.posGreenDark,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 9),
                           Expanded(
                             child: Text(
                               isCred
@@ -1890,8 +2045,9 @@ class _PaymentMethodSelectionDialogState
                                       ? '$name ($availablePoints pts)'
                                       : name),
                               style: GoogleFonts.inter(
-                                fontSize: 13,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
+                                color: AppConstants.posTextDark,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1912,63 +2068,121 @@ class _PaymentMethodSelectionDialogState
                   },
                 ),
               ),
+              if (_splitLines.length > 2) ...[
+                const SizedBox(width: 6),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 20,
+                  ),
+                  tooltip: 'Remove tender',
+                  onPressed: () => _removeSplitLine(index),
+                ),
+              ],
+            ],
+          ),
 
-              const SizedBox(width: 10),
+          const SizedBox(height: 12),
 
-              // Amount Input
-              SizedBox(
-                width: 130,
+          // Row 2: Custom Keypad Amount Input (system keyboard suppressed) + Fill helper
+          Row(
+            children: [
+              Expanded(
                 child: TextFormField(
+                  key: ValueKey('split_amount_field_$index'),
                   controller: line.controller,
                   focusNode: line.focusNode,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
-                  ],
+                  readOnly: true,
+                  showCursor: false,
+                  enableInteractiveSelection: false,
+                  keyboardType: TextInputType.none,
+                  onTap: () => _openSplitAmountKeypad(index, line),
                   textAlign: TextAlign.end,
                   style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                   decoration: InputDecoration(
+                    labelText: 'Amount',
+                    labelStyle: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isKeypadActive
+                          ? AppConstants.posGreenDark
+                          : const Color(0xFF64748B),
+                    ),
                     prefixText: '₹ ',
                     prefixStyle: GoogleFonts.inter(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF64748B),
                     ),
+                    suffixIcon: Icon(
+                      Icons.dialpad_rounded,
+                      size: 18,
+                      color: isKeypadActive
+                          ? AppConstants.posGreen
+                          : const Color(0xFF64748B),
+                    ),
                     hintText: '0.00',
                     contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                     ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: isKeypadActive
+                            ? AppConstants.posGreen
+                            : const Color(0xFFCBD5E1),
+                        width: isKeypadActive ? 1.5 : 1.0,
+                      ),
+                    ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       borderSide: const BorderSide(
-                          color: AppConstants.posGreen, width: 1.6),
+                        color: AppConstants.posGreen,
+                        width: 1.6,
+                      ),
                     ),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: isKeypadActive
+                        ? const Color(0xFFF0FDF4)
+                        : const Color(0xFFF8FAFC),
                   ),
                 ),
               ),
-
-              const SizedBox(width: 4),
-
-              // Delete button (enabled only when > 2 lines)
-              if (_splitLines.length > 2)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: Color(0xFFEF4444), size: 20),
-                  tooltip: 'Remove tender',
-                  onPressed: () => _removeSplitLine(index),
-                )
-              else
-                const SizedBox(width: 40),
+              if (canFillRemaining && line.amount == 0 && !isPoints) ...[
+                const SizedBox(width: 10),
+                InkWell(
+                  onTap: () => _fillRemaining(line),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppConstants.posGreenLight,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: AppConstants.posGreenBorder),
+                    ),
+                    child: Text(
+                      '+ Fill Remaining (${formatCurrency(remaining)})',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.posGreenDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
 
@@ -2075,50 +2289,30 @@ class _PaymentMethodSelectionDialogState
           ],
 
           // Line Helpers & Validation Messages
-          if (isCreditsExceeded ||
-              isPointsExceeded ||
-              (canFillRemaining && line.amount == 0 && !isPoints)) ...[
-            const SizedBox(height: 6),
+          if (isCreditsExceeded || isPointsExceeded) ...[
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (isCreditsExceeded)
-                  Text(
-                    'Exceeds credit balance (${formatCurrency(availableCredits)})',
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFFDC2626),
+                  Flexible(
+                    child: Text(
+                      'Exceeds credit balance (${formatCurrency(availableCredits)})',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFDC2626),
+                      ),
                     ),
                   ),
                 if (isPointsExceeded)
-                  Text(
-                    'Requires $linePointsUsed pts (Available: $availablePoints pts)',
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFFDC2626),
-                    ),
-                  ),
-                if (canFillRemaining && line.amount == 0 && !isPoints)
-                  InkWell(
-                    onTap: () => _fillRemaining(line),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppConstants.posGreenLight,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppConstants.posGreenBorder),
-                      ),
-                      child: Text(
-                        '+ Fill Remaining (${formatCurrency(remaining)})',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppConstants.posGreenDark,
-                        ),
+                  Flexible(
+                    child: Text(
+                      'Requires $linePointsUsed pts (Available: $availablePoints pts)',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFDC2626),
                       ),
                     ),
                   ),
@@ -2126,6 +2320,368 @@ class _PaymentMethodSelectionDialogState
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Opens a custom numeric keypad drawer sliding smoothly in from the right edge.
+/// Suppresses native system keyboards and selection UI completely.
+Future<double?> showRightSideAmountKeypadDialog({
+  required BuildContext context,
+  required String title,
+  required double initialAmount,
+  double? remainingToFill,
+  double? totalPayable,
+}) {
+  return showGeneralDialog<double>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close numeric keypad',
+    barrierColor: Colors.black.withValues(alpha: 0.25),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, animation, secondaryAnimation) => Align(
+      alignment: Alignment.centerRight,
+      child: _RightSideAmountKeypadPanel(
+        title: title,
+        initialAmount: initialAmount,
+        remainingToFill: remainingToFill,
+        totalPayable: totalPayable,
+      ),
+    ),
+    transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(
+          opacity: curved,
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _RightSideAmountKeypadPanel extends StatefulWidget {
+  final String title;
+  final double initialAmount;
+  final double? remainingToFill;
+  final double? totalPayable;
+
+  const _RightSideAmountKeypadPanel({
+    required this.title,
+    required this.initialAmount,
+    this.remainingToFill,
+    this.totalPayable,
+  });
+
+  @override
+  State<_RightSideAmountKeypadPanel> createState() =>
+      _RightSideAmountKeypadPanelState();
+}
+
+class _RightSideAmountKeypadPanelState
+    extends State<_RightSideAmountKeypadPanel> {
+  late String _rawValue;
+  bool _isFirstInput = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _rawValue =
+        widget.initialAmount > 0 ? widget.initialAmount.toStringAsFixed(2) : '';
+  }
+
+  void _onKey(String key) {
+    setState(() {
+      _rawValue = CustomNumericKeypad.appendKey(
+        _rawValue,
+        key,
+        isFirstInput: _isFirstInput,
+        maxDecimalPlaces: 2,
+      );
+      _isFirstInput = false;
+    });
+  }
+
+  void _onBackspace() {
+    setState(() {
+      _rawValue = CustomNumericKeypad.handleBackspace(_rawValue);
+      _isFirstInput = false;
+    });
+  }
+
+  void _onClear() {
+    setState(() {
+      _rawValue = '';
+      _isFirstInput = false;
+    });
+  }
+
+  void _setAmount(double value) {
+    setState(() {
+      _rawValue = value > 0 ? value.toStringAsFixed(2) : '';
+      _isFirstInput = true;
+    });
+  }
+
+  void _apply() {
+    final parsed = double.tryParse(_rawValue.trim()) ?? 0.0;
+    Navigator.of(context).pop(parsed < 0 ? 0.0 : parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final panelWidth = (screenWidth * 0.92).clamp(280.0, 340.0);
+    final displayText = _rawValue.isEmpty ? '0.00' : _rawValue;
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        key: const Key('split_amount_keypad_dialog'),
+        width: panelWidth,
+        margin: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppConstants.posBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 24,
+              offset: const Offset(-4, 6),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppConstants.posGreenLight,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(
+                      Icons.dialpad_rounded,
+                      size: 18,
+                      color: AppConstants.posGreenDark,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.posTextDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: AppConstants.posTextMedium,
+                    onPressed: () => Navigator.of(context).pop(null),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppConstants.posGreen,
+                    width: 1.5,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '₹',
+                      style: GoogleFonts.inter(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.posGreenDark,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        displayText,
+                        key: const Key('split_amount_keypad_display'),
+                        textAlign: TextAlign.end,
+                        style: GoogleFonts.inter(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: _rawValue.isEmpty
+                              ? const Color(0xFF94A3B8)
+                              : AppConstants.posTextDark,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (widget.remainingToFill != null &&
+                      widget.remainingToFill! > 0.005)
+                    _QuickAmountChip(
+                      label: 'Fill ${formatCurrency(widget.remainingToFill!)}',
+                      onTap: () => _setAmount(widget.remainingToFill!),
+                    ),
+                  if (widget.totalPayable != null &&
+                      widget.totalPayable! > 0.005 &&
+                      (widget.remainingToFill == null ||
+                          (widget.totalPayable! - widget.remainingToFill!)
+                                  .abs() >
+                              0.01))
+                    _QuickAmountChip(
+                      label: 'Bill ${formatCurrency(widget.totalPayable!)}',
+                      onTap: () => _setAmount(widget.totalPayable!),
+                    ),
+                  _QuickAmountChip(
+                    label: 'Clear',
+                    onTap: _onClear,
+                    isDestructive: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              CustomNumericKeypad(
+                allowDecimal: true,
+                onKeyPress: _onKey,
+                onBackspace: _onBackspace,
+                onClear: _onClear,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(null),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppConstants.posTextMedium,
+                        side: const BorderSide(color: Color(0xFFD1D5DB)),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      key: const Key('split_amount_keypad_apply'),
+                      onPressed: _apply,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: Text(
+                        'Apply Amount',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.posGreen,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAmountChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  const _QuickAmountChip({
+    required this.label,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isDestructive
+        ? const Color(0xFFFFF1F2)
+        : AppConstants.posGreenLight;
+    final border = isDestructive
+        ? const Color(0xFFFECDD3)
+        : AppConstants.posGreenBorder;
+    final fg = isDestructive
+        ? AppConstants.posRed
+        : AppConstants.posGreenDark;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: border),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ),
       ),
     );
   }

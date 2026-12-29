@@ -1330,16 +1330,16 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
           onTap: () => _insertKeypadDigit(digit),
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 40,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               border: Border.all(color: const Color(0xFFE5E7EB)),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               digit,
               style: GoogleFonts.inter(
-                fontSize: 16,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
               ),
@@ -1359,16 +1359,16 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 40,
+            height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               border: Border.all(color: const Color(0xFFE5E7EB)),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               label,
               style: GoogleFonts.inter(
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
               ),

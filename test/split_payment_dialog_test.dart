@@ -135,16 +135,37 @@ void main() {
       // Initial state: remaining balance is 60.00
       expect(find.text('Remaining'), findsOneWidget);
 
-      // Enter 20.00 in first text field
+      Future<void> enterViaKeypad(int lineIndex, String digits) async {
+        await tester.tap(find.byKey(ValueKey('split_amount_field_$lineIndex')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('split_amount_keypad_dialog')), findsOneWidget);
+        for (final ch in digits.split('')) {
+          final btn = find.descendant(
+            of: find.byKey(const Key('split_amount_keypad_dialog')),
+            matching: find.text(ch),
+          );
+          await tester.tap(btn.first);
+          await tester.pump();
+        }
+        await tester.tap(find.byKey(const Key('split_amount_keypad_apply')));
+        await tester.pumpAndSettle();
+      }
+
+      // Enter 20.00 in first split tender using right-side custom keypad
       final textFields = find.byType(TextFormField);
       expect(textFields, findsNWidgets(2));
+      final firstInnerField = tester.widget<TextField>(
+        find.descendant(
+          of: textFields.at(0),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(firstInnerField.readOnly, isTrue);
 
-      await tester.enterText(textFields.at(0), '20');
-      await tester.pumpAndSettle();
+      await enterViaKeypad(0, '20');
 
-      // Enter 40.00 in second text field
-      await tester.enterText(textFields.at(1), '40');
-      await tester.pumpAndSettle();
+      // Enter 40.00 in second split tender using right-side custom keypad
+      await enterViaKeypad(1, '40');
 
       // Verify settled badge
       expect(find.text('Settled ✓'), findsOneWidget);
@@ -202,20 +223,33 @@ void main() {
       await tester.tap(find.text('Split Payment'));
       await tester.pumpAndSettle();
 
-      final textFields = find.byType(TextFormField);
+      Future<void> enterViaKeypad(int lineIndex, String digits) async {
+        await tester.tap(find.byKey(ValueKey('split_amount_field_$lineIndex')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('split_amount_keypad_dialog')), findsOneWidget);
+        for (final ch in digits.split('')) {
+          final btn = find.descendant(
+            of: find.byKey(const Key('split_amount_keypad_dialog')),
+            matching: find.text(ch),
+          );
+          await tester.tap(btn.first);
+          await tester.pump();
+        }
+        await tester.tap(find.byKey(const Key('split_amount_keypad_apply')));
+        await tester.pumpAndSettle();
+      }
+
       // Line 1 is Credits by default since customerId is passed
       // Try to enter 50 (which exceeds available 30)
-      await tester.enterText(textFields.at(0), '50');
-      await tester.enterText(textFields.at(1), '50');
-      await tester.pumpAndSettle();
+      await enterViaKeypad(0, '50');
+      await enterViaKeypad(1, '50');
 
       // Should show error and confirm button should not execute
       expect(find.textContaining('Exceeds credit balance'), findsOneWidget);
 
       // Now fix Line 1 to 30 (exact balance) and Line 2 to 70
-      await tester.enterText(textFields.at(0), '30');
-      await tester.enterText(textFields.at(1), '70');
-      await tester.pumpAndSettle();
+      await enterViaKeypad(0, '30');
+      await enterViaKeypad(1, '70');
 
       expect(find.textContaining('Exceeds credit balance'), findsNothing);
       expect(find.text('Settled ✓'), findsOneWidget);

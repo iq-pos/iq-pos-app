@@ -7,7 +7,9 @@ import '../state/product_catalog.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/currency.dart';
 import 'api_error_toaster.dart';
+import 'cash_float/register_closed_dialog.dart';
 import 'product_sync_required_dialog.dart';
+import 'stock_validation_helper.dart';
 
 /// Shows the Send to Kitchen popup immediately with a loading indicator.
 ///
@@ -170,6 +172,26 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
             _errorMessage = sanitized;
           });
         }
+      }
+    } on RegisterClosedPreCheckException {
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      final hostCtx = nav.context;
+      nav.pop();
+      if (hostCtx.mounted) {
+        await RegisterClosedDialog.showSetupPrompt(hostCtx);
+      }
+    } on InsufficientStockPreCheckException catch (e) {
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      final hostCtx = nav.context;
+      nav.pop();
+      if (hostCtx.mounted) {
+        await showOutOfStockDialog(
+          hostCtx,
+          message: e.message,
+          insufficientItems: e.insufficientItems,
+        );
       }
     } on ProductSyncRequiredException catch (e) {
       if (!mounted) return;

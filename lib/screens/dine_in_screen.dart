@@ -52,7 +52,6 @@ import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/customer_order_section.dart';
 import '../widgets/kitchen_in_dialog.dart';
 import '../widgets/order_completed_dialog.dart';
-import '../widgets/product_sync_required_dialog.dart';
 import '../widgets/smart_order_qr_dialog.dart';
 import '../widgets/tax_breakdown_dialog.dart';
 
@@ -3154,22 +3153,10 @@ class _DineInScreenState extends State<DineInScreen>
 
     if (!_revalidateTableCoupon(cartState)) return;
 
-    // Call GET /api/products/sync-status before Kitchen In (validates both sync & cash register)
     if (!await RegisterClosedDialog.checkOfflineRegisterFromSqlite(context)) {
       return;
     }
     if (!mounted) return;
-
-    // Call GET /api/products/sync-status before Kitchen In
-    final syncResult = await checkProductSyncBeforeProceeding(
-      context,
-      actionTitle: 'Kitchen In',
-    );
-    if (syncResult == ProductSyncGateResult.synced ||
-        syncResult == ProductSyncGateResult.cancelled ||
-        !mounted) {
-      return;
-    }
 
     final modErr = _findDineInCartModifierError();
     if (modErr != null) {
@@ -3177,21 +3164,9 @@ class _DineInScreenState extends State<DineInScreen>
       return;
     }
 
-    // Validate incremental stock for Track-Stock-enabled items (skips API if all untracked)
-    final stockOk = await validateCartStocksBeforeOrder(
-      context,
-      _currentCart.map(
-        (i) => (
-          product: i.product,
-          variation: i.selectedVariation,
-          quantity: i.quantity,
-        ),
-      ),
-      excludeOrderId: cartState.activeOrderId,
-      existingSentByScopeKey: cartState.committedScopeQty,
-    );
-    if (!stockOk || !mounted) return;
-    // While the API request is processing, display only a loader inside the popup.
+    // Open Kitchen In popup immediately with a loader; run single unified
+    // sync-status, cash register, and tracked-stock check inside the popup
+    // (zero pre-popup API delay and zero duplicate sync-status calls).
     final initialOrderNum = cartState.activeOrderNumber ?? 'ORD-DINEIN';
     final initialTotal = _grandTotal;
     final itemCount = _currentCart.fold(0, (sum, i) => sum + i.quantity);
@@ -3204,19 +3179,18 @@ class _DineInScreenState extends State<DineInScreen>
       initialTotal: initialTotal,
       itemCount: itemCount,
       onSendToKitchen: () async {
-        // Sync check inside popup loading phase
-        final syncStatus = await ProductService.instance.checkSyncStatus();
-        if (syncStatus.syncRequired) {
-          throw ProductSyncRequiredException(
-            message: syncStatus.message?.isNotEmpty == true
-                ? syncStatus.message!
-                : 'Some products have been updated in the Admin Panel. Please update the product before sending to kitchen.',
-            pendingProductIds: syncStatus.pendingProductIds,
-            pendingModifierIds: syncStatus.pendingModifierIds,
-            pendingModifierSetIds: syncStatus.pendingModifierSetIds,
-            pendingCount: syncStatus.pendingCount,
-          );
-        }
+        await runPreOrderChecksInPopup(
+          actionTitle: 'Kitchen In',
+          lines: _currentCart.map(
+            (i) => (
+              product: i.product,
+              variation: i.selectedVariation,
+              quantity: i.quantity,
+            ),
+          ),
+          excludeOrderId: cartState.activeOrderId,
+          existingSentByScopeKey: cartState.committedScopeQty,
+        );
 
         // Capture items being reduced/voided in this Kitchen In submission
         final List<_DineInVoidItem> deltaVoids = [];
@@ -3594,41 +3568,15 @@ class _DineInScreenState extends State<DineInScreen>
     }
     if (!mounted) return;
 
-    // Call GET /api/products/sync-status before Complete Order
-    final syncResult = await checkProductSyncBeforeProceeding(
-      context,
-      actionTitle: 'Complete Order',
-    );
-    if (syncResult == ProductSyncGateResult.synced ||
-        syncResult == ProductSyncGateResult.cancelled ||
-        !mounted) {
-      return;
-    }
-
     final modErr = _findDineInCartModifierError();
     if (modErr != null) {
       _showSnackBar(modErr, isError: true);
       return;
     }
 
-    // Validate incremental stock for Track-Stock-enabled items (skips API if all untracked)
-    final stockOk = await validateCartStocksBeforeOrder(
-      context,
-      _currentCart.map(
-        (i) => (
-          product: i.product,
-          variation: i.selectedVariation,
-          quantity: i.quantity,
-        ),
-      ),
-      excludeOrderId: cartState.activeOrderId,
-      existingSentByScopeKey: cartState.committedScopeQty,
-    );
-    if (!stockOk || !mounted) return;
-
-    // 2. Immediately display the existing Select Payment Type popup.
-    // Maintain the exact existing popup height and width.
-    // Initially, display only the loader inside the popup while the required API data is loading.
+    // Open Select Payment Type popup immediately with a loader; run single
+    // unified sync-status, cash register, and tracked-stock check inside the
+    // popup (zero pre-popup API delay and zero duplicate sync-status calls).
     final paymentSelection = await showPaymentMethodSelectionDialog(
       context,
       orderNumber: cartState.activeOrderNumber,
@@ -3638,20 +3586,18 @@ class _DineInScreenState extends State<DineInScreen>
       customerName: cartState.customerName,
       customerCredits: cartState.customerCredits,
       customerPoints: cartState.customerPoints,
-      preLoadCheck: () async {
-        final syncStatus = await ProductService.instance.checkSyncStatus();
-        if (syncStatus.syncRequired) {
-          throw ProductSyncRequiredException(
-            message: syncStatus.message?.isNotEmpty == true
-                ? syncStatus.message!
-                : 'Some products have been updated in the Admin Panel. Please update the product before proceeding with payment.',
-            pendingProductIds: syncStatus.pendingProductIds,
-            pendingModifierIds: syncStatus.pendingModifierIds,
-            pendingModifierSetIds: syncStatus.pendingModifierSetIds,
-            pendingCount: syncStatus.pendingCount,
-          );
-        }
-      },
+      preLoadCheck: () => runPreOrderChecksInPopup(
+        actionTitle: 'Complete Order',
+        lines: _currentCart.map(
+          (i) => (
+            product: i.product,
+            variation: i.selectedVariation,
+            quantity: i.quantity,
+          ),
+        ),
+        excludeOrderId: cartState.activeOrderId,
+        existingSentByScopeKey: cartState.committedScopeQty,
+      ),
     );
     if (paymentSelection == null || !mounted) return;
     final selectedPaymentMethod = paymentSelection.paymentMethod;

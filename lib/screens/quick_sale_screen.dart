@@ -40,7 +40,6 @@ import '../widgets/payment_method_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/customer_order_section.dart';
 import '../widgets/order_completed_dialog.dart';
-import '../widgets/product_sync_required_dialog.dart';
 import '../widgets/quick_sale_dialogs.dart';
 import '../widgets/smart_order_qr_dialog.dart';
 import '../widgets/stock_validation_helper.dart';
@@ -2701,57 +2700,29 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
   Future<void> _performPlaceOrder() async {
     if (!_revalidateAppliedCoupon()) return;
 
-    // Call GET /api/products/sync-status before Place Order
-    final syncResult = await checkProductSyncBeforeProceeding(
-      context,
-      actionTitle: 'Place Order',
-    );
-    if (syncResult == ProductSyncGateResult.synced ||
-        syncResult == ProductSyncGateResult.cancelled ||
-        !mounted) {
-      return;
-    }
-
     final modErr = _findCartModifierError();
     if (modErr != null) {
       _showSnackBar(modErr, isError: true);
       return;
     }
 
-    // Validate stock for Track-Stock-enabled items (skips API if all items are untracked)
-    final stockOk = await validateCartStocksBeforeOrder(
-      context,
-      _cart.map(
-        (c) => (
-          product: c.product,
-          variation: c.selectedVariation,
-          quantity: c.quantity,
-        ),
-      ),
-    );
-    if (!stockOk || !mounted) return;
-
     // 5. Quick Sale – Place Order Popup
-    // Immediately display the existing Place Order popup with its exact height and width.
-    // Initially, show only a loader inside the popup while the API request is processing.
-    // Once the response is received, display the available options: Pending Order, Complete Order
+    // Open immediately on click with a loader; run single unified sync-status,
+    // cash register, and tracked-stock check inside the popup (zero pre-popup
+    // blocking API delay and zero duplicate sync-status calls).
     final mode = await showQuickSalePlaceOrderDialog(
       context: context,
       grandTotal: _grandTotal,
-      onPreCheck: () async {
-        final syncStatus = await ProductService.instance.checkSyncStatus();
-        if (syncStatus.syncRequired) {
-          throw ProductSyncRequiredException(
-            message: syncStatus.message?.isNotEmpty == true
-                ? syncStatus.message!
-                : 'Some products have been updated in the Admin Panel. Please update product before placing order.',
-            pendingProductIds: syncStatus.pendingProductIds,
-            pendingModifierIds: syncStatus.pendingModifierIds,
-            pendingModifierSetIds: syncStatus.pendingModifierSetIds,
-            pendingCount: syncStatus.pendingCount,
-          );
-        }
-      },
+      onPreCheck: () => runPreOrderChecksInPopup(
+        actionTitle: 'Place Order',
+        lines: _cart.map(
+          (c) => (
+            product: c.product,
+            variation: c.selectedVariation,
+            quantity: c.quantity,
+          ),
+        ),
+      ),
     );
     if (mode == null || !mounted) return;
 
@@ -2831,11 +2802,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
     if (!mounted) return;
 
     // 5.2 Quick Sale – Complete Order and Payment Selection
-    // When the user clicks Complete Order:
-    // Immediately display the existing Select Payment Type popup.
-    // Maintain the exact existing height and width.
-    // Show only a loader while the required API data is loading.
-    // Once the response is received, display the payment methods and required details.
+    // Opens immediately; sync-status and stock validation already ran once
+    // inside the Place Order popup right before this step.
     final chosen = await showPaymentMethodSelectionDialog(
       context,
       subtitle: 'Quick Sale · Complete Order',
@@ -2844,20 +2812,6 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
       customerName: _customerName,
       customerCredits: _customerCredits,
       customerPoints: _customerPoints,
-      preLoadCheck: () async {
-        final syncStatus = await ProductService.instance.checkSyncStatus();
-        if (syncStatus.syncRequired) {
-          throw ProductSyncRequiredException(
-            message: syncStatus.message?.isNotEmpty == true
-                ? syncStatus.message!
-                : 'Some products have been updated in the Admin Panel. Please update product before proceeding with payment.',
-            pendingProductIds: syncStatus.pendingProductIds,
-            pendingModifierIds: syncStatus.pendingModifierIds,
-            pendingModifierSetIds: syncStatus.pendingModifierSetIds,
-            pendingCount: syncStatus.pendingCount,
-          );
-        }
-      },
     );
     if (chosen == null || !mounted) return;
     final selectedPaymentMethod = chosen.paymentMethod;
