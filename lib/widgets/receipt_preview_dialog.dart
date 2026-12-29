@@ -728,6 +728,34 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                         ],
                         for (final m in item.selectedModifiers)
                           _subLine(m.name),
+                        if (item.hasNotes)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 32, top: 2, bottom: 2),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    Icons.sticky_note_2_rounded,
+                                    size: 12.5,
+                                    color: Color(0xFFB45309),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    'Note: ${item.notes!.trim()}',
+                                    style: GoogleFonts.robotoMono(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF92400E),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (_receiptDisplay.productWiseTaxPrint &&
                             item.shouldShowProductTax)
                           _subLine(

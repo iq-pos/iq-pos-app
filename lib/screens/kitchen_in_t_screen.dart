@@ -13,6 +13,7 @@ import '../services/receipt_auto_print.dart';
 import '../services/receipt_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/api_error_toaster.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/payment_method_dialog.dart';
 import '../widgets/product_sync_required_dialog.dart';
@@ -1063,6 +1064,9 @@ class KitchenInTScreenState extends State<KitchenInTScreen> {
                               final nameLines = rawName.split('\n');
                               final mainName = nameLines.first;
                               final subLines = ReceiptItem.buildOrderItemSubLines(it);
+                              final itemNote = normalizeItemNote(
+                                (it['notes'] ?? it['item_notes'])?.toString(),
+                              );
 
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1129,6 +1133,11 @@ class KitchenInTScreenState extends State<KitchenInTScreen> {
                                             );
                                           }).toList(),
                                         ),
+                                      ),
+                                    if (itemNote != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 14, top: 4),
+                                        child: ItemNoteChip(note: itemNote),
                                       ),
                                   ],
                                 ),

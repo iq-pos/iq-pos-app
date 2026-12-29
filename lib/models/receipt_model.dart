@@ -55,8 +55,11 @@ class ReceiptItem {
   final List<ReceiptSubItem> comboItems;
   final List<ReceiptSubItem> selectedModifiers;
   final List<String> rawSubLines;
+  final String? notes;
   final double productTaxAmount;
   final bool hasProductBasedTax;
+
+  bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
   const ReceiptItem({
     required this.cartItemId,
@@ -71,6 +74,7 @@ class ReceiptItem {
     this.comboItems = const [],
     this.selectedModifiers = const [],
     this.rawSubLines = const [],
+    this.notes,
     this.productTaxAmount = 0.0,
     this.hasProductBasedTax = false,
   });
@@ -90,6 +94,7 @@ class ReceiptItem {
     List<ReceiptSubItem>? comboItems,
     List<ReceiptSubItem>? selectedModifiers,
     List<String>? rawSubLines,
+    String? notes,
     double? productTaxAmount,
     bool? hasProductBasedTax,
   }) {
@@ -106,6 +111,7 @@ class ReceiptItem {
       comboItems: comboItems ?? this.comboItems,
       selectedModifiers: selectedModifiers ?? this.selectedModifiers,
       rawSubLines: rawSubLines ?? this.rawSubLines,
+      notes: notes ?? this.notes,
       productTaxAmount: productTaxAmount ?? this.productTaxAmount,
       hasProductBasedTax: hasProductBasedTax ?? this.hasProductBasedTax,
     );
@@ -326,6 +332,9 @@ class ReceiptItem {
             ? ProductCatalog.instance.productById(productId)?.labelPrinterEnabled
             : null);
 
+    final rawNotes = raw['notes']?.toString().trim();
+    final itemNotes = (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null;
+
     final parsedItemTax = ItemTaxBreakdown.tryParse(raw['tax_breakdown']);
     final bool hasProdTax = parsedItemTax != null
         ? (parsedItemTax.source == 'product_wise' &&
@@ -349,6 +358,7 @@ class ReceiptItem {
       comboItems: parsed.combos,
       selectedModifiers: parsed.modifiers,
       rawSubLines: parsed.subLines,
+      notes: itemNotes,
       productTaxAmount: prodTaxAmt,
       hasProductBasedTax: hasProdTax,
     );

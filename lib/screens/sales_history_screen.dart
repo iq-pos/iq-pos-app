@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
@@ -13,15 +13,16 @@ import '../services/report_email_service.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/refund_calculator.dart';
 import '../widgets/api_error_toaster.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/date_range_picker_popup.dart';
 import '../widgets/receipt_preview_dialog.dart';
 import '../widgets/refund_dialog.dart';
 
 enum _SalesHistoryPrintChoice { orderReceipt, kitchenReceipt, bothReceipts }
 
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  SALES HISTORY SCREEN
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class SalesHistoryScreen extends StatefulWidget {
   final VoidCallback? onMenuToggle;
@@ -272,7 +273,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     _fetchData(reset: true);
   }
 
-  // ── DATE RANGE ────────────────────────────────────────────────
+  // â”€â”€ DATE RANGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Opens the same range calendar the Analytics dashboard uses.
   ///
@@ -290,7 +291,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: CompactDateRangePickerPopup(
           // With no filter set yet, open on the last week rather than an
-          // arbitrary date — it is the range people pick most.
+          // arbitrary date â€” it is the range people pick most.
           initialStartDate:
               _startDate ?? now.subtract(const Duration(days: 7)),
           initialEndDate: _endDate ?? now,
@@ -306,7 +307,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     _fetchData(reset: true);
   }
 
-  // ── ORDER DETAILS MODAL ───────────────────────────────────────
+  // â”€â”€ ORDER DETAILS MODAL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Sends an order's receipt to every enabled USB / LAN printer, using the
   /// same receipt layout as the JavaScript implementation.
@@ -571,7 +572,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           ],
         ),
         content: Text(
-          'Refund #${refund['refund_number']} of ₹${AppConstants.parseDouble(refund['refund_total_amount']).toStringAsFixed(2)} was processed.\n\nWould you like to print the Refund Voucher / Receipt now?',
+          'Refund #${refund['refund_number']} of â‚¹${AppConstants.parseDouble(refund['refund_total_amount']).toStringAsFixed(2)} was processed.\n\nWould you like to print the Refund Voucher / Receipt now?',
           style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark),
         ),
         actions: [
@@ -616,8 +617,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       final amt = AppConstants.parseDouble(refMap?['refund_total_amount']);
       final creditsRestored = AppConstants.parseDouble(refMap?['credits_restored']);
       final msg = creditsRestored > 0
-          ? 'Refund processed: ₹${amt.toStringAsFixed(2)} (₹${creditsRestored.toStringAsFixed(2)} restored to Customer Credits)'
-          : 'Refund processed: ₹${amt.toStringAsFixed(2)}';
+          ? 'Refund processed: â‚¹${amt.toStringAsFixed(2)} (â‚¹${creditsRestored.toStringAsFixed(2)} restored to Customer Credits)'
+          : 'Refund processed: â‚¹${amt.toStringAsFixed(2)}';
       _showSnackBar(msg);
       _fetchData();
       if (mounted) {
@@ -626,7 +627,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     }
   }
 
-  // ── SEND ORDER PDF POPUP ──────────────────────────────────────
+  // â”€â”€ SEND ORDER PDF POPUP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Opens the Send Order PDF dialog allowing the user to enter a recipient
   /// email, quickly append @gmail.com, and dispatch the generated PDF.
@@ -705,7 +706,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 final result = await ReportEmailService.instance.sendReportPdf(
                   pdfFile: pdfFile,
                   recipientEmail: email,
-                  subject: 'IQ POS Order Receipt — #$orderNum',
+                  subject: 'IQ POS Order Receipt â€” #$orderNum',
                   message: 'Hello,\n\nPlease find attached the order receipt PDF for Order #$orderNum.\n\nThank you for choosing IQ POS!',
                 );
 
@@ -774,7 +775,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Order #$orderNum • ₹${grandTotal.toStringAsFixed(2)}',
+                          'Order #$orderNum â€¢ â‚¹${grandTotal.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF4B5563)),
                         ),
                       ],
@@ -963,7 +964,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text('$prefix₹${value.toStringAsFixed(2)}',
+          Text('$prefixâ‚¹${value.toStringAsFixed(2)}',
               style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? Colors.black)),
         ],
       ),
@@ -1066,7 +1067,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   ),
                 ),
                 Text(
-                  '-₹${info.effectiveCouponDiscount.toStringAsFixed(2)}',
+                  '-â‚¹${info.effectiveCouponDiscount.toStringAsFixed(2)}',
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -1084,7 +1085,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        '• ${c.couponName}${c.couponCode != null && c.couponCode!.isNotEmpty ? ' (${c.couponCode})' : ''}',
+                        'â€¢ ${c.couponName}${c.couponCode != null && c.couponCode!.isNotEmpty ? ' (${c.couponCode})' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
@@ -1095,7 +1096,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       ),
                     ),
                     Text(
-                      '-₹${c.actualDiscountAmount.toStringAsFixed(2)}',
+                      '-â‚¹${c.actualDiscountAmount.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -1141,7 +1142,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 ),
               ),
               Text(
-                '-₹${info.couponDiscount.toStringAsFixed(2)}',
+                '-â‚¹${info.couponDiscount.toStringAsFixed(2)}',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1174,7 +1175,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               ),
               if (info.couponAppliedAt != null)
                 Text(
-                  '· Applied ${_formatDateTime(info.couponAppliedAt)}',
+                  'Â· Applied ${_formatDateTime(info.couponAppliedAt)}',
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: AppConstants.posTextMedium,
@@ -1262,7 +1263,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 
   String _formatDateTime(String? raw) {
-    if (raw == null || raw.isEmpty) return '—';
+    if (raw == null || raw.isEmpty) return 'â€”';
     try {
       final dt = DateTime.parse(raw).toLocal();
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1271,7 +1272,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       final yearStr  = dt.year.toString();
       final hourStr  = dt.hour.toString().padLeft(2, '0');
       final minStr   = dt.minute.toString().padLeft(2, '0');
-      return '$monthStr $dayStr, $yearStr · $hourStr:$minStr';
+      return '$monthStr $dayStr, $yearStr Â· $hourStr:$minStr';
     } catch (_) {
       return raw.substring(0, raw.length > 16 ? 16 : raw.length);
     }
@@ -1283,9 +1284,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return str.replaceAllMapped(reg, (Match m) => '${m[1]},');
   }
 
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  BUILD
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   @override
   Widget build(BuildContext context) {
@@ -1325,7 +1326,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ── TOP BAR ──────────────────────────────────────────────────
+  // â”€â”€ TOP BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _buildTopBar() {
     return Container(
@@ -1363,9 +1364,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  1. FILTER BOX
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   Widget _buildFilterBox() {
     return Container(
@@ -1442,7 +1443,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   Widget _buildDateRangeField() {
     final hasRange = _startDate != null && _endDate != null;
     final label = hasRange
-        ? '${_formatDateDMY(_startDate!)}  →  ${_formatDateDMY(_endDate!)}'
+        ? '${_formatDateDMY(_startDate!)}  â†’  ${_formatDateDMY(_endDate!)}'
         : 'All dates';
 
     return Column(
@@ -1488,9 +1489,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  3. ORDERS DATA TABLE (INFINITE SCROLL)
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   List<Widget> _buildOrdersTableSlivers() {
     const borderSide = BorderSide(color: Color(0xFFE5E7EB));
@@ -1702,7 +1703,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       [
                         if (customerName != null && customerName.isNotEmpty) customerName,
                         if (customerPhone != null && customerPhone.isNotEmpty) customerPhone,
-                      ].join(' • '),
+                      ].join(' â€¢ '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppConstants.posTextMedium),
@@ -1766,7 +1767,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             Expanded(
               flex: 2,
               child: Text(
-                '₹${netAmount.toStringAsFixed(2)}',
+                'â‚¹${netAmount.toStringAsFixed(2)}',
                 textAlign: TextAlign.right,
                 style: GoogleFonts.inter(
                   fontSize: 14,
@@ -1784,7 +1785,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   Widget _buildCouponTableCell(ReceiptOrder couponInfo, double normalDisc) {
     if (!couponInfo.hasCoupon && normalDisc <= 0) {
       return Text(
-        '—',
+        'â€”',
         style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight),
       );
     }
@@ -1805,7 +1806,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             ),
           ),
           Text(
-            '-₹${normalDisc.toStringAsFixed(2)}',
+            '-â‚¹${normalDisc.toStringAsFixed(2)}',
             style: GoogleFonts.inter(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
@@ -1851,7 +1852,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               ),
             _couponTypeBadge(typeLabel),
             Text(
-              '-₹${couponInfo.couponDiscount.toStringAsFixed(2)}',
+              '-â‚¹${couponInfo.couponDiscount.toStringAsFixed(2)}',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
@@ -1864,7 +1865,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              'Manual: -₹${normalDisc.toStringAsFixed(2)}',
+              'Manual: -â‚¹${normalDisc.toStringAsFixed(2)}',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -1930,9 +1931,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  4. INFINITE SCROLL FOOTER
-  // ══════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   Widget _buildInfiniteScrollFooter() {
     if (_isLoadingMore) {
@@ -2002,8 +2003,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
     final footerLabel = _hasMore
         ? (_totalOrders > _orders.length
-            ? 'Showing ${_formatNumber(_orders.length)} of ${_formatNumber(_totalOrders)} orders — scroll to load more'
-            : 'Showing ${_formatNumber(_orders.length)} orders — scroll to load more')
+            ? 'Showing ${_formatNumber(_orders.length)} of ${_formatNumber(_totalOrders)} orders â€” scroll to load more'
+            : 'Showing ${_formatNumber(_orders.length)} orders â€” scroll to load more')
         : 'All ${_formatNumber(_orders.length)} orders loaded';
 
     return Padding(
@@ -2022,9 +2023,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   }
 }
 
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  IMMEDIATE ORDER DETAILS DIALOG
-// ══════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class _OrderDetailsDialog extends StatefulWidget {
   final Map<String, dynamic> rawOrder;
@@ -2098,7 +2099,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Order Details — #$orderNum',
+              'Order Details â€” #$orderNum',
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
             ),
           ),
@@ -2254,10 +2255,10 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                     Expanded(
                       child: Text(
                         orderType == OrderService.typeDineIn
-                            ? 'Dine-In · ${floorName ?? '—'} · ${tableName ?? '—'}'
+                            ? 'Dine-In Â· ${floorName ?? 'â€”'} Â· ${tableName ?? 'â€”'}'
                             : (orderType == OrderService.typeDelivery
-                                ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' · Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
-                                : 'Quick Sale · Takeaway'),
+                                ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' Â· Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
+                                : 'Quick Sale Â· Takeaway'),
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
                       ),
                     ),
@@ -2309,7 +2310,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             [
                               if (customerName != null && customerName.isNotEmpty) customerName,
                               if (customerPhone != null && customerPhone.isNotEmpty) customerPhone,
-                            ].join(' • '),
+                            ].join(' â€¢ '),
                             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
                           ),
                         ),
@@ -2346,7 +2347,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               ),
                               Text('x${it.quantity}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: qtyColor)),
                               const SizedBox(width: 12),
-                              Text('₹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
+                              Text('â‚¹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
                             ],
                           ),
                           if (subLines.isNotEmpty)
@@ -2366,6 +2367,11 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                                 }).toList(),
                               ),
                             ),
+                          if (it.hasNotes)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8, top: 4),
+                              child: ItemNoteChip(note: it.notes!),
+                            ),
                         ],
                       ),
                     );
@@ -2379,7 +2385,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               const SizedBox(height: 10),
             ],
 
-            // Full money breakdown — the same figures the receipt prints.
+            // Full money breakdown â€” the same figures the receipt prints.
             ...widget.state._buildFinancialBreakdownRows(
               subtotal: subtotal,
               normalDiscount: discount,
@@ -2403,7 +2409,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 children: [
                   Text('Payable Amount:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
-                  Text('₹${receiptInfo.effectivePayableAmount.toStringAsFixed(2)}',
+                  Text('â‚¹${receiptInfo.effectivePayableAmount.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
                 ],
               ),
@@ -2412,7 +2418,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 children: [
                   Text('Grand Total:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
-                  Text('₹${grandTotal.toStringAsFixed(2)}',
+                  Text('â‚¹${grandTotal.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
                 ],
               ),
@@ -2461,7 +2467,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
                             ),
                             Text(
-                              '₹${AppConstants.parseDouble(split['amount']).toStringAsFixed(2)}',
+                              'â‚¹${AppConstants.parseDouble(split['amount']).toStringAsFixed(2)}',
                               style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
                             ),
                           ],
@@ -2480,7 +2486,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                   Text('Net Amount:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black)),
                   const Spacer(),
                   Text(
-                    '₹${(grandTotal - totalRefunded).clamp(0.0, double.infinity).toStringAsFixed(2)}',
+                    'â‚¹${(grandTotal - totalRefunded).clamp(0.0, double.infinity).toStringAsFixed(2)}',
                     style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
                   ),
                 ],
@@ -2620,7 +2626,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                         ),
                         const Spacer(),
                         Text(
-                          '₹${totalRefunded.toStringAsFixed(2)}',
+                          'â‚¹${totalRefunded.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

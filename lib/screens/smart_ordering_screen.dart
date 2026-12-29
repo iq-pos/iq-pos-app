@@ -21,6 +21,7 @@ import '../services/socket_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
 import '../widgets/api_error_toaster.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/payment_method_dialog.dart';
 import '../widgets/product_sync_required_dialog.dart';
@@ -1521,6 +1522,9 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                               final nameLines = rawName.split('\n');
                               final mainName = nameLines.first;
                               final subLines = nameLines.skip(1).toList();
+                              final itemNote = normalizeItemNote(
+                                (it['notes'] ?? it['item_notes'])?.toString(),
+                              );
 
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1583,6 +1587,11 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                             );
                                           }).toList(),
                                         ),
+                                      ),
+                                    if (itemNote != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 14, top: 4),
+                                        child: ItemNoteChip(note: itemNote),
                                       ),
                                   ],
                                 ),
@@ -2020,47 +2029,60 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                               final qty = AppConstants.parseInt(it['quantity'], 1);
                               final price = AppConstants.parseDouble(it['price']);
                               final total = price * qty;
+                              final itemNote = normalizeItemNote(
+                                (it['notes'] ?? it['item_notes'])?.toString(),
+                              );
 
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 3),
-                                child: Row(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 5,
-                                      height: 5,
-                                      decoration: const BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: Color(0xFF16A34A),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        rawName,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppConstants.posTextDark,
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 5,
+                                          height: 5,
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Color(0xFF16A34A),
+                                          ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            rawName,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppConstants.posTextDark,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '× $qty',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppConstants.posTextMedium,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          formatCurrency(total),
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppConstants.posTextDark,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Text(
-                                      '× $qty',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppConstants.posTextMedium,
+                                    if (itemNote != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 13, top: 4),
+                                        child: ItemNoteChip(note: itemNote),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      formatCurrency(total),
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppConstants.posTextDark,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               );

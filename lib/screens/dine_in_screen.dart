@@ -44,6 +44,7 @@ import '../widgets/api_error_dialog.dart';
 import '../widgets/api_error_toaster.dart';
 import '../utils/order_void_helper.dart';
 
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/cart_quantity_dialog.dart';
 import '../widgets/discount_dialog.dart';
 import '../widgets/payment_method_dialog.dart';
@@ -83,6 +84,7 @@ class _DineInCartItem {
   List<SelectedComboItemConfig>? originalComboSelections;
   List<ProductModifierModel>? originalLegacyModifiers;
   final ItemTaxBreakdown? historicalTaxSnapshot;
+  String? notes;
 
   _DineInCartItem({
     required this.product,
@@ -102,6 +104,7 @@ class _DineInCartItem {
     this.originalComboSelections,
     this.originalLegacyModifiers,
     this.historicalTaxSnapshot,
+    this.notes,
   }) : quantity = quantity,
        selectedModifiers =
            selectedModifiers ??
@@ -331,6 +334,7 @@ class _DineInCartItem {
       legacyModifiers: selectedModifiers,
       modifierEntries: modifierEntries,
       comboSelections: comboSelections,
+      notes: notes,
     );
     if (isHistoricalSnapshot && historicalFormattedName != null) {
       return '$baseSig|H:$historicalFormattedName';
@@ -420,11 +424,17 @@ class _DineInCartItem {
       if (modifiersPayload != null) 'modifiers': modifiersPayload,
       if (product.isCombo && comboSelections.isNotEmpty)
         'combo_selections': comboSelections.map((c) => c.toOrderJson()).toList(),
+      if (normalizeItemNote(notes) != null) 'notes': normalizeItemNote(notes),
     };
   }
 
   /// Identity the kitchen tracks this line by — see [kitchenItemKey].
-  String get kitchenKey => kitchenItemKey(product.id, formattedName, unitPrice);
+  String get kitchenKey => kitchenItemKey(
+        product.id,
+        formattedName,
+        unitPrice,
+        notes: normalizeItemNote(notes),
+      );
 }
 
 // ══════════════════════════════════════════════════════
@@ -793,6 +803,7 @@ class _DineInScreenState extends State<DineInScreen>
           modifierEntries: res.modifierEntries,
           comboSelections: res.comboSelections,
           explicitBasePrice: res.selectedVariation?.price ?? res.product.price,
+          notes: item.notes,
           originalBasePrice: item.originalBasePrice,
           adjustedBasePrice: item.adjustedBasePrice,
           originalModifierEntries: item.originalModifierEntries,
@@ -1992,6 +2003,7 @@ class _DineInScreenState extends State<DineInScreen>
         (oi['combo_items'] is List) ? oi['combo_items'] as List : const [];
     final storedProductType = oi['product_type']?.toString();
     final parsedTaxSnap = ItemTaxBreakdown.tryParse(oi['tax_breakdown']);
+    final itemNote = normalizeItemNote(oi['notes']?.toString());
 
     final match =
         (productId == null || productId <= 0) ? null : _catalog.productById(productId);
@@ -2138,6 +2150,7 @@ class _DineInScreenState extends State<DineInScreen>
           originalBasePrice: origBase,
           adjustedBasePrice: isOverridden ? explicitBase : null,
           historicalTaxSnapshot: parsedTaxSnap,
+          notes: itemNote,
         );
       }
 
@@ -2161,6 +2174,7 @@ class _DineInScreenState extends State<DineInScreen>
         originalBasePrice: origBase,
         adjustedBasePrice: isOverridden ? explicitBase : null,
         historicalTaxSnapshot: parsedTaxSnap,
+        notes: itemNote,
       );
     }
 
@@ -2177,6 +2191,7 @@ class _DineInScreenState extends State<DineInScreen>
         originalBasePrice: origBase,
         adjustedBasePrice: isOverridden ? explicitBase : null,
         historicalTaxSnapshot: parsedTaxSnap,
+        notes: itemNote,
       );
     }
 
@@ -2216,6 +2231,7 @@ class _DineInScreenState extends State<DineInScreen>
           quantity: qty,
           customPrice: price,
           selectedModifiers: const [],
+          notes: itemNote,
         );
         if (candidate.formattedName.trim() == normalizedName) {
           return candidate;
@@ -2234,6 +2250,7 @@ class _DineInScreenState extends State<DineInScreen>
             quantity: qty,
             customPrice: price,
             selectedModifiers: mods,
+            notes: itemNote,
           );
           if (candidate.formattedName.trim() == normalizedName) {
             return candidate;
@@ -2255,6 +2272,7 @@ class _DineInScreenState extends State<DineInScreen>
       // The stub's name already carries the sub-lines verbatim, so
       // rebuilding them from modifiers would print each one twice.
       selectedModifiers: const [],
+      notes: itemNote,
     );
   }
 
@@ -3544,6 +3562,7 @@ class _DineInScreenState extends State<DineInScreen>
           lineTotal: i.total,
           comboItems: combos,
           selectedModifiers: mods,
+          notes: normalizeItemNote(i.notes),
           productTaxAmount: hasProdTax ? itemTb.totalTaxAmount : 0.0,
           hasProductBasedTax: hasProdTax,
         ),
@@ -6765,7 +6784,39 @@ class _DineInScreenState extends State<DineInScreen>
     return null;
   }
 
+  Future<void> _openItemNoteEditor(_DineInCartItem item) async {
+    final result = await showItemNoteDialog(
+      context,
+      productName: item.product.name,
+      initialNote: item.notes,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      item.notes = normalizeItemNote(result);
+      if (_cartTable != null) {
+        _stateFor(_cartTable!.id).hasLocalEdits = true;
+      }
+    });
+  }
+
+  Future<void> _openItemNoteViewer(_DineInCartItem item) async {
+    final current = normalizeItemNote(item.notes);
+    if (current == null) {
+      await _openItemNoteEditor(item);
+      return;
+    }
+    final shouldEdit = await showItemNoteViewDialog(
+      context,
+      productName: item.product.name,
+      note: current,
+    );
+    if (shouldEdit == true && mounted) {
+      await _openItemNoteEditor(item);
+    }
+  }
+
   Widget _buildCartItem(_DineInCartItem item) {
+    final cleanNote = normalizeItemNote(item.notes);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
@@ -6775,6 +6826,9 @@ class _DineInScreenState extends State<DineInScreen>
           // aligned down the cart and wrap cleanly below the name on narrow panes.
           CartItemHeaderRow(
             productName: item.product.name,
+            onNameTap: () => _openItemNoteEditor(item),
+            itemNote: cleanNote,
+            onNoteTap: () => _openItemNoteViewer(item),
             controls: CartItemControls(
               productName: item.product.name,
               quantity: item.quantity,
@@ -6832,6 +6886,15 @@ class _DineInScreenState extends State<DineInScreen>
             legacyModifiers: item.selectedModifiers,
             formatCurrency: formatCurrency,
           ),
+          if (cleanNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ItemNoteChip(
+                note: cleanNote,
+                compact: true,
+                onTap: () => _openItemNoteViewer(item),
+              ),
+            ),
           if (item.selectedVariation != null &&
               item.selectedVariation!.displayLabel.isNotEmpty)
             Padding(

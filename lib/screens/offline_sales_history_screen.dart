@@ -11,6 +11,7 @@ import '../services/offline_sync_service.dart';
 import '../services/order_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/currency.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/offline_mode_dialog.dart';
 
 /// Displays locally stored offline orders with statuses (Pending, Syncing,
@@ -2332,16 +2333,8 @@ class _OfflineOrderDetailsDialogState
                                                 ),
                                               ],
                                               if (note.isNotEmpty) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  'Note: $note',
-                                                  style: GoogleFonts.inter(
-                                                    fontSize: 11.5,
-                                                    fontStyle: FontStyle.italic,
-                                                    color: AppConstants
-                                                        .posTextMedium,
-                                                  ),
-                                                ),
+                                                const SizedBox(height: 4),
+                                                ItemNoteChip(note: note),
                                               ],
                                               if (ins != null) ...[
                                                 const SizedBox(height: 5),

@@ -52,6 +52,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Sign local debug builds with the release keystore when android/key.properties
+            // is present so GitHub release APKs can update over debug builds in place.
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             // Uses android/key.properties when present (e.g. GitHub Actions release keystore);
             // falls back to debug keys for local test builds.

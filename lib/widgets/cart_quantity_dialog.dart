@@ -15,23 +15,77 @@ class CartItemHeaderRow extends StatelessWidget {
     super.key,
     required this.productName,
     required this.controls,
+    this.onNameTap,
+    this.itemNote,
+    this.onNoteTap,
   });
 
   final String productName;
   final Widget controls;
+  final VoidCallback? onNameTap;
+  final String? itemNote;
+  final VoidCallback? onNoteTap;
 
   @override
   Widget build(BuildContext context) {
-    final title = Text(
-      productName,
-      style: GoogleFonts.inter(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w700,
-        color: AppConstants.posTextDark,
-      ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+    final hasNote = itemNote != null && itemNote!.trim().isNotEmpty;
+
+    Widget titleContent = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            productName,
+            style: GoogleFonts.inter(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: AppConstants.posTextDark,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (hasNote) ...[
+          const SizedBox(width: 5),
+          Tooltip(
+            message: 'View note: ${itemNote!.trim()}',
+            child: InkWell(
+              key: const ValueKey('cart_item_note_icon'),
+              onTap: onNoteTap ?? onNameTap,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: const Icon(
+                  Icons.sticky_note_2_rounded,
+                  size: 14,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
+
+    if (onNameTap != null) {
+      titleContent = Tooltip(
+        message: hasNote ? 'Tap to edit item note' : 'Tap to add item note',
+        child: InkWell(
+          key: const ValueKey('cart_item_name_tap'),
+          onTap: onNameTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+            child: titleContent,
+          ),
+        ),
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -39,7 +93,7 @@ class CartItemHeaderRow extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              title,
+              titleContent,
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerRight, child: controls),
             ],
@@ -47,7 +101,7 @@ class CartItemHeaderRow extends StatelessWidget {
         }
         return Row(
           children: [
-            Expanded(child: title),
+            Expanded(child: titleContent),
             const SizedBox(width: 8),
             controls,
           ],
