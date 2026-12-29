@@ -2161,6 +2161,7 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
               final rawName = item['product_name'] as String? ?? 'Product';
               final mainName = rawName.split('\n').first;
               final subLines = ReceiptItem.buildOrderItemSubLines(item);
+              final voidNotes = (item['notes'] ?? item['item_notes'])?.toString().trim() ?? '';
               final qty   = AppConstants.parseInt(item['quantity'], 1);
               final price = AppConstants.parseDouble(item['price']);
               final total = price * qty;
@@ -2243,6 +2244,39 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
                           }).toList(),
                         ),
                       ),
+                    if (voidNotes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 14, top: 3),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.sticky_note_2_rounded,
+                                size: 12.5,
+                                color: Color(0xFFEF4444),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Note: $voidNotes',
+                                softWrap: true,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  fontStyle: FontStyle.italic,
+                                  color: AppConstants.posTextLight,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: const Color(0xFFEF4444),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               );
@@ -2263,7 +2297,7 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
     final mainName  = nameLines.first;
     final subLines  = ReceiptItem.buildOrderItemSubLines(item);
     final varLabel  = item['variation_label']?.toString().trim() ?? '';
-    final itemNotes = item['notes']?.toString().trim() ?? '';
+    final itemNotes = (item['notes'] ?? item['item_notes'])?.toString().trim() ?? '';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2352,33 +2386,40 @@ class _KitchenModeScreenState extends State<KitchenModeScreen> {
             ),
           if (itemNotes.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(left: 14, top: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 1),
-                    child: Icon(
-                      Icons.sticky_note_2_rounded,
-                      size: 13,
-                      color: Color(0xFFD97706),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Note: $itemNotes',
-                      softWrap: true,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        fontStyle: FontStyle.italic,
-                        color: const Color(0xFF92400E),
+              padding: const EdgeInsets.only(left: 14, top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.sticky_note_2_rounded,
+                        size: 13,
+                        color: Color(0xFFD97706),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Note: $itemNotes',
+                        softWrap: true,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
