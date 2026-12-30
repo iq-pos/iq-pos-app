@@ -26,8 +26,8 @@ class ThermalReceiptPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final is58 = paperSize == PaperSize.mm58;
     final paperWidth = is58 ? 330.0 : 440.0;
-    final baseFontSize = is58 ? 11.0 : 11.5;
-    final doubleFontSize = is58 ? 15.0 : 16.0;
+    final baseFontSize = is58 ? 9.5 : 11.5;
+    final doubleFontSize = is58 ? 12.5 : 16.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {

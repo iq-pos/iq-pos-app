@@ -41,7 +41,19 @@ final Uint8List _feed = _bytes('\n\n\n');
 /// `GS !` character-size selector. The kitchen ticket is read across a hot
 /// pass at arm's length, so its dish lines print double-width and -height.
 final Uint8List _sizeDouble = Uint8List.fromList([_gs, 0x21, 0x11]);
+
+/// `GS ! 0x01` — double-height only (single width) for 58mm headings and
+/// Kitchen/Void dish lines so narrow rolls do not print oversized text.
+final Uint8List _sizeDoubleHeight = Uint8List.fromList([_gs, 0x21, 0x01]);
 final Uint8List _sizeNormal = Uint8List.fromList([_gs, 0x21, 0x00]);
+
+/// `ESC M 1` — smaller Printer Font B (9×17 dots vs Font A 12×24 dots).
+/// Emitted **exclusively** for `PaperSize.mm58` so `PaperSize.mm80` output
+/// remains byte-for-byte identical.
+final Uint8List _fontB = Uint8List.fromList([_esc, 0x4d, 0x01]);
+
+Uint8List _headingSizeFor(String paperSize) =>
+    paperSize == PaperSize.mm58 ? _sizeDoubleHeight : _sizeDouble;
 
 /// `Buffer.from(str)` — Node defaults to UTF-8, so does this.
 Uint8List _bytes(String s) => Uint8List.fromList(utf8.encode(s));
@@ -179,10 +191,11 @@ void _appendKitchenDishLines(
   List<Uint8List> parts,
   ReceiptItem rawItem, {
   int width = 48,
+  String paperSize = PaperSize.mm80,
 }) {
   final item = _normalizePrintableItem(rawItem);
   parts.addAll([
-    _sizeDouble,
+    _headingSizeFor(paperSize),
     _boldOn,
     _bytes('${item.quantity} x ${item.name}\n'),
     _boldOff,
@@ -422,15 +435,17 @@ Future<Uint8List> buildQrPlacardBuffer({
   final sep = _bytes('${'-' * width}\n');
   final dSep = _bytes('${'=' * width}\n');
 
+  final headingSize = _headingSizeFor(paperSize);
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
   ];
 
   if (businessName.trim().isNotEmpty) {
     parts.addAll([
-      _sizeDouble,
+      headingSize,
       _boldOn,
       _bytes('${businessName.trim().toUpperCase()}\n'),
       _sizeNormal,
@@ -445,7 +460,7 @@ Future<Uint8List> buildQrPlacardBuffer({
     _boldOn,
     _bytes('$typeStr\n'),
     _boldOff,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('${title.trim().toUpperCase()}\n'),
     _sizeNormal,
@@ -604,6 +619,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   if (receipt.logoBytes != null && receipt.logoBytes!.isNotEmpty) {
@@ -1024,16 +1040,18 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   final order = receipt.order;
   final dateObj = order.createdAt ?? DateTime.now();
 
+  final headingSize = _headingSizeFor(receipt.paperSize);
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   final groupHeader = receipt.printerGroupName?.trim();
   parts.addAll([
     // ── Title ──
     _alignCenter,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('KITCHEN\n'),
   ]);
@@ -1047,7 +1065,7 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
 
     // ── Order number, big enough to call across the pass ──
     _alignCenter,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('${order.orderNumber ?? ''}\n'),
     _boldOff,
@@ -1092,14 +1110,19 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   // name is a wrong dish. The quantity leads its own line for the same reason.
   void addDishes(List<ReceiptItem> items) {
     for (final item in items) {
-      _appendKitchenDishLines(parts, item, width: width);
+      _appendKitchenDishLines(
+        parts,
+        item,
+        width: width,
+        paperSize: receipt.paperSize,
+      );
     }
   }
 
   void addSectionHeading(String heading) {
     parts.addAll([
       _alignCenter,
-      _sizeDouble,
+      headingSize,
       _boldOn,
       _bytes('$heading\n'),
       _boldOff,
@@ -1155,15 +1178,17 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   final order = receipt.order;
   final dateObj = order.createdAt ?? DateTime.now();
 
+  final headingSize = _headingSizeFor(receipt.paperSize);
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   parts.addAll([
     // ── Header / Title ──
     _alignCenter,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('*** VOID ORDER ***\n'),
     _boldOff,
@@ -1172,7 +1197,7 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
 
     // ── Order Number ──
     _alignCenter,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('${order.orderNumber ?? ''}\n'),
     _boldOff,
@@ -1206,7 +1231,7 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
         '${padLine('Date: ${formatReceiptDate(dateObj)}', 'Time: ${formatReceiptTime(dateObj)}', width)}\n'),
     thinSep,
     _alignCenter,
-    _sizeDouble,
+    headingSize,
     _boldOn,
     _bytes('VOIDED ITEMS\n'),
     _boldOff,
@@ -1220,7 +1245,12 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   int totalQty = 0;
   for (final item in voidItems) {
     totalQty += item.quantity;
-    _appendKitchenDishLines(parts, item, width: width);
+    _appendKitchenDishLines(
+      parts,
+      item,
+      width: width,
+      paperSize: receipt.paperSize,
+    );
   }
 
   parts.addAll([
@@ -1302,6 +1332,7 @@ Uint8List buildCashMovementSlip({
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
     if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) prebuiltLogoEscPos,
     if (businessName.trim().isNotEmpty) ...[
@@ -1315,7 +1346,7 @@ Uint8List buildCashMovementSlip({
     if (phoneNumber != null && phoneNumber.trim().isNotEmpty) _bytes('Tel: ${phoneNumber.trim()}\n'),
     dSep,
     _boldOn,
-    _sizeDouble,
+    _headingSizeFor(paperSize),
     _bytes('*** $slipType ***\n'),
     _sizeNormal,
     _bytes('CASH DRAWER VOUCHER\n'),
@@ -1369,10 +1400,13 @@ class ThermalReceiptLine {
 Uint8List encodeThermalReceiptLines(
   List<ThermalReceiptLine> lines, {
   Uint8List? prebuiltLogoEscPos,
+  String paperSize = PaperSize.mm80,
 }) {
+  final headingSize = _headingSizeFor(paperSize);
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (paperSize == PaperSize.mm58) _fontB,
   ];
   if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) {
     parts.addAll([_alignCenter, prebuiltLogoEscPos]);
@@ -1386,7 +1420,7 @@ Uint8List encodeThermalReceiptLines(
       currentAlign = line.align;
     }
     if (line.bold) parts.add(_boldOn);
-    if (line.doubleSize) parts.add(_sizeDouble);
+    if (line.doubleSize) parts.add(headingSize);
     parts.add(_bytes('${line.text}\n'));
     if (line.doubleSize) parts.add(_sizeNormal);
     if (line.bold) parts.add(_boldOff);
@@ -2018,6 +2052,7 @@ Uint8List buildShiftZReport({
       isTodaysReport: isTodaysReport,
     ),
     prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
   );
 }
 
@@ -2385,6 +2420,7 @@ Uint8List buildProductReport({
       showProductWithModifier: showProductWithModifier,
     ),
     prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
   );
 }
 
@@ -2708,6 +2744,7 @@ Uint8List buildCategoryReport({
       printedAt: printedAt,
     ),
     prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
   );
 }
 
@@ -2862,6 +2899,7 @@ Uint8List buildHourlyReport({
       printedAt: printedAt,
     ),
     prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
   );
 }
 
@@ -2987,6 +3025,7 @@ Uint8List buildDailyConsolidatedReport({
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
+    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
     if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) prebuiltLogoEscPos,
     if (businessName.trim().isNotEmpty) ...[
@@ -3000,7 +3039,7 @@ Uint8List buildDailyConsolidatedReport({
     if (phoneNumber != null && phoneNumber.trim().isNotEmpty) _bytes('Tel: ${phoneNumber.trim()}\n'),
     dSep,
     _boldOn,
-    _sizeDouble,
+    _headingSizeFor(paperSize),
     _bytes('DAILY CASH REPORT\n'),
     _sizeNormal,
     _bytes('CONSOLIDATED ALL SHIFTS\n'),
