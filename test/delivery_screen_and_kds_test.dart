@@ -280,4 +280,42 @@ void main() {
       expect(find.text('Delivery · Neha'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'DeliveryScreen shows user-friendly message on ClientException/SocketFailed and preserves non-network errors',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      DeliveryService.instance.client = MockClient(
+        (_) async => throw http.ClientException('SocketFailed: Failed host lookup'),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: DeliveryScreen())),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Unable to connect to the internet'), findsOneWidget);
+      expect(find.textContaining('ClientException'), findsNothing);
+      expect(find.textContaining('SocketFailed'), findsNothing);
+
+      // Non-network server message stays intact on retry
+      DeliveryService.instance.client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'success': false, 'message': 'Delivery service unavailable'}),
+          503,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Delivery service unavailable'), findsOneWidget);
+      expect(find.text('Unable to connect to the internet'), findsNothing);
+    },
+  );
 }

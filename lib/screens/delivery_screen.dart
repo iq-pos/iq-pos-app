@@ -9,6 +9,7 @@ import '../services/business_module_service.dart';
 import '../services/delivery_service.dart';
 import '../services/location_service.dart';
 import '../services/settings_service.dart';
+import '../utils/api_error_helper.dart';
 import '../widgets/delivery_dialogs.dart';
 import '../widgets/delivery_route_map_dialog.dart';
 import '../widgets/smart_order_qr_dialog.dart';
@@ -27,6 +28,8 @@ class DeliveryScreen extends StatefulWidget {
 }
 
 class _DeliveryScreenState extends State<DeliveryScreen> {
+  static const String _noInternetMessage = 'Unable to connect to the internet';
+
   static const List<String> _filterStatuses = [
     'All',
     'Pending',
@@ -70,6 +73,18 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
     super.dispose();
   }
 
+  String _formatDeliveryError(Object error) {
+    if (ApiErrorHelper.isOfflineException(error)) {
+      return _noInternetMessage;
+    }
+    final raw = error.toString().replaceFirst('Exception: ', '');
+    if (raw.toLowerCase().contains('socketfailed') ||
+        ApiErrorHelper.isOfflineMessage(raw)) {
+      return _noInternetMessage;
+    }
+    return raw;
+  }
+
   Future<void> _loadOrders({bool silent = false}) async {
     if (!silent) {
       setState(() {
@@ -92,7 +107,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       setState(() {
         _loading = false;
         if (!silent) {
-          _error = e.toString().replaceFirst('Exception: ', '');
+          _error = _formatDeliveryError(e);
         }
       });
     }
@@ -368,7 +383,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
     try {
       partners = await DeliveryService.instance.fetchDeliveryPartners(status: 'Active');
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+      _showSnack(_formatDeliveryError(e), isError: true);
       return;
     }
     if (!mounted) return;
@@ -389,7 +404,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       _showSnack('Delivery partner assigned successfully.');
       await _loadOrders(silent: true);
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+      _showSnack(_formatDeliveryError(e), isError: true);
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -434,7 +449,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       );
       await _loadOrders(silent: true);
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+      _showSnack(_formatDeliveryError(e), isError: true);
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -458,7 +473,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       _showSnack('Delivery order cancelled.');
       await _loadOrders(silent: true);
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+      _showSnack(_formatDeliveryError(e), isError: true);
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -479,7 +494,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       _showSnack('Delivery order deleted.');
       await _loadOrders(silent: true);
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+      _showSnack(_formatDeliveryError(e), isError: true);
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
