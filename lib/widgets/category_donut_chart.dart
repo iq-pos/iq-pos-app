@@ -223,7 +223,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posTextLight,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -233,7 +233,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontWeight: FontWeight.w800,
                                   color: activeItem.color,
                                   letterSpacing: -0.5,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 _compactMoney(activeItem.salesAmount),
@@ -243,7 +243,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           )
@@ -257,7 +257,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontWeight: FontWeight.w800,
                                   color: const Color(0xFF94A3B8),
                                   letterSpacing: 0.5,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -267,7 +267,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posTextDark,
                                   letterSpacing: -0.5,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 '${categories.length} Categories',
@@ -275,7 +275,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.posTextLight,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -348,7 +348,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                           fontSize: 12,
                           fontWeight: isHovered ? FontWeight.w800 : FontWeight.w600,
                           color: isHovered ? AppConstants.posTextDark : const Color(0xFF334155),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '${item.unitsSold} units',
@@ -356,7 +356,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                           fontSize: 10,
                           fontWeight: FontWeight.w500,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -372,7 +372,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 1),
                     Container(
@@ -387,7 +387,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: item.color,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -427,7 +427,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 3),
           Text(
@@ -436,7 +436,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart>
             style: GoogleFonts.inter(
               fontSize: 11,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),

@@ -121,7 +121,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.2,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),

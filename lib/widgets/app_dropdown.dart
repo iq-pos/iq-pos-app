@@ -320,12 +320,12 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         // rebuild from setState — the entry has to be marked dirty by hand.
         onChanged: (_) => _entry?.markNeedsBuild(),
         style: GoogleFonts.inter(
-            fontSize: 13, color: AppConstants.posTextDark),
+            fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         decoration: InputDecoration(
           isDense: true,
           hintText: widget.searchHint,
           hintStyle: GoogleFonts.inter(
-              fontSize: 13, color: AppConstants.posTextLight),
+              fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           prefixIcon: const Icon(Icons.search_rounded,
               size: 17, color: AppConstants.posGreenDark),
           prefixIconConstraints:
@@ -405,7 +405,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                 color: isSelected
                     ? AppConstants.posGreenDark
                     : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -415,7 +415,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             Text(
               item.trailing!,
               style: GoogleFonts.inter(
-                  fontSize: 11.5, color: AppConstants.posTextLight),
+                  fontSize: 11.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
           if (isSelected) ...[
@@ -435,7 +435,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         child: Text(
           widget.emptyText,
           style: GoogleFonts.inter(
-              fontSize: 13, color: AppConstants.posTextLight),
+              fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -504,7 +504,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                             : selected == null
                                 ? AppConstants.posTextLight
                                 : AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

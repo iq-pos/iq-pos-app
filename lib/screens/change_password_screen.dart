@@ -144,7 +144,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -152,7 +152,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -193,7 +193,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -257,7 +257,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   ),
                   child: Text('Cancel',
                       style: GoogleFonts.inter(
-                          fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          fontSize: 13.5, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
                 const Spacer(),
                 ElevatedButton(
@@ -282,7 +282,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         )
                       : Text('Change Password',
                           style: GoogleFonts.inter(
-                              fontSize: 13.5, fontWeight: FontWeight.w700)),
+                              fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
               ],
             ),
@@ -315,14 +315,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Text(
             'Use your new password the next time you sign in.',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
-                fontSize: 13.5, color: AppConstants.posTextMedium),
+                fontSize: 13.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 26),
           ElevatedButton(
@@ -337,7 +337,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ),
             child: Text('Back to Account',
                 style: GoogleFonts.inter(
-                    fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),

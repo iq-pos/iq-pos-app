@@ -509,7 +509,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -517,7 +517,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -582,7 +582,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         const EdgeInsets.symmetric(horizontal: 14, vertical: 10);
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
-    final text = GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700);
+    final text = GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']);
 
     if (filled) {
       return ElevatedButton.icon(
@@ -634,7 +634,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'USB scanners and Bluetooth scanners paired through this '
@@ -643,7 +643,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontSize: 12,
                         color: AppConstants.posTextMedium,
                         height: 1.4,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -659,7 +659,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -722,7 +722,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -742,7 +742,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         color: device.isConnected
                             ? AppConstants.posGreen
                             : AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     // Two identical guns on one counter share a friendly name;
                     // the vendor/product ids are what tell them apart.
@@ -753,7 +753,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ],
@@ -775,7 +775,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posGreen,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             )
@@ -795,7 +795,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
         ],
@@ -821,7 +821,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               if (_isLookingUp)
@@ -922,7 +922,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -941,7 +941,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
                         letterSpacing: -0.2,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     if (product.subtitle != null &&
                         product.subtitle!.trim().isNotEmpty) ...[
@@ -953,7 +953,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                     const SizedBox(height: 6),
@@ -993,7 +993,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                                   color: product.isInStock
                                       ? AppConstants.posGreenDark
                                       : AppConstants.posRed,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -1016,7 +1016,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                       ],
@@ -1050,7 +1050,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF5B21B6),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -1066,7 +1066,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: selected ? Colors.white : AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       onSelected: (_) => setState(() => _matchedVariation = v),
                     );
                   }).toList(),
@@ -1155,7 +1155,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1186,7 +1186,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1206,7 +1206,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
           child: TextField(
             controller: _manualCtrl,
             onSubmitted: _submitManual,
-            style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark, fontWeight: FontWeight.w500),
+            style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
@@ -1215,7 +1215,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
               hintStyle: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
@@ -1245,7 +1245,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
           ),
           child: Text(
             'Test',
-            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -1279,7 +1279,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1300,7 +1300,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                 _isSearching = false;
               });
             },
-            style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark, fontWeight: FontWeight.w500),
+            style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
@@ -1311,7 +1311,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
               hintStyle: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
@@ -1386,7 +1386,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1396,7 +1396,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1410,7 +1410,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posOrange,
                   height: 1.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               )
             else
               // Horizontally scrollable: a long SKU makes a wide symbol, and
@@ -1493,7 +1493,7 @@ class _Chip extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1520,7 +1520,7 @@ class _Field extends StatelessWidget {
             fontWeight: FontWeight.w700,
             letterSpacing: 0.6,
             color: AppConstants.posTextLight,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 3),
         Text(
@@ -1531,7 +1531,7 @@ class _Field extends StatelessWidget {
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
             color: valueColor ?? AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1574,7 +1574,7 @@ class _StatusBlock extends StatelessWidget {
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   color: tint,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1585,7 +1585,7 @@ class _StatusBlock extends StatelessWidget {
               fontSize: 12.5,
               color: AppConstants.posTextMedium,
               height: 1.5,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1614,7 +1614,7 @@ class _EmptyNote extends StatelessWidget {
           fontSize: 12.5,
           color: AppConstants.posTextMedium,
           height: 1.5,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }

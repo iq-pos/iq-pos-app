@@ -145,7 +145,7 @@ class _BusinessLocationPickerDialogState
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           '${widget.location.name} (Business #${widget.location.businessId} • Location #${widget.location.id})',
@@ -155,7 +155,7 @@ class _BusinessLocationPickerDialogState
                             fontSize: 12,
                             color: AppConstants.posTextMedium,
                             fontWeight: FontWeight.w500,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -179,7 +179,7 @@ class _BusinessLocationPickerDialogState
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posRed,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             Expanded(
@@ -194,7 +194,7 @@ class _BusinessLocationPickerDialogState
                             fontSize: 14,
                             color: AppConstants.posTextMedium,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     )

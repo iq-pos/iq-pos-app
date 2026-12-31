@@ -552,7 +552,7 @@ class _InventoryScreenState extends State<InventoryScreen>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -578,7 +578,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 4),
             Text(
@@ -586,7 +586,7 @@ class _InventoryScreenState extends State<InventoryScreen>
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -700,7 +700,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -708,7 +708,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1055,18 +1055,18 @@ class _InventoryScreenState extends State<InventoryScreen>
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Delete "${modifier.name}"? It will be removed from Modifier Sets while keeping past order history intact.',
-          style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           ElevatedButton(
@@ -1097,7 +1097,7 @@ class _InventoryScreenState extends State<InventoryScreen>
               style: GoogleFonts.inter(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1116,18 +1116,18 @@ class _InventoryScreenState extends State<InventoryScreen>
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Delete "${modifierSet.name}"? All product links in this set will be removed while preserving past order and report snapshots.',
-          style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           ElevatedButton(
@@ -1158,7 +1158,7 @@ class _InventoryScreenState extends State<InventoryScreen>
               style: GoogleFonts.inter(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1629,7 +1629,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: color,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1651,18 +1651,18 @@ class _InventoryScreenState extends State<InventoryScreen>
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Are you sure you want to delete "${product.name}"? This product will be permanently removed from the database.',
-          style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           ElevatedButton(
@@ -1704,7 +1704,7 @@ class _InventoryScreenState extends State<InventoryScreen>
               style: GoogleFonts.inter(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1870,7 +1870,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1880,7 +1880,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           );
@@ -1922,7 +1922,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.posGreen,
@@ -2063,7 +2063,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
                     letterSpacing: 0.5,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -2074,7 +2074,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -2145,13 +2145,13 @@ class _InventoryScreenState extends State<InventoryScreen>
                   height: 40,
                   child: TextField(
                     controller: _searchCtrl,
-                    style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: InputDecoration(
                       hintText: searchHint,
                       hintStyle: GoogleFonts.inter(
                         fontSize: 13,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       prefixIcon: const Icon(
                         Icons.search_rounded,
                         size: 18,
@@ -2261,7 +2261,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       const SizedBox(height: 12),
                       Text(
                         'No products found',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2350,7 +2350,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 );
 
                 if (isNarrow) {
@@ -2411,7 +2411,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -2447,7 +2447,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -2611,7 +2611,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           fontSize: 14,
                           height: 1.25,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       if (product.subtitle != null &&
                           product.subtitle!.isNotEmpty)
@@ -2624,7 +2624,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       if (assignedSummary.isNotEmpty)
@@ -2638,7 +2638,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF6D28D9),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         )
                       else if (product.isCombo && product.comboItems.isNotEmpty)
@@ -2651,7 +2651,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               color: const Color(0xFFB45309),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         )
                       else if (product.isModifier &&
@@ -2665,7 +2665,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               color: const Color(0xFF6D28D9),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       if (product.isCombo && comboModSummary.isNotEmpty)
@@ -2678,7 +2678,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: const Color(0xFF6D28D9),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       if (product.hasVariationOptions)
@@ -2702,7 +2702,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: const Color(0xFF6B21A8),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ),
@@ -2743,7 +2743,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             .instance.productBasedTaxEnabledSync
                                         ? const Color(0xFF047857)
                                         : const Color(0xFF6B7280),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -2785,7 +2785,7 @@ class _InventoryScreenState extends State<InventoryScreen>
             style: GoogleFonts.inter(
               fontSize: 13,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
 
@@ -2801,7 +2801,7 @@ class _InventoryScreenState extends State<InventoryScreen>
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
 
@@ -2832,7 +2832,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   color: product.isActive
                       ? AppConstants.posGreen
                       : const Color(0xFF6B7280),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),
@@ -2906,7 +2906,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFFB45309),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -2946,7 +2946,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF6D28D9),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -2970,7 +2970,7 @@ class _InventoryScreenState extends State<InventoryScreen>
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -3029,7 +3029,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 13,
                         fontWeight: isAllSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isAllSelected ? AppConstants.posGreenDark : AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   Container(
@@ -3044,7 +3044,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   if (isAllSelected) ...[
@@ -3098,7 +3098,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                               color: isSelected ? AppConstants.posGreenDark : AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         Container(
@@ -3113,7 +3113,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         if (isSelected) ...[
@@ -3159,7 +3159,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: !isAllSelected ? AppConstants.posGreenDark : AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 6),
@@ -3214,7 +3214,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       '${assignedSets.length} Modifier ${assignedSets.length == 1 ? 'Set' : 'Sets'} • $totalMods assigned ${totalMods == 1 ? 'modifier' : 'modifiers'}',
@@ -3222,7 +3222,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 12,
                         color: const Color(0xFF6D28D9),
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -3254,7 +3254,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3263,7 +3263,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3276,7 +3276,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3285,7 +3285,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posGreen,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3298,7 +3298,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3309,7 +3309,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               color: product.status == 'Active'
                                   ? AppConstants.posGreen
                                   : AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3323,7 +3323,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 ConstrainedBox(
@@ -3353,7 +3353,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                                 if (!set.modifierSet.isActive)
@@ -3373,7 +3373,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                         color: const Color(0xFF6B7280),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 Container(
@@ -3391,7 +3391,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF6D28D9),
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -3404,7 +3404,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               )
                             else ...[
@@ -3428,7 +3428,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w800,
                                             color: const Color(0xFF7C3AED),
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -3439,7 +3439,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                       if (!set.modifiers[mIdx].isActive)
@@ -3458,7 +3458,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             style: GoogleFonts.inter(
                                               fontSize: 10,
                                               color: const Color(0xFF6B7280),
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                       Container(
@@ -3479,7 +3479,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w700,
                                             color: AppConstants.posGreen,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                     ],
@@ -3513,7 +3513,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -3537,7 +3537,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -3579,7 +3579,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Modifier Product • ${product.modifiers.length} options available',
@@ -3587,7 +3587,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 12,
                         color: const Color(0xFF6D28D9),
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -3620,7 +3620,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3629,7 +3629,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3642,7 +3642,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3651,7 +3651,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posGreen,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3664,7 +3664,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3675,7 +3675,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               color: product.status == 'Active'
                                   ? AppConstants.posGreen
                                   : AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3689,7 +3689,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Container(
@@ -3708,7 +3708,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         )
@@ -3743,7 +3743,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
                                         color: const Color(0xFF7C3AED),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -3754,7 +3754,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   Container(
@@ -3775,7 +3775,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posGreen,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -3805,7 +3805,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -3829,7 +3829,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -3871,7 +3871,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Combo Bundle • ${product.comboItems.length} bundled items',
@@ -3879,7 +3879,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 12,
                         color: const Color(0xFFB45309),
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -3912,7 +3912,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3921,7 +3921,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3934,7 +3934,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3943,7 +3943,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posGreen,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3956,7 +3956,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -3967,7 +3967,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               color: product.status == 'Active'
                                   ? AppConstants.posGreen
                                   : AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3981,7 +3981,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Container(
@@ -4000,7 +4000,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         )
@@ -4037,7 +4037,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
                                         color: const Color(0xFFB45309),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -4051,7 +4051,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         if (itemModText.isNotEmpty)
                                           Padding(
@@ -4062,7 +4062,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: const Color(0xFF6D28D9),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                       ],
@@ -4075,7 +4075,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 12,
                                         color: AppConstants.posTextMedium,
                                         fontWeight: FontWeight.w500,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                 ],
                               ),
@@ -4104,7 +4104,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -4128,7 +4128,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -4146,7 +4146,7 @@ class _InventoryScreenState extends State<InventoryScreen>
         fontWeight: FontWeight.w700,
         color: AppConstants.posTextMedium,
         letterSpacing: 0.5,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
   }
 
@@ -4193,7 +4193,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     color: p == _currentPage
                         ? Colors.white
                         : AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -4350,7 +4350,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Container(
@@ -4368,7 +4368,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: typeColor,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -4416,7 +4416,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: _drawerInputDeco(
                         'e.g. Deluxe Burger Combo',
                         isActive: _activeInputCtrl == _nameCtrl && _isKeyboardOpen,
@@ -4444,7 +4444,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: _drawerInputDeco(
                         'e.g. Premium Artisan Collection',
                         isActive: _activeInputCtrl == _subtitleCtrl && _isKeyboardOpen,
@@ -4496,7 +4496,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 14,
                         color: Colors.black,
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: _drawerInputDeco(
                         '0.00',
                         isActive: _activeInputCtrl == _priceCtrl && _isKeyboardOpen,
@@ -4549,7 +4549,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF1F2937),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               Switch.adaptive(
@@ -4575,7 +4575,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: const Color(0xFF6B7280),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           if (_trackStock) ...[
                             const SizedBox(height: 14),
@@ -4593,7 +4593,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 fontSize: 14,
                                 color: Colors.black,
                                 fontWeight: FontWeight.w600,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               decoration: _drawerInputDeco(
                                 'e.g. 50',
                                 isActive: _activeInputCtrl == _stockCtrl &&
@@ -4651,7 +4651,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF1F2937),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               Switch.adaptive(
@@ -4673,7 +4673,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: const Color(0xFF6B7280),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -4739,7 +4739,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 style: GoogleFonts.inter(
                                   fontSize: 14,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 decoration: _drawerInputDeco(
                                   'CHK-BUR-001',
                                   isActive: _activeInputCtrl == _skuCtrl && _isKeyboardOpen,
@@ -4766,7 +4766,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 style: GoogleFonts.inter(
                                   fontSize: 14,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 decoration: _drawerInputDeco(
                                   'IQ Pos',
                                   isActive: _activeInputCtrl == _brandCtrl && _isKeyboardOpen,
@@ -4791,7 +4791,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 11.5,
                         color: AppConstants.posTextLight,
                         height: 1.4,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 18),
 
@@ -4833,7 +4833,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     ),
                     child: Text(
                       'Cancel',
-                      style: GoogleFonts.inter(color: AppConstants.posTextDark),
+                      style: GoogleFonts.inter(color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -4863,7 +4863,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             style: GoogleFonts.inter(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                   ),
                 ),
@@ -4899,7 +4899,7 @@ class _InventoryScreenState extends State<InventoryScreen>
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: const Color(0xFFF59E0B),
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 4),
         Text(
@@ -4907,7 +4907,7 @@ class _InventoryScreenState extends State<InventoryScreen>
           style: GoogleFonts.inter(
             fontSize: 12,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 14),
 
@@ -4918,7 +4918,7 @@ class _InventoryScreenState extends State<InventoryScreen>
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: Colors.black,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         Container(
@@ -4950,14 +4950,14 @@ class _InventoryScreenState extends State<InventoryScreen>
               fontSize: 13,
               color: Colors.black,
               fontWeight: FontWeight.w600,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Search product by name or SKU (e.g. Apple)…',
               hintStyle: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               prefixIcon: const Icon(
                 Icons.search_rounded,
                 size: 18,
@@ -5015,7 +5015,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: Colors.black,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -5023,7 +5023,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -5089,7 +5089,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: Colors.black,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         if (prod.isModifier)
@@ -5108,7 +5108,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF8B5CF6),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                       ],
@@ -5118,7 +5118,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     trailing: isAlreadyAdded
                         ? Container(
@@ -5145,7 +5145,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posGreen,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ),
@@ -5170,7 +5170,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppConstants.posGreen,
@@ -5214,7 +5214,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             if (_selectedComboItemIds.isNotEmpty)
               TextButton(
@@ -5230,7 +5230,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posRed,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
           ],
@@ -5253,7 +5253,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 fontSize: 12,
                 color: AppConstants.posTextMedium,
                 height: 1.4,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           )
         else
@@ -5322,7 +5322,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                       color: Colors.black,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                                 if (prod.isModifier)
@@ -5341,7 +5341,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF8B5CF6),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                               ],
@@ -5352,7 +5352,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             if (prod.isModifier && prod.modifiers.isNotEmpty) ...[
                               const SizedBox(height: 4),
@@ -5378,7 +5378,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.black,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   );
                                 }).toList(),
@@ -5478,7 +5478,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1F2937),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               Switch.adaptive(
@@ -5508,7 +5508,7 @@ class _InventoryScreenState extends State<InventoryScreen>
             style: GoogleFonts.inter(
               fontSize: 12,
               color: const Color(0xFF6B7280),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           if (!globalEnabled) ...[
             const SizedBox(height: 8),
@@ -5526,7 +5526,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
                   color: const Color(0xFF92400E),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -5543,7 +5543,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   selected: _productTaxType == 'custom',
                   selectedColor: AppConstants.posGreenLight,
@@ -5561,7 +5561,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   selected: _productTaxType == 'tax',
                   selectedColor: AppConstants.posGreenLight,
@@ -5581,7 +5581,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   selected: _productTaxType == 'tax_group',
                   selectedColor: AppConstants.posGreenLight,
@@ -5621,7 +5621,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           decoration: _drawerInputDeco(
                             'e.g. Beverage Tax / Exempt',
                             isActive: _activeInputCtrl == _productTaxNameCtrl &&
@@ -5651,7 +5651,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                             fontSize: 13.5,
                             color: AppConstants.posTextDark,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           decoration: _drawerInputDeco(
                             'e.g. 5 or 0',
                             isActive: _activeInputCtrl == _productTaxPctCtrl &&
@@ -5669,7 +5669,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   color: const Color(0xFF6B7280),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ] else if (_productTaxType == 'tax') ...[
               _drawerLabel('Select Tax *'),
@@ -5679,7 +5679,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: const Color(0xFFB45309),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 )
               else
                 DropdownButtonFormField<int?>(
@@ -5695,7 +5695,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           child: Text(
                             '${t.name} (${formatTaxPercentLabel(t.percentage)}%)',
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(fontSize: 13.5),
+                            style: GoogleFonts.inter(fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       )
@@ -5710,7 +5710,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: const Color(0xFFB45309),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 )
               else ...[
                 DropdownButtonFormField<int?>(
@@ -5726,7 +5726,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                           child: Text(
                             '${g.name} (${formatTaxPercentLabel(g.totalPercentage)}%)',
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(fontSize: 13.5),
+                            style: GoogleFonts.inter(fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       )
@@ -5741,7 +5741,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                       fontSize: 11.5,
                       color: const Color(0xFF047857),
                       fontWeight: FontWeight.w500,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ],
@@ -5802,14 +5802,14 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF1F2937),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Optional date, time, weekday window & menu order',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: const Color(0xFF6B7280),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -5833,7 +5833,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                   textStyle: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -5968,7 +5968,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         fontSize: 13.5,
                         color: const Color(0xFF111827),
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: _drawerInputDeco(
                         'e.g. 1',
                         isActive:
@@ -6059,7 +6059,7 @@ class _InventoryScreenState extends State<InventoryScreen>
                         color: hasValue
                             ? const Color(0xFF111827)
                             : const Color(0xFF9CA3AF),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -6080,7 +6080,7 @@ class _InventoryScreenState extends State<InventoryScreen>
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: AppConstants.posTextDark,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -6091,7 +6091,7 @@ class _InventoryScreenState extends State<InventoryScreen>
       hintStyle: GoogleFonts.inter(
         fontSize: 13,
         color: AppConstants.posTextLight,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       filled: true,
       fillColor: isActive ? const Color(0xFFF0FDF4) : const Color(0xFFF9FAFB),
       border: OutlineInputBorder(

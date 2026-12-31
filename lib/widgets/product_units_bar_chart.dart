@@ -87,7 +87,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: const Color(0xFF94A3B8),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -191,7 +191,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   color: Colors.white,
-                                                ),
+                                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
@@ -200,7 +200,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w800,
                                                   color: const Color(0xFF34D399),
-                                                ),
+                                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                               ),
                                               Text(
                                                 _formatCurrency(sales),
@@ -208,7 +208,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w600,
                                                   color: const Color(0xFF94A3B8),
-                                                ),
+                                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                               ),
                                             ],
                                           ),
@@ -238,7 +238,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                                                 color: isHovered
                                                     ? const Color(0xFF059669)
                                                     : const Color(0xFF1E293B),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                         ),
@@ -314,7 +314,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                               fontWeight: isHovered ? FontWeight.w800 : FontWeight.w600,
                               color: isHovered ? const Color(0xFF0F172A) : const Color(0xFF475569),
                               height: 1.2,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -323,7 +323,7 @@ class _ProductUnitsBarChartState extends State<ProductUnitsBarChart>
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF10B981),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),

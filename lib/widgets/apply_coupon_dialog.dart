@@ -49,7 +49,7 @@ Future<void> showCouponValidationPopup(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -69,7 +69,7 @@ Future<void> showCouponValidationPopup(
               fontSize: 13.5,
               color: AppConstants.posTextDark,
               height: 1.45,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),
@@ -87,7 +87,7 @@ Future<void> showCouponValidationPopup(
           ),
           child: Text(
             'OK',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -277,7 +277,7 @@ class _CouponQuantityStepper extends StatelessWidget {
                 fontSize: compact ? 12 : 13,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posGreenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           IconButton(
@@ -691,7 +691,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                   fontSize: 17.5,
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 widget.singleSelectMode
@@ -702,7 +702,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -796,7 +796,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             decoration: InputDecoration(
                               hintText: 'Enter coupon code (e.g., DIWALI20)',
                               hintStyle: GoogleFonts.inter(
@@ -804,7 +804,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                 fontWeight: FontWeight.w400,
                                 color: AppConstants.posTextLight,
                                 letterSpacing: 0,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               prefixIcon: const Icon(
                                 Icons.qr_code_2_rounded,
                                 color: AppConstants.posTextMedium,
@@ -873,7 +873,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                     style: GoogleFonts.inter(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13.5,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                           ),
                         ),
@@ -893,7 +893,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -905,7 +905,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           style: TextButton.styleFrom(
                             foregroundColor: AppConstants.posGreenDark,
@@ -957,7 +957,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posRed,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
@@ -994,7 +994,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                             if (!widget.singleSelectMode)
@@ -1021,7 +1021,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                                   style: GoogleFonts.inter(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13.5,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                           ],
@@ -1111,7 +1111,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1127,7 +1127,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreenDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               OutlinedButton.icon(
                 onPressed: _isApplying ? null : _openViewCouponsDialog,
@@ -1137,7 +1137,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppConstants.posGreenDark,
@@ -1187,7 +1187,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   '${applied.formattedDiscountValue} OFF • ${applied.gstTimingShortLabel}',
@@ -1195,7 +1195,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1210,7 +1210,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: TextButton.styleFrom(
                 foregroundColor: AppConstants.posRed,
@@ -1237,7 +1237,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
               fontSize: 12,
               color: AppConstants.posTextMedium,
               fontWeight: FontWeight.w500,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         Text(
@@ -1246,7 +1246,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
             fontSize: 12.5,
             color: valueColor,
             fontWeight: FontWeight.w700,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1276,7 +1276,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -1310,7 +1310,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 4),
             Text(
@@ -1318,7 +1318,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1414,7 +1414,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -1433,7 +1433,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.6,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Container(
@@ -1451,7 +1451,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: typeFg,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -1469,28 +1469,28 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Min Purchase: ${formatCurrency(coupon.minPurchaseAmount)}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Min Qty: ${coupon.minQuantity}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Left: ${coupon.remainingQuantity}/${coupon.totalQuantity}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1502,7 +1502,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
 
                   if (!localCheck.ok) ...[
@@ -1517,7 +1517,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ],
@@ -1533,7 +1533,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   disabledBackgroundColor: AppConstants.posGreenDark,
@@ -1585,7 +1585,7 @@ class _ApplyCouponDialogState extends State<ApplyCouponDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
           ],
@@ -1740,14 +1740,14 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Text(
                               'Discount: before GST · Voucher & Promo Code: after GST',
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -1771,7 +1771,7 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posGreenDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1808,7 +1808,7 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -1858,7 +1858,7 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                             style: GoogleFonts.inter(
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       const Spacer(),
@@ -1882,7 +1882,7 @@ class _ViewAppliedCouponsDialogState extends State<_ViewAppliedCouponsDialog> {
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -1991,7 +1991,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -2012,7 +2012,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.5,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -2034,7 +2034,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: timingFg,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -2058,7 +2058,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -2138,7 +2138,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         const SizedBox(width: 8),
@@ -2149,7 +2149,7 @@ class _ExpandableAppliedCouponTile extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: valueColor ?? AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],

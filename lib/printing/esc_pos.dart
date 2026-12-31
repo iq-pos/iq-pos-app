@@ -14,6 +14,7 @@ import 'package:qr/qr.dart';
 import '../models/receipt_model.dart';
 import '../models/tax_model.dart';
 import '../utils/refund_calculator.dart';
+import 'unicode_rasterizer.dart';
 
 class PaperSize {
   PaperSize._();
@@ -22,7 +23,9 @@ class PaperSize {
 }
 
 const Map<String, int> charsPerLine = {
-  PaperSize.mm58: 32,
+  // 58mm uses Font B (ESC M 1, 9×17 dots) across a 384-dot head: 384/9 ≈ 42 cols
+  // so left-aligned and centered lines span the full roll edge-to-edge like 80mm.
+  PaperSize.mm58: 42,
   PaperSize.mm80: 48,
 };
 
@@ -187,48 +190,188 @@ List<String> _wrapThermalNoteLines(
   return out;
 }
 
-void _appendKitchenDishLines(
+Future<void> _appendTextOrRasterLine(
+  List<Uint8List> parts,
+  String text, {
+  required String paperSize,
+  bool bold = false,
+  bool doubleSize = false,
+  bool center = false,
+  double leftIndentPx = 0.0,
+}) async {
+  if (!needsUnicodeRaster(text)) {
+    parts.add(_bytes('$text\n'));
+    return;
+  }
+  final raster = await rasterizeTextLineToEscPos(
+    text.trimLeft(),
+    paperSize: paperSize,
+    bold: bold,
+    doubleSize: doubleSize,
+    center: center,
+    leftIndentPx: leftIndentPx,
+  );
+  if (raster.isNotEmpty) {
+    parts.add(raster);
+  } else {
+    parts.add(_bytes('$text\n'));
+  }
+}
+
+Future<void> _appendPadOrRasterLine(
+  List<Uint8List> parts,
+  String left,
+  String right,
+  int width, {
+  required String paperSize,
+  bool bold = false,
+  bool doubleSize = false,
+}) async {
+  if (!needsUnicodeRaster(left) && !needsUnicodeRaster(right)) {
+    parts.add(_bytes('${padLine(left, right, width)}\n'));
+    return;
+  }
+  final raster = await rasterizePadLineToEscPos(
+    left,
+    right,
+    paperSize: paperSize,
+    bold: bold,
+    doubleSize: doubleSize,
+  );
+  if (raster.isNotEmpty) {
+    parts.add(raster);
+  } else {
+    parts.add(_bytes('${padLine(left, right, width)}\n'));
+  }
+}
+
+Future<void> _appendItemRowOrRaster(
+  List<Uint8List> parts, {
+  required String qty,
+  required String name,
+  required String price,
+  required int width,
+  required String paperSize,
+  String? extraLineBelowName,
+}) async {
+  if (!needsUnicodeRaster(qty) &&
+      !needsUnicodeRaster(name) &&
+      !needsUnicodeRaster(price) &&
+      (extraLineBelowName == null || !needsUnicodeRaster(extraLineBelowName))) {
+    parts.add(_bytes('${itemRow(qty, name, price, width)}\n'));
+    if (extraLineBelowName != null && extraLineBelowName.isNotEmpty) {
+      parts.add(_bytes('${' ' * 5}$extraLineBelowName\n'));
+    }
+    return;
+  }
+  final raster = await rasterizeItemRowToEscPos(
+    qty: qty,
+    name: name,
+    price: price,
+    paperSize: paperSize,
+    extraLineBelowName: extraLineBelowName,
+  );
+  if (raster.isNotEmpty) {
+    parts.add(raster);
+  } else {
+    parts.add(_bytes('${itemRow(qty, name, price, width)}\n'));
+    if (extraLineBelowName != null && extraLineBelowName.isNotEmpty) {
+      parts.add(_bytes('${' ' * 5}$extraLineBelowName\n'));
+    }
+  }
+}
+
+Future<void> _appendKitchenDishLinesAsync(
   List<Uint8List> parts,
   ReceiptItem rawItem, {
   int width = 48,
   String paperSize = PaperSize.mm80,
-}) {
+}) async {
   final item = _normalizePrintableItem(rawItem);
-  parts.addAll([
-    _headingSizeFor(paperSize),
-    _boldOn,
-    _bytes('${item.quantity} x ${item.name}\n'),
-    _boldOff,
-    _sizeNormal,
-  ]);
+  final headline = '${item.quantity} x ${item.name}';
+  if (needsUnicodeRaster(headline)) {
+    final raster = await rasterizeTextLineToEscPos(
+      headline,
+      paperSize: paperSize,
+      bold: false,
+      doubleSize: true,
+    );
+    if (raster.isNotEmpty) {
+      parts.add(raster);
+    } else {
+      parts.addAll([
+        _headingSizeFor(paperSize),
+        _boldOn,
+        _bytes('$headline\n'),
+        _boldOff,
+        _sizeNormal,
+      ]);
+    }
+  } else {
+    parts.addAll([
+      _headingSizeFor(paperSize),
+      _boldOn,
+      _bytes('$headline\n'),
+      _boldOff,
+      _sizeNormal,
+    ]);
+  }
+  final indent1 = paperSize == PaperSize.mm58 ? 36.0 : 48.0;
+  final indent2 = paperSize == PaperSize.mm58 ? 54.0 : 72.0;
   for (final combo in item.comboItems) {
-    parts.add(_bytes('    > ${combo.name}\n'));
+    await _appendTextOrRasterLine(
+      parts,
+      '    > ${combo.name}',
+      paperSize: paperSize,
+      leftIndentPx: indent1,
+    );
     for (final mod in combo.modifiers) {
       final modText = formatKitchenReceiptModifierLabel(mod);
       if (modText.isNotEmpty) {
-        parts.add(_bytes('      * $modText\n'));
+        await _appendTextOrRasterLine(
+          parts,
+          '      * $modText',
+          paperSize: paperSize,
+          leftIndentPx: indent2,
+        );
       }
     }
   }
   for (final mod in item.selectedModifiers) {
     final modText = formatKitchenReceiptModifierLabel(mod);
     if (modText.isNotEmpty) {
-      parts.add(_bytes('    * $modText\n'));
+      await _appendTextOrRasterLine(
+        parts,
+        '    * $modText',
+        paperSize: paperSize,
+        leftIndentPx: indent1,
+      );
     }
   }
   if (item.hasNotes) {
-    final noteLines = _wrapThermalNoteLines(
-      item.notes!,
-      firstPrefix: '    [*] NOTE: ',
-      contPrefix: '        ',
-      width: width,
-    );
-    if (noteLines.isNotEmpty) {
-      parts.add(_boldOn);
-      for (final nl in noteLines) {
-        parts.add(_bytes('$nl\n'));
+    final noteRaw = item.notes!.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+    if (needsUnicodeRaster(noteRaw)) {
+      await _appendTextOrRasterLine(
+        parts,
+        '[*] NOTE: $noteRaw',
+        paperSize: paperSize,
+        bold: true,
+        leftIndentPx: indent1,
+      );
+    } else {
+      final noteLines = _wrapThermalNoteLines(
+        item.notes!,
+        firstPrefix: '    [*] NOTE: ',
+        contPrefix: '        ',
+        width: width,
+      );
+      if (noteLines.isNotEmpty) {
+        parts.add(_boldOn);
+        for (final nl in noteLines) {
+          parts.add(_bytes('$nl\n'));
+        }
+        parts.add(_boldOff);
       }
-      parts.add(_boldOff);
     }
   }
   parts.add(_bytes('\n'));
@@ -444,33 +587,70 @@ Future<Uint8List> buildQrPlacardBuffer({
   ];
 
   if (businessName.trim().isNotEmpty) {
-    parts.addAll([
-      headingSize,
-      _boldOn,
-      _bytes('${businessName.trim().toUpperCase()}\n'),
-      _sizeNormal,
-      _boldOff,
-      dSep,
-    ]);
+    final bizLabel = businessName.trim().toUpperCase();
+    if (needsUnicodeRaster(bizLabel)) {
+      final raster = await rasterizeTextLineToEscPos(
+        bizLabel,
+        paperSize: paperSize,
+        bold: true,
+        doubleSize: true,
+        center: true,
+      );
+      if (raster.isNotEmpty) {
+        parts.addAll([raster, dSep]);
+      } else {
+        parts.addAll([headingSize, _boldOn, _bytes('$bizLabel\n'), _sizeNormal, _boldOff, dSep]);
+      }
+    } else {
+      parts.addAll([
+        headingSize,
+        _boldOn,
+        _bytes('$bizLabel\n'),
+        _sizeNormal,
+        _boldOff,
+        dSep,
+      ]);
+    }
   }
 
   final typeStr = (placardType ?? 'SMART ORDERING QR').toUpperCase();
+  final titleUpper = title.trim().toUpperCase();
   parts.addAll([
     _alignCenter,
     _boldOn,
     _bytes('$typeStr\n'),
     _boldOff,
-    headingSize,
-    _boldOn,
-    _bytes('${title.trim().toUpperCase()}\n'),
-    _sizeNormal,
-    _boldOff,
   ]);
+  if (needsUnicodeRaster(titleUpper)) {
+    final raster = await rasterizeTextLineToEscPos(
+      titleUpper,
+      paperSize: paperSize,
+      bold: true,
+      doubleSize: true,
+      center: true,
+    );
+    if (raster.isNotEmpty) {
+      parts.add(raster);
+    } else {
+      parts.addAll([headingSize, _boldOn, _bytes('$titleUpper\n'), _sizeNormal, _boldOff]);
+    }
+  } else {
+    parts.addAll([
+      headingSize,
+      _boldOn,
+      _bytes('$titleUpper\n'),
+      _sizeNormal,
+      _boldOff,
+    ]);
+  }
 
   if (subtitle.trim().isNotEmpty) {
-    parts.addAll([
-      _bytes('${subtitle.trim()}\n'),
-    ]);
+    await _appendTextOrRasterLine(
+      parts,
+      subtitle.trim(),
+      paperSize: paperSize,
+      center: true,
+    );
   }
 
   parts.add(sep);
@@ -634,12 +814,26 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
       (receipt.businessName == null || receipt.businessName!.isEmpty)
           ? 'Store'
           : receipt.businessName!;
-  parts.addAll([
-    _alignCenter,
-    _boldOn,
-    _bytes('$businessName\n'),
-    _boldOff,
-  ]);
+  if (needsUnicodeRaster(businessName)) {
+    final raster = await rasterizeTextLineToEscPos(
+      businessName,
+      paperSize: receipt.paperSize,
+      bold: true,
+      center: true,
+    );
+    if (raster.isNotEmpty) {
+      parts.add(raster);
+    } else {
+      parts.addAll([_alignCenter, _boldOn, _bytes('$businessName\n'), _boldOff]);
+    }
+  } else {
+    parts.addAll([
+      _alignCenter,
+      _boldOn,
+      _bytes('$businessName\n'),
+      _boldOff,
+    ]);
+  }
 
   // ── Address / Phone lines (optional, centered) ──
   final addrFields = [
@@ -650,17 +844,34 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     receipt.phoneNumber,
   ].where((l) => l != null && l.isNotEmpty).cast<String>();
   for (final line in addrFields) {
-    parts.addAll([_alignCenter, _bytes('$line\n')]);
+    parts.add(_alignCenter);
+    await _appendTextOrRasterLine(
+      parts,
+      line,
+      paperSize: receipt.paperSize,
+      center: true,
+    );
   }
 
   parts.add(sep);
 
   final userLine = formatReceiptUserLine(receipt);
   if (userLine != null) {
-    parts.addAll([_alignCenter, _bytes('$userLine\n')]);
+    parts.add(_alignCenter);
+    await _appendTextOrRasterLine(
+      parts,
+      userLine,
+      paperSize: receipt.paperSize,
+      center: true,
+    );
   }
   for (final custLine in formatReceiptCustomerLines(receipt)) {
-    parts.addAll([_alignLeft, _bytes('$custLine\n')]);
+    parts.add(_alignLeft);
+    await _appendTextOrRasterLine(
+      parts,
+      custLine,
+      paperSize: receipt.paperSize,
+    );
   }
 
   parts.addAll([
@@ -673,36 +884,48 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     _alignCenter,
     _bytes('${order.orderNumber ?? ''}\n'),
     sep,
+  ]);
 
-    // ── Dine-In Only: Pax Count (Left) & Table Number (Right) directly above Order Receipt title ──
-    if (order.orderType == 'DineIn') ...[
-      _alignLeft,
-      _bytes(
-        '${padLine(
-          'Pax: ${order.pax != null && order.pax! > 0 ? order.pax! : 1}',
-          (order.tableName?.trim() ?? '').isEmpty
-              ? 'Table: -'
-              : ((order.tableName?.trim() ?? '').toLowerCase().startsWith('table')
-                  ? (order.tableName?.trim() ?? '')
-                  : 'Table: ${order.tableName?.trim() ?? ''}'),
-          width,
-        )}\n',
-      ),
-      sep,
-    ] else if (order.orderType == 'Delivery') ...[
-      _alignCenter,
-      _bytes('Food Delivery\n'),
-      if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty)
-        _bytes('Addr: ${order.deliveryAddress}\n'),
-      if (order.deliveryPartnerName != null && order.deliveryPartnerName!.isNotEmpty)
-        _bytes('Partner: ${order.deliveryPartnerName}\n'),
-      sep,
-    ] else if (order.orderType == 'QuickSale' || order.orderType == 'Quick Sale') ...[
-      _alignCenter,
-      _bytes('Quick Sale\n'),
-      sep,
-    ],
+  // ── Dine-In Only: Pax Count (Left) & Table Number (Right) directly above Order Receipt title ──
+  if (order.orderType == 'DineIn') {
+    final tableLabel = (order.tableName?.trim() ?? '').isEmpty
+        ? 'Table: -'
+        : ((order.tableName?.trim() ?? '').toLowerCase().startsWith('table')
+            ? (order.tableName?.trim() ?? '')
+            : 'Table: ${order.tableName?.trim() ?? ''}');
+    parts.add(_alignLeft);
+    await _appendPadOrRasterLine(
+      parts,
+      'Pax: ${order.pax != null && order.pax! > 0 ? order.pax! : 1}',
+      tableLabel,
+      width,
+      paperSize: receipt.paperSize,
+    );
+    parts.add(sep);
+  } else if (order.orderType == 'Delivery') {
+    parts.addAll([_alignCenter, _bytes('Food Delivery\n')]);
+    if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty) {
+      await _appendTextOrRasterLine(
+        parts,
+        'Addr: ${order.deliveryAddress}',
+        paperSize: receipt.paperSize,
+        center: true,
+      );
+    }
+    if (order.deliveryPartnerName != null && order.deliveryPartnerName!.isNotEmpty) {
+      await _appendTextOrRasterLine(
+        parts,
+        'Partner: ${order.deliveryPartnerName}',
+        paperSize: receipt.paperSize,
+        center: true,
+      );
+    }
+    parts.add(sep);
+  } else if (order.orderType == 'QuickSale' || order.orderType == 'Quick Sale') {
+    parts.addAll([_alignCenter, _bytes('Quick Sale\n'), sep]);
+  }
 
+  parts.addAll([
     // ── "Order Receipt" title ──
     _boldOn,
     _bytes('Order Receipt\n'),
@@ -723,46 +946,87 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
   const qtyWidth = 5;
   final nameWidth = width - qtyWidth - priceWidth - 1;
 
+  final indent1 = receipt.paperSize == PaperSize.mm58 ? 18.0 : 22.0;
+  final indent2 = receipt.paperSize == PaperSize.mm58 ? 36.0 : 45.0;
+
   for (final rawItem in displayItems) {
     final item = _normalizePrintableItem(rawItem);
+    final qtyStr = '${item.quantity}x';
+    final priceStr = formatMoney(item.lineTotal);
     if (item.isRefunded) {
       final labeledName = '${item.name} (Refunded)';
-      if (labeledName.length <= nameWidth) {
-        parts.add(_bytes(
-            '${itemRow('${item.quantity}x', labeledName, formatMoney(item.lineTotal), width)}\n'));
+      if (!needsUnicodeRaster(item.name) && labeledName.length <= nameWidth) {
+        parts.add(_bytes('${itemRow(qtyStr, labeledName, priceStr, width)}\n'));
       } else {
-        parts.add(_bytes(
-            '${itemRow('${item.quantity}x', item.name, formatMoney(item.lineTotal), width)}\n'));
-        parts.add(_bytes('${' ' * qtyWidth}(Refunded)\n'));
+        await _appendItemRowOrRaster(
+          parts,
+          qty: qtyStr,
+          name: item.name,
+          price: priceStr,
+          width: width,
+          paperSize: receipt.paperSize,
+          extraLineBelowName: '(Refunded)',
+        );
       }
     } else {
-      parts.add(_bytes(
-          '${itemRow('${item.quantity}x', item.name, formatMoney(item.lineTotal), width)}\n'));
+      await _appendItemRowOrRaster(
+        parts,
+        qty: qtyStr,
+        name: item.name,
+        price: priceStr,
+        width: width,
+        paperSize: receipt.paperSize,
+      );
     }
     for (final combo in item.comboItems) {
-      parts.add(_bytes('  > ${combo.name}\n'));
+      await _appendTextOrRasterLine(
+        parts,
+        '  > ${combo.name}',
+        paperSize: receipt.paperSize,
+        leftIndentPx: indent1,
+      );
       for (final mod in combo.modifiers) {
         final modText = formatOrderReceiptModifierLabel(mod);
         if (modText.isNotEmpty) {
-          parts.add(_bytes('    * $modText\n'));
+          await _appendTextOrRasterLine(
+            parts,
+            '    * $modText',
+            paperSize: receipt.paperSize,
+            leftIndentPx: indent2,
+          );
         }
       }
     }
     for (final mod in item.selectedModifiers) {
       final modText = formatOrderReceiptModifierLabel(mod);
       if (modText.isNotEmpty) {
-        parts.add(_bytes('  > $modText\n'));
+        await _appendTextOrRasterLine(
+          parts,
+          '  > $modText',
+          paperSize: receipt.paperSize,
+          leftIndentPx: indent1,
+        );
       }
     }
     if (item.hasNotes) {
-      final noteLines = _wrapThermalNoteLines(
-        item.notes!,
-        firstPrefix: '  [*] Note: ',
-        contPrefix: '      ',
-        width: width,
-      );
-      for (final nl in noteLines) {
-        parts.add(_bytes('$nl\n'));
+      final noteRaw = item.notes!.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+      if (needsUnicodeRaster(noteRaw)) {
+        await _appendTextOrRasterLine(
+          parts,
+          '[*] Note: $noteRaw',
+          paperSize: receipt.paperSize,
+          leftIndentPx: indent1,
+        );
+      } else {
+        final noteLines = _wrapThermalNoteLines(
+          item.notes!,
+          firstPrefix: '  [*] Note: ',
+          contPrefix: '      ',
+          width: width,
+        );
+        for (final nl in noteLines) {
+          parts.add(_bytes('$nl\n'));
+        }
       }
     }
     if ((receipt.productWiseTaxPrint ?? false) && item.shouldShowProductTax) {
@@ -807,12 +1071,18 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     final afterCoupons = order.afterGstExpandedCoupons;
     final beforeGstTotal = order.beforeGstCouponDiscount;
 
-    void emitCouponEntryLine(ReceiptCouponEntry entry) {
+    Future<void> emitCouponEntryLine(ReceiptCouponEntry entry) async {
       final cname = entry.couponName.trim().isNotEmpty
           ? entry.couponName.trim()
           : 'Coupon Discount';
       final amtStr = '- ${formatMoney(entry.actualDiscountAmount)}';
-      parts.add(_bytes('${padLine(cname, amtStr, width)}\n'));
+      await _appendPadOrRasterLine(
+        parts,
+        cname,
+        amtStr,
+        width,
+        paperSize: receipt.paperSize,
+      );
     }
 
     if (order.subtotal != null) {
@@ -826,7 +1096,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
     }
 
     for (final c in beforeCoupons) {
-      emitCouponEntryLine(c);
+      await emitCouponEntryLine(c);
     }
 
     if ((discVal > 0 || beforeCoupons.isNotEmpty) && order.subtotal != null) {
@@ -854,7 +1124,7 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
             '${padLine('Total Incl. GST', formatMoney(totalInclGst), width)}\n'));
       }
       for (final c in afterCoupons) {
-        emitCouponEntryLine(c);
+        await emitCouponEntryLine(c);
       }
     }
   }
@@ -1056,7 +1326,22 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
     _bytes('KITCHEN\n'),
   ]);
   if (groupHeader != null && groupHeader.isNotEmpty) {
-    parts.add(_bytes('$groupHeader\n'));
+    if (needsUnicodeRaster(groupHeader)) {
+      final raster = await rasterizeTextLineToEscPos(
+        groupHeader,
+        paperSize: receipt.paperSize,
+        bold: true,
+        doubleSize: true,
+        center: true,
+      );
+      if (raster.isNotEmpty) {
+        parts.add(raster);
+      } else {
+        parts.add(_bytes('$groupHeader\n'));
+      }
+    } else {
+      parts.add(_bytes('$groupHeader\n'));
+    }
   }
   parts.addAll([
     _boldOff,
@@ -1085,15 +1370,34 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
           ? order.customerName!
           : 'Quick Sale');
 
-  parts.addAll([
-    _alignCenter,
-    _boldOn,
-    _bytes('$destination\n'),
-    _boldOff,
-  ]);
+  if (needsUnicodeRaster(destination)) {
+    final raster = await rasterizeTextLineToEscPos(
+      destination,
+      paperSize: receipt.paperSize,
+      bold: true,
+      center: true,
+    );
+    if (raster.isNotEmpty) {
+      parts.add(raster);
+    } else {
+      parts.addAll([_alignCenter, _boldOn, _bytes('$destination\n'), _boldOff]);
+    }
+  } else {
+    parts.addAll([
+      _alignCenter,
+      _boldOn,
+      _bytes('$destination\n'),
+      _boldOff,
+    ]);
+  }
 
   if (order.terminalName != null && order.terminalName!.isNotEmpty) {
-    parts.add(_bytes('${order.terminalName}\n'));
+    await _appendTextOrRasterLine(
+      parts,
+      order.terminalName!,
+      paperSize: receipt.paperSize,
+      center: true,
+    );
   }
 
   parts.addAll([
@@ -1108,9 +1412,9 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   // Two lines per item rather than the receipt's single columnar row: the name
   // is printed double-size, which halves the usable width, and a truncated dish
   // name is a wrong dish. The quantity leads its own line for the same reason.
-  void addDishes(List<ReceiptItem> items) {
+  Future<void> addDishes(List<ReceiptItem> items) async {
     for (final item in items) {
-      _appendKitchenDishLines(
+      await _appendKitchenDishLinesAsync(
         parts,
         item,
         width: width,
@@ -1141,17 +1445,17 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
     // to work out what was cancelled, in the middle of service.
     if (receipt.voidedItems.isNotEmpty) {
       addSectionHeading(kitchenVoidHeading);
-      addDishes(receipt.voidedItems);
+      await addDishes(receipt.voidedItems);
     }
     if (receipt.items.isNotEmpty) {
       addSectionHeading(kitchenNewItemsHeading);
-      addDishes(receipt.items);
+      await addDishes(receipt.items);
     }
   } else {
     // A first ticket is the whole order, not an amendment. No headings: there
     // is nothing to distinguish it from, and this is the paper the pass has
     // always been handed.
-    addDishes(receipt.items);
+    await addDishes(receipt.items);
   }
 
   parts.addAll([
@@ -1214,15 +1518,34 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
           ? order.customerName!
           : 'Quick Sale');
 
-  parts.addAll([
-    _alignCenter,
-    _boldOn,
-    _bytes('$destination\n'),
-    _boldOff,
-  ]);
+  if (needsUnicodeRaster(destination)) {
+    final raster = await rasterizeTextLineToEscPos(
+      destination,
+      paperSize: receipt.paperSize,
+      bold: true,
+      center: true,
+    );
+    if (raster.isNotEmpty) {
+      parts.add(raster);
+    } else {
+      parts.addAll([_alignCenter, _boldOn, _bytes('$destination\n'), _boldOff]);
+    }
+  } else {
+    parts.addAll([
+      _alignCenter,
+      _boldOn,
+      _bytes('$destination\n'),
+      _boldOff,
+    ]);
+  }
 
   if (order.terminalName != null && order.terminalName!.isNotEmpty) {
-    parts.add(_bytes('${order.terminalName}\n'));
+    await _appendTextOrRasterLine(
+      parts,
+      order.terminalName!,
+      paperSize: receipt.paperSize,
+      center: true,
+    );
   }
 
   parts.addAll([
@@ -1245,7 +1568,7 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   int totalQty = 0;
   for (final item in voidItems) {
     totalQty += item.quantity;
-    _appendKitchenDishLines(
+    await _appendKitchenDishLinesAsync(
       parts,
       item,
       width: width,
@@ -1414,6 +1737,55 @@ Uint8List encodeThermalReceiptLines(
   ThermalLineAlign? currentAlign;
 
   for (final line in lines) {
+    if (currentAlign != line.align) {
+      parts.add(
+          line.align == ThermalLineAlign.center ? _alignCenter : _alignLeft);
+      currentAlign = line.align;
+    }
+    if (line.bold) parts.add(_boldOn);
+    if (line.doubleSize) parts.add(headingSize);
+    parts.add(_bytes('${line.text}\n'));
+    if (line.doubleSize) parts.add(_sizeNormal);
+    if (line.bold) parts.add(_boldOff);
+  }
+
+  parts.addAll([_feed, _cut]);
+  return _concat(parts);
+}
+
+/// Async variant of [encodeThermalReceiptLines] that rasterizes Tamil or other
+/// non-ASCII lines (mixed English + Tamil included) into 1-bit `GS v 0` bitmaps
+/// while leaving pure ASCII lines byte-for-byte identical.
+Future<Uint8List> encodeThermalReceiptLinesAsync(
+  List<ThermalReceiptLine> lines, {
+  Uint8List? prebuiltLogoEscPos,
+  String paperSize = PaperSize.mm80,
+}) async {
+  final headingSize = _headingSizeFor(paperSize);
+  final parts = <Uint8List>[
+    _init,
+    _setLeftMarginZero,
+    if (paperSize == PaperSize.mm58) _fontB,
+  ];
+  if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) {
+    parts.addAll([_alignCenter, prebuiltLogoEscPos]);
+  }
+  ThermalLineAlign? currentAlign;
+
+  for (final line in lines) {
+    if (needsUnicodeRaster(line.text)) {
+      final raster = await rasterizeTextLineToEscPos(
+        line.text,
+        paperSize: paperSize,
+        bold: line.bold,
+        doubleSize: line.doubleSize,
+        center: line.align == ThermalLineAlign.center,
+      );
+      if (raster.isNotEmpty) {
+        parts.add(raster);
+        continue;
+      }
+    }
     if (currentAlign != line.align) {
       parts.add(
           line.align == ThermalLineAlign.center ? _alignCenter : _alignLeft);
@@ -2424,6 +2796,40 @@ Uint8List buildProductReport({
   );
 }
 
+/// Async variant of [buildProductReport] that rasterizes Tamil / mixed names.
+Future<Uint8List> buildProductReportAsync({
+  required String businessName,
+  String? address,
+  String? addrLine1,
+  String? addrLine2,
+  String? phoneNumber,
+  required String targetDate,
+  required List<Map<String, dynamic>> categories,
+  required Map<String, dynamic> summary,
+  String paperSize = PaperSize.mm80,
+  String? printedAt,
+  Uint8List? prebuiltLogoEscPos,
+  bool showProductWithModifier = false,
+}) {
+  return encodeThermalReceiptLinesAsync(
+    buildProductReportLines(
+      businessName: businessName,
+      address: address,
+      addrLine1: addrLine1,
+      addrLine2: addrLine2,
+      phoneNumber: phoneNumber,
+      targetDate: targetDate,
+      categories: categories,
+      summary: summary,
+      paperSize: paperSize,
+      printedAt: printedAt,
+      showProductWithModifier: showProductWithModifier,
+    ),
+    prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
+  );
+}
+
 /// Builds formatted lines for Category Report grouped by category, including
 /// product variations, modifier details & prices, and combined product amounts
 /// (base price + applicable modifier prices), with accurate category subtotals
@@ -2731,6 +3137,38 @@ Uint8List buildCategoryReport({
   Uint8List? prebuiltLogoEscPos,
 }) {
   return encodeThermalReceiptLines(
+    buildCategoryReportLines(
+      businessName: businessName,
+      address: address,
+      addrLine1: addrLine1,
+      addrLine2: addrLine2,
+      phoneNumber: phoneNumber,
+      targetDate: targetDate,
+      categories: categories,
+      summary: summary,
+      paperSize: paperSize,
+      printedAt: printedAt,
+    ),
+    prebuiltLogoEscPos: prebuiltLogoEscPos,
+    paperSize: paperSize,
+  );
+}
+
+/// Async variant of [buildCategoryReport] that rasterizes Tamil / mixed names.
+Future<Uint8List> buildCategoryReportAsync({
+  required String businessName,
+  String? address,
+  String? addrLine1,
+  String? addrLine2,
+  String? phoneNumber,
+  required String targetDate,
+  required List<Map<String, dynamic>> categories,
+  required Map<String, dynamic> summary,
+  String paperSize = PaperSize.mm80,
+  String? printedAt,
+  Uint8List? prebuiltLogoEscPos,
+}) {
+  return encodeThermalReceiptLinesAsync(
     buildCategoryReportLines(
       businessName: businessName,
       address: address,

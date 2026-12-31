@@ -950,7 +950,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -961,7 +961,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -973,7 +973,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -985,13 +985,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 14,
                     color: AppConstants.posTextDark,
                     fontWeight: FontWeight.w600,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: InputDecoration(
                     hintText: hintText,
                     hintStyle: GoogleFonts.inter(
                       fontSize: 14,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     filled: true,
                     fillColor: const Color(0xFFF9FAFB),
                     contentPadding: const EdgeInsets.symmetric(
@@ -1022,7 +1022,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton(
@@ -1064,7 +1064,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
               ),
             ],
@@ -1117,14 +1117,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontWeight: FontWeight.w700,
             fontSize: 16,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Are you sure you want to delete floor "${floor.name}"? All tables under this floor will also be deleted.',
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -1147,7 +1147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppConstants.posRed),
-            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -1205,14 +1205,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontWeight: FontWeight.w700,
             fontSize: 16,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Are you sure you want to delete table "${table.tableName}"?',
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -1232,7 +1232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppConstants.posRed),
-            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -1278,11 +1278,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Text(
                           '${table.tableName} — Smart Ordering QR',
-                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           'Floor: ${_selectedFloor?.name ?? "Floor"} · Unique ID: #${table.id}',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1337,7 +1337,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
                       height: 1.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1367,7 +1367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         }
                       },
                       icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.white),
-                      label: Text('Export Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                      label: Text('Export Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0F766E),
                         elevation: 0,
@@ -1433,7 +1433,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : const Icon(Icons.print_rounded, size: 16, color: Colors.white),
                       label: Text(
                         isPrinting ? 'Printing…' : 'Print QR',
-                        style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                        style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppConstants.posGreen,
@@ -2566,11 +2566,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       subtitle,
-                      style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+                      style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -2609,7 +2609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: isDirty ? AppConstants.posOrange : AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 )
               : _feedbackMessage(feedback),
         ),
@@ -2631,7 +2631,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                 )
-              : Text(label, style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              : Text(label, style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ),
       ],
     );
@@ -2650,7 +2650,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Expanded(
           child: Text(
             feedback.message,
-            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
+            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: color).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -2785,7 +2785,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: _lastSyncedSettingsAt != null
                       ? AppConstants.posGreenDark
                       : AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -2800,7 +2800,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   )
                 : _feedbackMessage(_syncSettingsFeedback!),
           ),
@@ -2833,7 +2833,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -2888,7 +2888,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   fontWeight: FontWeight.w600,
                   color: fg.withValues(alpha: 0.7),
                   letterSpacing: 0.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Text(
                 value,
@@ -2896,7 +2896,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: fg,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -2933,7 +2933,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -2941,7 +2941,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -2981,7 +2981,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 13,
                                 fontWeight: _draftShowProductImages ? FontWeight.w700 : FontWeight.w600,
                                 color: _draftShowProductImages ? Colors.white : AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -3023,7 +3023,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 13,
                                 fontWeight: !_draftShowProductImages ? FontWeight.w700 : FontWeight.w600,
                                 color: !_draftShowProductImages ? Colors.white : AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -3050,7 +3050,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -3064,7 +3064,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                           },
                           icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                          label: Text('Open Folder in Explorer', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                          label: Text('Open Folder in Explorer', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppConstants.posTextDark,
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -3086,7 +3086,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -3094,7 +3094,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 12),
                 if (_taxAllowed) ...[
@@ -3128,7 +3128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -3138,7 +3138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ],
                               ),
@@ -3159,7 +3159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -3204,7 +3204,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 13,
                                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                 color: isSelected ? Colors.white : AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -3223,7 +3223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -3231,7 +3231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -3279,7 +3279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   fontSize: 13,
                                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                   color: isSelected ? Colors.white : AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -3297,7 +3297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -3305,7 +3305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -3353,7 +3353,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   fontSize: 13,
                                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                   color: isSelected ? Colors.white : AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -3371,7 +3371,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -3379,7 +3379,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -3417,7 +3417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -3425,7 +3425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 12),
                 if (_taxAllowed) ...[
@@ -3459,7 +3459,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -3469,7 +3469,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ],
                               ),
@@ -3490,7 +3490,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -3517,7 +3517,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           color: _draftKdsSyncWindowMinutes == entry.$1
                               ? Colors.white
                               : AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         onSelected: (_) => setState(() {
                           _draftKdsSyncWindowMinutes = entry.$1;
                           _gridFeedback = null;
@@ -3538,14 +3538,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   subtitle: Text(
                     'Default: ON. Applies to Dine-In orders only — completing order payment automatically closes associated kitchen tickets in the background (both online and offline). Quick Sale is unaffected.',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   value: _draftDirectCloseTicket,
                   onChanged: (val) => setState(() {
@@ -3610,7 +3610,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                 color: isSelected ? Colors.white : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -3638,7 +3638,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -3646,7 +3646,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 16),
                 LayoutBuilder(
@@ -3756,7 +3756,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: isSelected ? AppConstants.posGreen : AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 if (isSelected)
@@ -3774,7 +3774,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: 12,
                 color: AppConstants.posTextMedium,
                 height: 1.4,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -3869,7 +3869,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 10),
                 _buildReceiptToggleTile(
@@ -3924,7 +3924,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextMedium,
                             letterSpacing: 0.4,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 6),
                         if (_draftReceiptShowUserName)
@@ -3937,7 +3937,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                         if (_draftReceiptShowCustomerName) ...[
                           if (_draftReceiptShowUserName)
@@ -3949,7 +3949,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontSize: 11.5,
                               color: AppConstants.posTextDark,
                               height: 1.4,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                         ],
                       ],
@@ -4006,7 +4006,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -4014,7 +4014,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -4138,7 +4138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextMedium,
                             letterSpacing: 0.4,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -4148,7 +4148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -4159,7 +4159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.5,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                         ),
                         if (_draftBarcodeLabelShowPrice) ...[
                           const SizedBox(height: 6),
@@ -4170,7 +4170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ],
@@ -4212,7 +4212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ElevatedButton.icon(
             onPressed: _exportTablesQrPdf,
             icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.white),
-            label: Text('Export Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+            label: Text('Export Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0F766E),
               elevation: 0,
@@ -4224,7 +4224,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ElevatedButton.icon(
             onPressed: _openAddFloorDialog,
             icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
-            label: Text('Create Floor', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+            label: Text('Create Floor', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppConstants.posGreen,
               elevation: 0,
@@ -4242,7 +4242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       'No floors created yet. Click "Create Floor" above to add your first floor.',
-                      style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                      style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 )
@@ -4254,7 +4254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Text(
                           'Floors:',
-                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -4287,7 +4287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             fontSize: 13,
                                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                             color: isSelected ? Colors.white : AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         const SizedBox(width: 6),
                                         if (isSelected)
@@ -4323,13 +4323,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(
                             child: Text(
                               'Tables in "${_selectedFloor!.name}":',
-                              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                           ElevatedButton.icon(
                             onPressed: _openAddTableDialog,
                             icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                            label: Text('Create Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
+                            label: Text('Create Table', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppConstants.posGreen,
                               elevation: 0,
@@ -4357,7 +4357,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         const SizedBox(height: 8),
                                         Text(
                                           'No tables created for "${_selectedFloor!.name}" yet.',
-                                          style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontSize: 13),
+                                          style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ],
                                     ),
@@ -4421,7 +4421,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : table.tableName,
                       child: Text(
                         table.tableName,
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14, color: AppConstants.posTextDark),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -4482,14 +4482,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         table.status,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '#${table.id}',
-                    style: GoogleFonts.robotoMono(fontSize: 10, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.robotoMono(fontSize: 10, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -4621,7 +4621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF334155),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -4637,7 +4637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0284C7),
@@ -4667,7 +4667,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -4700,7 +4700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w500,
                       color: const Color(0xFF166534),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -4718,7 +4718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -4749,7 +4749,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: isSelected ? Colors.white : AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ),
@@ -4783,7 +4783,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         child: Text(
           'No floors available. Create a floor in the Floor & Table Management card first.',
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -4810,12 +4810,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 6),
             Text(
               'Click "Update Floor Plan" above to fetch tables configured in the Admin Panel.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -4904,7 +4904,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const Spacer(),
                 const Icon(
@@ -4915,7 +4915,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: 4),
                 Text(
                   'Fixed Canvas: Scroll vertically and horizontally to view full floor plan',
-                  style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                  style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -5004,7 +5004,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -5043,14 +5043,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             Text(
                               'Register with Password',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _draftRegisterWithPassword
                                   ? 'Enabled: Customer registration requires Name, Phone Number, and Password. Login requires Phone & Password.'
                                   : 'Disabled: Customer registration requires Name & Phone Number only. Login requires Phone Number.',
-                              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+                              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5082,14 +5082,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             Text(
                               'Show Print QR Icon in Cart',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _draftShowPrintQrInCart
                                   ? 'Enabled: Display the Print QR icon in Dine-In and Quick Sale Cart headers.'
                                   : 'Disabled: Hide the Print QR icon from Dine-In and Quick Sale Cart headers.',
-                              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+                              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5108,14 +5108,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 18),
                 Text(
                   'Smart Ordering App Web Base URL',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: TextFormField(
                     controller: _smartOrderingUrlCtrl,
-                    style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     onChanged: (_) => setState(() => _smartOrderingFeedback = null),
                     decoration: InputDecoration(
                       hintText: 'e.g. https://smart-ordering.iqpos.in',
@@ -5196,7 +5196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posGreenDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -5234,7 +5234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -5244,7 +5244,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ],
                               ),
@@ -5265,7 +5265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -5287,15 +5287,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: TextFormField(
                     controller: _taxCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     // Keeps the Save button's enabled state in step with typing.
                     onChanged: (_) => setState(() => _taxFeedback = null),
                     decoration: InputDecoration(
                       labelText: 'Custom rate',
-                      labelStyle: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
-                      floatingLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posGreenDark),
+                      labelStyle: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                      floatingLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posGreenDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       suffixText: '%',
-                      suffixStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                      suffixStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       filled: true,
                       fillColor: const Color(0xFFF9FAFB),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -5354,7 +5354,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontSize: 13,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected ? Colors.white : AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -5467,7 +5467,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Text(
                               _draftEnableSendEmail
@@ -5476,7 +5476,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5504,7 +5504,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           ConstrainedBox(
@@ -5520,12 +5520,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
                 hintText: 'e.g. manager@restaurant.com',
-                hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF9CA3AF)),
+                hintStyle: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF9CA3AF)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF6B7280), size: 20),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 border: OutlineInputBorder(
@@ -5546,7 +5546,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           Text(
             'This email address is the destination for the reports generated and sent from the POS.',
-            style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+            style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -5745,7 +5745,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: selected ? Colors.white : AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -5871,7 +5871,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -5882,7 +5882,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontSize: 12,
                                 color: AppConstants.posTextMedium,
                                 height: 1.4,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5933,7 +5933,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     const Spacer(),
                                     Container(
@@ -5954,7 +5954,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posGreenDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ],
@@ -5965,7 +5965,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 14),
                                 Wrap(
@@ -6058,7 +6058,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                     fontWeight: FontWeight.w700,
                                                     color: AppConstants
                                                         .posTextDark,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                                 Row(
                                                   mainAxisSize:
@@ -6100,7 +6100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                               FontWeight.w700,
                                                           color: AppConstants
                                                               .posTextDark,
-                                                        ),
+                                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                         inputFormatters: [
                                                           FilteringTextInputFormatter
                                                               .digitsOnly,
@@ -6133,7 +6133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                             color: const Color(
                                                               0xFF64748B,
                                                             ),
-                                                          ),
+                                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                           filled: true,
                                                           fillColor: const Color(
                                                             0xFFF8FAFC,
@@ -6215,7 +6215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                     color: const Color(
                                                       0xFF64748B,
                                                     ),
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                               ],
                                             ),
@@ -6296,7 +6296,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   Text(
                                     _draftRoundOffEnabled
@@ -6305,7 +6305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ],
                               ),
@@ -6334,7 +6334,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -6436,7 +6436,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF1D4ED8),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -6511,7 +6511,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '200 pts = ₹${(2.0 * effectiveRate).toStringAsFixed(2)}',
@@ -6519,7 +6519,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '500 pts = ₹${(5.0 * effectiveRate).toStringAsFixed(2)}',
@@ -6527,7 +6527,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '1,000 pts = ₹${(10.0 * effectiveRate).toStringAsFixed(2)}',
@@ -6535,7 +6535,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -6571,7 +6571,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -6589,7 +6589,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: InputDecoration(
             prefixText: prefixText,
             suffixText: suffixText,
@@ -6597,12 +6597,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             suffixStyle: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             filled: true,
@@ -6624,7 +6624,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: GoogleFonts.inter(
             fontSize: 11,
             color: AppConstants.posTextLight,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -6700,7 +6700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: isUp
                           ? const Color(0xFF1D4ED8)
                           : const Color(0xFF92400E),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 if (isSelected)
@@ -6718,7 +6718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 2),
             Text(
@@ -6726,7 +6726,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: GoogleFonts.inter(
                 fontSize: 11,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -6765,7 +6765,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -6775,7 +6775,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   SizedBox(
                     width: 75,
@@ -6788,7 +6788,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       onChanged: (val) {
                         setState(() {
                           _testCalcAmount = double.tryParse(val) ?? 0.0;
@@ -6862,7 +6862,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
             color:
                 isBold ? AppConstants.posTextDark : AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         Text(
           value,
@@ -6870,7 +6870,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontSize: isBold ? 15 : 13,
             fontWeight: isBold ? FontWeight.w800 : FontWeight.w700,
             color: textColor ?? AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );

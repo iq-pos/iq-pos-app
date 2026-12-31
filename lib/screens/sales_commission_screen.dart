@@ -228,14 +228,14 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: SalesCommissionColors.textPrimary,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Text(
                 'Track staff commission performance and review payouts.',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: SalesCommissionColors.textMuted,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -253,7 +253,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppConstants.posGreenDark,
@@ -301,13 +301,13 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
         style: GoogleFonts.inter(
           fontSize: 13,
           color: SalesCommissionColors.textPrimary,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         decoration: InputDecoration(
           hintText: 'Search staff by name or role...',
           hintStyle: GoogleFonts.inter(
             fontSize: 12.5,
             color: SalesCommissionColors.textMuted,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           prefixIcon: const Icon(
             Icons.search_rounded,
             size: 18,
@@ -487,14 +487,14 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: SalesCommissionColors.textPrimary,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Individual staff contribution ($periodLabel).',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: SalesCommissionColors.textMuted,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -573,14 +573,14 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: SalesCommissionColors.textPrimary,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           'Click View Details on any staff row to inspect order breakdowns ($periodLabel).',
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             color: SalesCommissionColors.textMuted,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -621,7 +621,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: SalesCommissionColors.textMuted,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -660,7 +660,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
       fontSize: 12.5,
       fontWeight: FontWeight.w700,
       color: SalesCommissionColors.textPrimary,
-    );
+    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']);
 
     return Container(
       color: AppConstants.posGreenLight,
@@ -725,7 +725,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                       color: AppConstants.posGreenDark,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 11),
@@ -741,7 +741,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: SalesCommissionColors.textPrimary,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -751,7 +751,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           color: SalesCommissionColors.textMuted,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -774,7 +774,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: SalesCommissionColors.textPrimary,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -787,7 +787,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: SalesCommissionColors.textPrimary,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -795,7 +795,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: SalesCommissionColors.textMuted,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -808,7 +808,7 @@ class _SalesCommissionScreenState extends State<SalesCommissionScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posGreenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           SizedBox(
@@ -881,7 +881,7 @@ class _DashboardKpiCard extends StatelessWidget {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: SalesCommissionColors.textPrimary,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -899,7 +899,7 @@ class _DashboardKpiCard extends StatelessWidget {
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(height: 3),
@@ -910,7 +910,7 @@ class _DashboardKpiCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   color: SalesCommissionColors.textMuted,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),

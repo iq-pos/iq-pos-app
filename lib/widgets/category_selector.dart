@@ -135,7 +135,7 @@ class _MenuRow extends StatelessWidget {
                 fontSize: 13.5,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? AppConstants.posGreenDark : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           if (count != null)
@@ -151,7 +151,7 @@ class _MenuRow extends StatelessWidget {
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           if (isActive) ...[
@@ -388,7 +388,7 @@ class _CategoryCardsRowState extends State<CategoryCardsRow> {
                       height: 1.25,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   if (count != null) ...[
                     const SizedBox(height: 2),
@@ -403,7 +403,7 @@ class _CategoryCardsRowState extends State<CategoryCardsRow> {
                         color: isSelected
                             ? AppConstants.posGreenDark
                             : AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ],

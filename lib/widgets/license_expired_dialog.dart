@@ -171,7 +171,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
               fontWeight: FontWeight.w800,
               color: Colors.white,
               letterSpacing: -0.3,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           if (widget.businessName != null &&
               widget.businessName!.isNotEmpty) ...[
@@ -182,7 +182,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: Colors.white.withValues(alpha: 0.85),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ],
@@ -207,7 +207,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
             fontSize: 13.5,
             height: 1.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 18),
         _detailPanel(),
@@ -244,7 +244,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
             fontSize: 13.5,
             height: 1.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 18),
         _detailPanel(),
@@ -271,7 +271,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
                     height: 1.45,
                     fontWeight: FontWeight.w500,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -330,7 +330,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const Spacer(),
         Text(
@@ -342,7 +342,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
                 ? AppConstants.posTextDark
                 : AppConstants.posTextDark,
             letterSpacing: emphasise ? 0.4 : 0,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -387,7 +387,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -408,7 +408,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
         ),
         child: Text(
           label,
-          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -435,7 +435,7 @@ class _LicenseExpiredDialogState extends State<LicenseExpiredDialog> {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posRed,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

@@ -267,7 +267,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
         SnackBar(
           content: Text(
             'Shift closed and reconciled successfully. Z-Report printed.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posGreen,
         ),
@@ -331,7 +331,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -339,7 +339,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -415,7 +415,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                               height: 1.4,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF92400E),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -431,7 +431,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
               icon: const Icon(Icons.check_rounded, size: 18),
               label: Text(
                 'OK, Understood',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -493,7 +493,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     Container(
@@ -509,7 +509,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: accent,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -521,7 +521,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: accent,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 if (hasOrders) ...[
                   const SizedBox(height: 6),
@@ -556,7 +556,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: textColor,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -712,11 +712,11 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       fontWeight: FontWeight.w800,
                       fontSize: 17,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   content: Text(
                     'No cash shift is currently active to close.',
-                    style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 13.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   actions: [
                     TextButton(
@@ -846,13 +846,13 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   'Shift #${activeShift.shiftNumber} • Opened by ${activeShift.openedByUsername}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -860,7 +860,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
           OutlinedButton.icon(
             onPressed: _kickDrawer,
             icon: const Icon(Icons.lock_open_rounded, size: 16),
-            label: Text('Open Drawer', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            label: Text('Open Drawer', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppConstants.posTextDark,
               side: const BorderSide(color: AppConstants.posBorderMedium),
@@ -881,7 +881,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                 color: AppConstants.posTextMedium,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -940,11 +940,11 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Collected amount by payment type',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium),
+                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -981,7 +981,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     Text(
@@ -991,7 +991,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontWeight: FontWeight.w900,
                         color: AppConstants.posGreenDark,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1007,7 +1007,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFFDC2626),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1018,7 +1018,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFFDC2626),
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1086,7 +1086,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 if (entry.orderCount > 0)
                   Text(
@@ -1094,7 +1094,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
               ],
             ),
@@ -1107,7 +1107,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1166,7 +1166,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -1174,7 +1174,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -1198,14 +1198,14 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posGreenDark,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: _buildInputDecoration(
                         prefixText: '₹ ',
                         prefixStyle: GoogleFonts.inter(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         suffixIcon: _manualTotalController.text.isNotEmpty
                             ? IconButton(
                                 key: const ValueKey('manual_actual_cash_clear'),
@@ -1223,7 +1223,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         borderRadius: 12,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       ),
@@ -1269,14 +1269,14 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,
                                           color: AppConstants.posGreenDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       Text(
                                         'Tap to open numeric keypad',
                                         style: GoogleFonts.inter(
                                           fontSize: 11.5,
                                           color: AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -1312,7 +1312,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 TextButton(
                                   key: const ValueKey('close_sale_flat_keypad_clear'),
@@ -1328,7 +1328,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                                     style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -1382,13 +1382,13 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       _useDenominations
                           ? 'Direct number entry or – / + steppers per note/coin'
                           : 'Enter flat cash amount directly',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium),
+                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1422,7 +1422,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posGreenDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1433,7 +1433,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontWeight: FontWeight.w900,
                     color: AppConstants.posGreenDark,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1521,7 +1521,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
         // Closing Notes & Handover Remarks
         Text(
           'Closing Notes & Handover Remarks',
-          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -1532,12 +1532,12 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             fontSize: 13,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: _buildInputDecoration(
             hintText: discrepancy.abs() > 0.01
                 ? 'Mandatory: Explain reason for ₹${discrepancy.abs().toStringAsFixed(2)} difference...'
                 : 'Default: Normal Close Sale (leave blank to auto-set, or enter custom remarks)',
-            hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 11.5),
+            hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 11.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             borderRadius: 10,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),
@@ -1554,7 +1554,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             ),
             child: Text(
               _error!,
-              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFDC2626), fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFDC2626), fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1588,11 +1588,11 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Text(
                     'Live expected vs actual tally',
-                    style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1624,7 +1624,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                 icon: Icon(_useDenominations ? Icons.edit_note_rounded : Icons.calculate_rounded, size: 16),
                 label: Text(
                   _useDenominations ? 'Enter Flat Amount' : 'Use Denominations',
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1655,7 +1655,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                   : const Icon(Icons.check_circle_rounded, size: 20),
               label: Text(
                 'Close Sale',
-                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800),
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppConstants.posGreen,
@@ -1686,7 +1686,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
               fontSize: bold ? 13 : 12,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               color: bold ? AppConstants.posTextDark : AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         Text(
@@ -1696,7 +1696,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
             color: valueColor ?? AppConstants.posTextDark,
             fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1724,13 +1724,13 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
+                Text(label, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1743,7 +1743,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
               fontWeight: FontWeight.w900,
               color: textColor,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1796,7 +1796,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
+                Text(title, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 const SizedBox(height: 2),
                 Text(
                   label,
@@ -1805,7 +1805,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontWeight: FontWeight.w900,
                     color: fg,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1912,7 +1912,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1927,7 +1927,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       fontWeight: FontWeight.w800,
                       color: cnt > 0 ? AppConstants.posGreenDark : AppConstants.posTextMedium,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -1964,7 +1964,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _buildInputDecoration(
                       hintText: '0',
                       borderRadius: 7,
@@ -1974,7 +1974,7 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
                         height: 1.15,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),

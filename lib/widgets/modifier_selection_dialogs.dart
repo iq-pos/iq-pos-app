@@ -146,7 +146,7 @@ class _ModifierSetSection extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               Container(
@@ -169,7 +169,7 @@ class _ModifierSetSection extends StatelessWidget {
                             ? const Color(0xFF15803D)
                             : const Color(0xFFB45309))
                         : const Color(0xFF1D4ED8),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -182,7 +182,7 @@ class _ModifierSetSection extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posRed,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
           const SizedBox(height: 8),
@@ -233,7 +233,7 @@ class _ModifierSetSection extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           Text(
                             mod.price > 0
@@ -243,7 +243,7 @@ class _ModifierSetSection extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -277,7 +277,7 @@ class _ModifierSetSection extends StatelessWidget {
                             color: qty > 0
                                 ? const Color(0xFF7C3AED)
                                 : AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       _StepperBtn(
@@ -462,14 +462,14 @@ class ProductModifierSelectionDialog {
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Base price: ${formatCurrency(product.price)}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -520,7 +520,7 @@ class ProductModifierSelectionDialog {
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const Spacer(),
                       Text(
@@ -529,7 +529,7 @@ class ProductModifierSelectionDialog {
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreen,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -541,7 +541,7 @@ class ProductModifierSelectionDialog {
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -562,7 +562,7 @@ class ProductModifierSelectionDialog {
                 icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
                 label: Text(
                   'Add to Cart',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -705,7 +705,7 @@ class ComboModifierSelectionDialog {
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         anyModifiersExist
@@ -714,7 +714,7 @@ class ComboModifierSelectionDialog {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -737,7 +737,7 @@ class ComboModifierSelectionDialog {
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           )
                         : SingleChildScrollView(
@@ -776,7 +776,7 @@ class ComboModifierSelectionDialog {
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.w800,
                                                 color: AppConstants.posTextDark,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                           if (sets.isEmpty)
@@ -786,7 +786,7 @@ class ComboModifierSelectionDialog {
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: const Color(0xFF16A34A),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                         ],
                                       ),
@@ -841,7 +841,7 @@ class ComboModifierSelectionDialog {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF92400E),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const Spacer(),
                         _StepperBtn(
@@ -858,7 +858,7 @@ class ComboModifierSelectionDialog {
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
                               color: const Color(0xFF92400E),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         _StepperBtn(
@@ -882,7 +882,7 @@ class ComboModifierSelectionDialog {
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           if (current.totalExtras > 0)
                             Text(
@@ -890,7 +890,7 @@ class ComboModifierSelectionDialog {
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                         ],
                       ),
@@ -901,7 +901,7 @@ class ComboModifierSelectionDialog {
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreen,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -913,7 +913,7 @@ class ComboModifierSelectionDialog {
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -934,7 +934,7 @@ class ComboModifierSelectionDialog {
                 icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
                 label: Text(
                   'Add to Cart',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -991,7 +991,7 @@ class CartCustomizationLinesView extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFFD97706),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           );
@@ -1009,7 +1009,7 @@ class CartCustomizationLinesView extends StatelessWidget {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             );
@@ -1026,7 +1026,7 @@ class CartCustomizationLinesView extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFFD97706),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           );
@@ -1047,7 +1047,7 @@ class CartCustomizationLinesView extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: Colors.black,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         );
@@ -1074,7 +1074,7 @@ class CartCustomizationLinesView extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: Colors.black,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         );

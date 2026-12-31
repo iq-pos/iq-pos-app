@@ -151,7 +151,7 @@ class _ServingCalendarPopupState extends State<ServingCalendarPopup> {
                       color: _currentYmd != null
                           ? AppConstants.posGreenDark
                           : AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 if (_currentYmd != null)
@@ -174,7 +174,7 @@ class _ServingCalendarPopupState extends State<ServingCalendarPopup> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -198,7 +198,7 @@ class _ServingCalendarPopupState extends State<ServingCalendarPopup> {
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -223,7 +223,7 @@ class _ServingCalendarPopupState extends State<ServingCalendarPopup> {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -368,7 +368,7 @@ class _ServingCalendarPopupState extends State<ServingCalendarPopup> {
                 fontWeight:
                     selected || isToday ? FontWeight.w800 : FontWeight.w600,
                 color: fg,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -501,7 +501,7 @@ class _ServingClockPopupState extends State<ServingClockPopup> {
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const Spacer(),
@@ -533,7 +533,7 @@ class _ServingClockPopupState extends State<ServingClockPopup> {
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 6),
           GridView.count(
@@ -566,7 +566,7 @@ class _ServingClockPopupState extends State<ServingClockPopup> {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const Spacer(),
               _SmallStepperBtn(
@@ -822,7 +822,7 @@ class _ServingDaysPopupState extends State<ServingDaysPopup> {
                                     color: checked
                                         ? AppConstants.posGreenDark
                                         : AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               Container(
@@ -844,7 +844,7 @@ class _ServingDaysPopupState extends State<ServingDaysPopup> {
                                     color: checked
                                         ? Colors.white
                                         : AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -872,7 +872,7 @@ class _ServingDaysPopupState extends State<ServingDaysPopup> {
                     color: _selectedDays.isEmpty
                         ? AppConstants.posTextMedium
                         : AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -961,7 +961,7 @@ class _PopupCardShell extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posGreen,
                             letterSpacing: 0.8,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           title,
@@ -971,7 +971,7 @@ class _PopupCardShell extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1060,7 +1060,7 @@ class _AmPmPill extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w800,
               color: selected ? Colors.white : AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),
@@ -1102,7 +1102,7 @@ class _TimeTileButton extends StatelessWidget {
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
               color: selected ? Colors.white : AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),
@@ -1131,7 +1131,7 @@ class _SmallStepperBtn extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
+        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1166,7 +1166,7 @@ class _PresetChipButton extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: fg,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,

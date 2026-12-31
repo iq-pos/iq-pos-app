@@ -210,7 +210,7 @@ class BarcodeLabelPrintService {
     var stickersSent = 0;
     for (var i = 0; i < batches.length; i++) {
       final batch = batches[i];
-      final bytes = buildBarcodeStickersTsplBuffer(
+      final bytes = await buildBarcodeStickersTsplBufferAsync(
         batch,
         widthMm: size.widthMm,
         heightMm: size.heightMm,

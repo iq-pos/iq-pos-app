@@ -352,17 +352,17 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
         filled: true,
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF9CA3AF)),
+        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF9CA3AF)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         labelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: _textSecondary,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         floatingLabelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: _accentViolet,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: OutlineInputBorder(
@@ -385,12 +385,12 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF374151),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         secondaryLabelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF5B21B6),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         checkmarkColor: const Color(0xFF6D28D9),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -410,7 +410,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
           textStyle: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -423,7 +423,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
           textStyle: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -440,7 +440,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
           textStyle: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -528,7 +528,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: _textPrimary,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 1),
                       Text(
@@ -538,7 +538,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           color: _textSecondary,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -585,7 +585,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                             fontSize: 12,
                             color: Colors.red.shade700,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -609,7 +609,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: _textSecondary,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -634,7 +634,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                         color: active
                             ? const Color(0xFF5B21B6)
                             : const Color(0xFF374151),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       onSelected: (sel) {
                         final nextIds = List<int>.from(widget.selectedAttrIds);
                         final nextOpts = {
@@ -668,7 +668,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF5B21B6),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     onPressed: _busyAction
                         ? null
                         : () =>
@@ -687,7 +687,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF5B21B6),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     onPressed: _busyAction
                         ? null
                         : () =>
@@ -712,7 +712,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: _textPrimary,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         decoration: const InputDecoration(
                           isDense: true,
                           filled: true,
@@ -729,7 +729,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: _textPrimary,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         decoration: const InputDecoration(
                           isDense: true,
                           filled: true,
@@ -796,7 +796,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: _textPrimary,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -817,7 +817,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                                     color: picked.isNotEmpty
                                         ? const Color(0xFF5B21B6)
                                         : _textSecondary,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -842,7 +842,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: isSel ? Colors.white : _textPrimary,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   checkmarkColor: Colors.white,
                                   onSelected: (sel) {
                                     final nextOpts = {
@@ -869,7 +869,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: _textPrimary,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   decoration: const InputDecoration(
                                     isDense: true,
                                     filled: true,
@@ -987,7 +987,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _textPrimary,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     if (v.isDefault)
                       Container(
@@ -1005,7 +1005,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF5B21B6),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                   ],
@@ -1038,7 +1038,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                       color: isActive
                           ? AppConstants.posGreenDark
                           : _textSecondary,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     items: const [
                       DropdownMenuItem(value: 'Active', child: Text('Active')),
                       DropdownMenuItem(
@@ -1085,7 +1085,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                 child: TextFormField(
                   key: ValueKey('v_sku_${v.variationKey}_${v.sku}'),
                   initialValue: v.sku,
-                  style: GoogleFonts.inter(fontSize: 12.5, color: _textPrimary),
+                  style: GoogleFonts.inter(fontSize: 12.5, color: _textPrimary).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: const InputDecoration(
                     isDense: true,
                     labelText: 'SKU *',
@@ -1100,7 +1100,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                 child: TextFormField(
                   key: ValueKey('v_bc_${v.variationKey}_${v.barcode ?? ''}'),
                   initialValue: v.barcode ?? '',
-                  style: GoogleFonts.inter(fontSize: 12.5, color: _textPrimary),
+                  style: GoogleFonts.inter(fontSize: 12.5, color: _textPrimary).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: const InputDecoration(
                     isDense: true,
                     labelText: 'Barcode',
@@ -1139,7 +1139,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: _textPrimary,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: const InputDecoration(
                     isDense: true,
                     labelText: 'Price *',
@@ -1182,7 +1182,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: _textPrimary,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 14),
               if (v.trackStock)
@@ -1196,7 +1196,7 @@ class _InventoryVariationSectionState extends State<InventoryVariationSection> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: _textPrimary,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: const InputDecoration(
                       isDense: true,
                       labelText: 'Qty',

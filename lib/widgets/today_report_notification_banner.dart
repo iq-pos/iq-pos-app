@@ -41,7 +41,7 @@ class TodayReportNotificationBanner extends StatelessWidget {
         SnackBar(
           content: Text(
             'Generated PDF file could not be found in local storage.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posRed,
           behavior: SnackBarBehavior.floating,
@@ -117,7 +117,7 @@ class TodayReportNotificationBanner extends StatelessWidget {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '$rangeLabel  •  ${report.pdfFileName}',
@@ -127,7 +127,7 @@ class TodayReportNotificationBanner extends StatelessWidget {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFFA7F3D0),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -146,7 +146,7 @@ class TodayReportNotificationBanner extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),

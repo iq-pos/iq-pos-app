@@ -39,7 +39,7 @@ class PlaceholderScreen extends StatelessWidget {
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 10),
             Text(
@@ -47,7 +47,7 @@ class PlaceholderScreen extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),

@@ -80,7 +80,7 @@ class _ImageUploadFieldState extends State<ImageUploadField> {
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 8),
         Container(
@@ -107,14 +107,14 @@ class _ImageUploadFieldState extends State<ImageUploadField> {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       _isUploading
                           ? 'Uploading…'
                           : 'PNG, JPG, WEBP or GIF · up to 5 MB',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -130,7 +130,7 @@ class _ImageUploadFieldState extends State<ImageUploadField> {
                               : const Icon(Icons.upload_file_rounded, size: 17),
                           label: Text(
                             hasImage ? 'Replace Image' : 'Choose Image',
-                            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppConstants.posGreen,
@@ -148,7 +148,7 @@ class _ImageUploadFieldState extends State<ImageUploadField> {
                             icon: const Icon(Icons.delete_outline_rounded, size: 17),
                             label: Text(
                               'Remove',
-                              style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700),
+                              style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: TextButton.styleFrom(
                               foregroundColor: AppConstants.posRed,
@@ -177,7 +177,7 @@ class _ImageUploadFieldState extends State<ImageUploadField> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posRed,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],

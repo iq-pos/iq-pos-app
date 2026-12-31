@@ -168,7 +168,7 @@ class _ReportBannerCard extends StatelessWidget {
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -177,7 +177,7 @@ class _ReportBannerCard extends StatelessWidget {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -198,7 +198,7 @@ class _ReportBannerCard extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   if (addressParts.isNotEmpty)
                     Text(
@@ -207,7 +207,7 @@ class _ReportBannerCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   if (headerInfo.phoneNumber != null &&
                       headerInfo.phoneNumber!.trim().isNotEmpty)
@@ -217,7 +217,7 @@ class _ReportBannerCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                 ],
               );
@@ -282,7 +282,7 @@ class _MetaPill extends StatelessWidget {
       ),
       child: RichText(
         text: TextSpan(
-          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           children: [
             TextSpan(
               text: '$label: ',
@@ -348,7 +348,7 @@ class _KpiCard extends StatelessWidget {
               color: emphasize
                   ? AppConstants.posGreenDark
                   : AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 6),
           Text(
@@ -359,7 +359,7 @@ class _KpiCard extends StatelessWidget {
               fontSize: 19,
               fontWeight: FontWeight.w800,
               color: fg,
-            ).merge(_tabular),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
           ),
           if (caption != null && caption!.isNotEmpty) ...[
             const SizedBox(height: 3),
@@ -370,7 +370,7 @@ class _KpiCard extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 11,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ],
@@ -453,7 +453,7 @@ class _SectionCard extends StatelessWidget {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 ?trailing,
@@ -515,7 +515,7 @@ class _KeyValueRow extends StatelessWidget {
                     color: bold
                         ? AppConstants.posTextDark
                         : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 12),
@@ -525,7 +525,7 @@ class _KeyValueRow extends StatelessWidget {
                   fontSize: bold ? 13.5 : 12.5,
                   fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
                   color: valueColor ?? AppConstants.posTextDark,
-                ).merge(_tabular),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
               ),
             ],
           ),
@@ -596,7 +596,7 @@ class _EmptyStateCard extends StatelessWidget {
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -934,7 +934,7 @@ class TodayReportNormalView extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: AppConstants.posTextLight,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                     ] else ...[
                       if (customMethods.isNotEmpty)
@@ -957,7 +957,7 @@ class TodayReportNormalView extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: AppConstants.posTextLight,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                     ],
                   ],
@@ -1008,7 +1008,7 @@ class TodayReportNormalView extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: AppConstants.posTextLight,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     _KeyValueRow(
@@ -1073,7 +1073,7 @@ class TodayReportNormalView extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1084,7 +1084,7 @@ class TodayReportNormalView extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     for (final item in discountItems)
                       _KeyValueRow(
@@ -1105,7 +1105,7 @@ class TodayReportNormalView extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     for (final item in promoItems)
                       _KeyValueRow(
@@ -1126,7 +1126,7 @@ class TodayReportNormalView extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     for (final item in voucherItems)
                       _KeyValueRow(
@@ -1240,7 +1240,7 @@ class TodayReportNormalView extends StatelessWidget {
                     fontSize: 13,
                     height: 1.5,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1267,7 +1267,7 @@ class TodayReportNormalView extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1283,7 +1283,7 @@ class TodayReportNormalView extends StatelessWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1607,7 +1607,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -1625,7 +1625,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posGreenDark,
-                          ).merge(_tabular),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                         ),
                       ),
                     ],
@@ -1637,7 +1637,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
               ],
             ),
@@ -1660,7 +1660,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 SizedBox(
@@ -1671,7 +1671,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Expanded(
@@ -1681,7 +1681,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 SizedBox(
@@ -1693,7 +1693,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1728,7 +1728,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextMedium,
-                      ).merge(_tabular),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                     ),
                     Text(
                       'Total Return Qty: $catRefundQty',
@@ -1738,7 +1738,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                         color: catRefundQty > 0
                             ? AppConstants.posRed
                             : AppConstants.posTextMedium,
-                      ).merge(_tabular),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                     ),
                   ],
                 ),
@@ -1750,7 +1750,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
               ],
             ),
@@ -1807,7 +1807,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
               ),
               SizedBox(
@@ -1820,7 +1820,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                     color: rqty > 0
                         ? AppConstants.posRed
                         : AppConstants.posTextMedium,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
               ),
               Expanded(
@@ -1833,7 +1833,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     if (meta.variationLines.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -1857,7 +1857,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                         ],
@@ -1875,7 +1875,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ).merge(_tabular),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
                 ),
               ),
             ],
@@ -1918,7 +1918,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppConstants.posTextMedium,
-            ).merge(_tabular),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
           ),
         ),
         const SizedBox(width: 72),
@@ -1930,7 +1930,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -1943,7 +1943,7 @@ class _ProductCategoryTableCard extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextMedium,
-            ).merge(_tabular),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular),
           ),
         ),
       ],
@@ -2084,7 +2084,7 @@ class HourlyReportNormalView extends StatelessWidget {
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -2235,7 +2235,7 @@ class HourlyReportNormalView extends StatelessWidget {
       color: isHeader
           ? AppConstants.posTextMedium
           : (isTotal ? AppConstants.posGreenDark : AppConstants.posTextDark),
-    ).merge(_tabular);
+    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']).merge(_tabular);
 
     return Row(
       children: [

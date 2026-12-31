@@ -669,7 +669,7 @@ class _OdsScreenState extends State<OdsScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content:         Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content:         Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior:        SnackBarBehavior.floating,
         shape:           RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -734,14 +734,14 @@ class _OdsScreenState extends State<OdsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppConstants.posGreen),
                       ),
                       const SizedBox(width: 8),
-                      Text('Loading more tickets...', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text('Loading more tickets...', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     ] else
                       TextButton.icon(
                         onPressed: _loadMoreTickets,
                         icon: const Icon(Icons.expand_more_rounded, size: 18, color: AppConstants.posGreen),
                         label: Text(
                           'Load More Tickets',
-                          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppConstants.posGreen),
+                          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppConstants.posGreen).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                   ],
@@ -795,7 +795,7 @@ class _OdsScreenState extends State<OdsScreen> {
               'Exit ODS Mode',
               style: GoogleFonts.inter(
                 fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: OutlinedButton.styleFrom(
               padding:         const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -820,7 +820,7 @@ class _OdsScreenState extends State<OdsScreen> {
                   'ODS Mode',
                   style: GoogleFonts.inter(
                     fontSize: 16, fontWeight: FontWeight.w800, color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -893,7 +893,7 @@ class _OdsScreenState extends State<OdsScreen> {
                   'Live ODS',
                   style: GoogleFonts.inter(
                     fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posGreen,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -960,7 +960,7 @@ class _OdsScreenState extends State<OdsScreen> {
         '$label $count',
         style: GoogleFonts.inter(
           fontSize: 12, fontWeight: FontWeight.w700, color: color,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1003,7 +1003,7 @@ class _OdsScreenState extends State<OdsScreen> {
                   fontSize:   13,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color:      isSelected ? AppConstants.posTextDark : AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 6),
               Container(
@@ -1020,7 +1020,7 @@ class _OdsScreenState extends State<OdsScreen> {
                     fontSize:   11,
                     fontWeight: FontWeight.w700,
                     color:      isSelected ? activeColor : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1113,7 +1113,7 @@ class _OdsScreenState extends State<OdsScreen> {
             title,
             style: GoogleFonts.inter(
               fontSize: 14, fontWeight: FontWeight.w800, color: AppConstants.posTextDark, letterSpacing: 0.8,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(width: 8),
           Container(
@@ -1124,7 +1124,7 @@ class _OdsScreenState extends State<OdsScreen> {
             ),
             child: Text(
               '$count',
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: accent).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1147,7 +1147,7 @@ class _OdsScreenState extends State<OdsScreen> {
             label,
             style: GoogleFonts.inter(
               fontSize: 14, fontWeight: FontWeight.w600, color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1241,7 +1241,7 @@ class _OdsScreenState extends State<OdsScreen> {
                           fontWeight: FontWeight.w900,
                           color: Colors.black, // High-contrast solid black text
                           letterSpacing: -0.3,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 8),
 
@@ -1261,7 +1261,7 @@ class _OdsScreenState extends State<OdsScreen> {
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: deep,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],

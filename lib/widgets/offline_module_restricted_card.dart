@@ -136,7 +136,7 @@ class OfflineModuleRestrictedCard extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -151,7 +151,7 @@ class OfflineModuleRestrictedCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
                             letterSpacing: -0.3,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 10),
                         Text(
@@ -162,7 +162,7 @@ class OfflineModuleRestrictedCard extends StatelessWidget {
                             height: 1.5,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 24),
                         const Divider(
@@ -203,7 +203,7 @@ class OfflineModuleRestrictedCard extends StatelessWidget {
                                   style: GoogleFonts.inter(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ),
@@ -235,7 +235,7 @@ class OfflineModuleRestrictedCard extends StatelessWidget {
                                     style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ),

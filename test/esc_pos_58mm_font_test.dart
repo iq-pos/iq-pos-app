@@ -67,9 +67,9 @@ ReceiptData _sampleReceipt(String paperSize, {PrintDocument doc = PrintDocument.
 }
 
 void main() {
-  test('58mm keeps 32 chars/line, uses Font B + double-height only across all modules; 80mm stays untouched',
+  test('58mm uses 42 chars/line with Font B + double-height across all modules; 80mm stays untouched',
       () async {
-    expect(charsPerLine[PaperSize.mm58], 32);
+    expect(charsPerLine[PaperSize.mm58], 42);
     expect(charsPerLine[PaperSize.mm80], 48);
 
     final prefix58 = [..._escInit, ..._setLeftMarginZero, ..._fontB];

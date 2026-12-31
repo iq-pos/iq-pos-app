@@ -357,7 +357,7 @@ class _StaffCommissionDetailsScreenState
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Text(
                 'Review staff earnings, order commissions, and breakdown details.',
@@ -366,7 +366,7 @@ class _StaffCommissionDetailsScreenState
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -442,7 +442,7 @@ class _StaffCommissionDetailsScreenState
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 3),
               SalesCommissionRoleBadge(
@@ -476,7 +476,7 @@ class _StaffCommissionDetailsScreenState
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 4),
@@ -636,7 +636,7 @@ class _StaffCommissionDetailsScreenState
                         fontSize: 13,
                         color: AppConstants.posTextMedium,
                         fontWeight: FontWeight.w500,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 )
@@ -741,7 +741,7 @@ class _StaffCommissionDetailsScreenState
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ),
@@ -759,7 +759,7 @@ class _StaffCommissionDetailsScreenState
                                           fontSize: 15,
                                           fontWeight: FontWeight.w800,
                                           color: AppConstants.posGreenDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ),
@@ -794,7 +794,7 @@ class _StaffCommissionDetailsScreenState
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
           color: AppConstants.posTextDark,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -811,7 +811,7 @@ class _StaffCommissionDetailsScreenState
           color: isBoldGreen
               ? AppConstants.posGreenDark
               : AppConstants.posTextDark,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -881,7 +881,7 @@ class _StaffCommissionDetailsScreenState
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -950,7 +950,7 @@ class _StaffCommissionDetailsScreenState
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -986,7 +986,7 @@ class _StaffCommissionDetailsScreenState
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1000,7 +1000,7 @@ class _StaffCommissionDetailsScreenState
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -1068,7 +1068,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 4),
                         Wrap(
@@ -1082,7 +1082,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posGreenDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             SalesCommissionRoleBadge(
                               role: staff.role,
@@ -1159,7 +1159,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               Flexible(
@@ -1179,7 +1179,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                               style: GoogleFonts.inter(
                                 fontSize: 12.5,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           )
                         : SingleChildScrollView(
@@ -1247,7 +1247,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                       textStyle: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     child: const Text('Close'),
                   ),
@@ -1275,7 +1275,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
           color: AppConstants.posTextDark,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1301,7 +1301,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 3),
               Text(
@@ -1309,7 +1309,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1322,7 +1322,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         Padding(
@@ -1338,7 +1338,7 @@ class _StaffOrderCommissionDialog extends StatelessWidget {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posGreen,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),
@@ -1373,7 +1373,7 @@ class _PopupMetricCell extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           FittedBox(
@@ -1387,7 +1387,7 @@ class _PopupMetricCell extends StatelessWidget {
                 color: highlightGreen
                     ? AppConstants.posGreenDark
                     : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1430,7 +1430,7 @@ class _DetailKpiCard extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: textColor,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 6),
           FittedBox(
@@ -1442,7 +1442,7 @@ class _DetailKpiCard extends StatelessWidget {
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: textColor,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1508,14 +1508,14 @@ class _SectionCard extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           subtitle,
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1570,7 +1570,7 @@ class _OrderTypeRow extends StatelessWidget {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1587,7 +1587,7 @@ class _OrderTypeRow extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),

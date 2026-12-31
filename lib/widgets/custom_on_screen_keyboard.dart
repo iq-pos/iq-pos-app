@@ -204,7 +204,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
                   letterSpacing: 0.8,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Flexible(
                 child: Text(
@@ -215,7 +215,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -296,7 +296,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -338,7 +338,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
               fontSize: 11,
               fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
               color: isActive ? AppConstants.posGreen : AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),
@@ -709,7 +709,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
                 fontSize: fontSize,
                 fontWeight: isSpace ? FontWeight.w600 : FontWeight.w700,
                 color: textColor ?? AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -770,7 +770,7 @@ class _CustomOnScreenKeyboardState extends State<CustomOnScreenKeyboard> {
                       color: isActive
                           ? (activeColor ?? AppConstants.posGreen)
                           : (textColor ?? AppConstants.posTextDark),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
               ],
             ),

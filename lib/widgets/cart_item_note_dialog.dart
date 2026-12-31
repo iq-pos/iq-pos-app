@@ -95,7 +95,7 @@ Future<bool?> showItemNoteViewDialog(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           productName,
@@ -105,7 +105,7 @@ Future<bool?> showItemNoteViewDialog(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -148,7 +148,7 @@ Future<bool?> showItemNoteViewDialog(
                           fontWeight: FontWeight.w600,
                           height: 1.4,
                           color: const Color(0xFF92400E),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -170,7 +170,7 @@ Future<bool?> showItemNoteViewDialog(
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFFD97706),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -190,7 +190,7 @@ Future<bool?> showItemNoteViewDialog(
                     ),
                     child: Text(
                       'Close',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -249,7 +249,7 @@ class ItemNoteChip extends StatelessWidget {
                 fontSize: compact ? 10.5 : 11,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF92400E),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -376,7 +376,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           Text(
                             widget.productName,
@@ -386,7 +386,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -411,7 +411,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -427,13 +427,13 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: InputDecoration(
                     hintText: 'e.g. Less sugar, no ice, extra spicy...',
                     hintStyle: GoogleFonts.inter(
                       fontSize: 13.5,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     filled: true,
                     fillColor: const Color(0xFFFFFBEB),
                     contentPadding: const EdgeInsets.all(14),
@@ -474,7 +474,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -523,7 +523,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                                 color: selected
                                     ? const Color(0xFF92400E)
                                     : AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -549,7 +549,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posRed,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     const Spacer(),
@@ -560,7 +560,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                         style: GoogleFonts.inter(
                           color: AppConstants.posTextMedium,
                           fontWeight: FontWeight.w600,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -570,7 +570,7 @@ class _ItemNoteDialogState extends State<_ItemNoteDialog> {
                       icon: const Icon(Icons.check_rounded, size: 18),
                       label: Text(
                         'Done',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppConstants.posGreen,

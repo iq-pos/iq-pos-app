@@ -887,7 +887,7 @@ class _PaymentMethodSelectionDialogState
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         if (metaParts.isNotEmpty) ...[
@@ -898,7 +898,7 @@ class _PaymentMethodSelectionDialogState
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -922,7 +922,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -1033,7 +1033,7 @@ class _PaymentMethodSelectionDialogState
                       style: GoogleFonts.inter(
                         color: AppConstants.posTextMedium,
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   ElevatedButton.icon(
@@ -1055,7 +1055,7 @@ class _PaymentMethodSelectionDialogState
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.posGreen,
@@ -1127,7 +1127,7 @@ class _PaymentMethodSelectionDialogState
                   color: isSelected
                       ? AppConstants.posTextDark
                       : const Color(0xFF64748B),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1150,7 +1150,7 @@ class _PaymentMethodSelectionDialogState
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1190,7 +1190,7 @@ class _PaymentMethodSelectionDialogState
                 color: _isSyncRequired
                     ? AppConstants.posTextDark
                     : (isOffline ? const Color(0xFF92400E) : const Color(0xFF991B1B)),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1201,7 +1201,7 @@ class _PaymentMethodSelectionDialogState
                 color: _isSyncRequired
                     ? AppConstants.posTextMedium
                     : (isOffline ? const Color(0xFF78350F) : const Color(0xFFB91C1C)),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 12),
             _isSyncRequired
@@ -1260,7 +1260,7 @@ class _PaymentMethodSelectionDialogState
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF92400E),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1270,7 +1270,7 @@ class _PaymentMethodSelectionDialogState
                 fontSize: 12.5,
                 color: const Color(0xFF78350F),
                 height: 1.4,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -1302,7 +1302,7 @@ class _PaymentMethodSelectionDialogState
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < _methods.length; i++) ...[
@@ -1341,7 +1341,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF991B1B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1350,7 +1350,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 12,
                           color: const Color(0xFFB91C1C),
                           height: 1.35,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1387,7 +1387,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF991B1B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1396,7 +1396,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 12,
                           color: const Color(0xFFB91C1C),
                           height: 1.35,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1449,7 +1449,7 @@ class _PaymentMethodSelectionDialogState
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF1E3A8A),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1459,7 +1459,7 @@ class _PaymentMethodSelectionDialogState
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF2563EB),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1479,7 +1479,7 @@ class _PaymentMethodSelectionDialogState
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   'Redeemable: ${formatCurrency(redeemableAmt)}',
@@ -1487,7 +1487,7 @@ class _PaymentMethodSelectionDialogState
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1D4ED8),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1502,7 +1502,7 @@ class _PaymentMethodSelectionDialogState
                 color: _hasInsufficientPointsSingle
                     ? const Color(0xFFDC2626)
                     : AppConstants.posGreenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ],
@@ -1592,7 +1592,7 @@ class _PaymentMethodSelectionDialogState
                                   ? const Color(0xFF991B1B)
                                   : AppConstants.posGreenDark)
                               : AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       if (isCredits && isCreditsInsufficient) ...[
                         const SizedBox(width: 8),
@@ -1610,7 +1610,7 @@ class _PaymentMethodSelectionDialogState
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFFDC2626),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -1630,7 +1630,7 @@ class _PaymentMethodSelectionDialogState
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFFDC2626),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -1646,7 +1646,7 @@ class _PaymentMethodSelectionDialogState
                         color: isCreditsInsufficient
                             ? const Color(0xFFDC2626)
                             : AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                   if (isPoints) ...[
@@ -1659,7 +1659,7 @@ class _PaymentMethodSelectionDialogState
                         color: isPointsInsufficient
                             ? const Color(0xFFDC2626)
                             : const Color(0xFF2563EB),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ],
@@ -1761,7 +1761,7 @@ class _PaymentMethodSelectionDialogState
                     color: isOverpaid
                         ? const Color(0xFFB91C1C)
                         : const Color(0xFF92400E),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -1792,7 +1792,7 @@ class _PaymentMethodSelectionDialogState
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFFB91C1C),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1819,7 +1819,7 @@ class _PaymentMethodSelectionDialogState
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppConstants.posGreen,
@@ -1849,7 +1849,7 @@ class _PaymentMethodSelectionDialogState
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: const Color(0xFF64748B),
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 2),
         Text(
@@ -1858,7 +1858,7 @@ class _PaymentMethodSelectionDialogState
             fontSize: 14,
             fontWeight: isBold ? FontWeight.w800 : FontWeight.w700,
             color: color,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1970,7 +1970,7 @@ class _PaymentMethodSelectionDialogState
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1989,7 +1989,7 @@ class _PaymentMethodSelectionDialogState
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   icon: const Icon(
                     Icons.keyboard_arrow_down_rounded,
                     color: Color(0xFF475569),
@@ -2000,7 +2000,7 @@ class _PaymentMethodSelectionDialogState
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF64748B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     isDense: true,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -2048,7 +2048,7 @@ class _PaymentMethodSelectionDialogState
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -2104,7 +2104,7 @@ class _PaymentMethodSelectionDialogState
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: InputDecoration(
                     labelText: 'Amount',
                     labelStyle: GoogleFonts.inter(
@@ -2113,13 +2113,13 @@ class _PaymentMethodSelectionDialogState
                       color: isKeypadActive
                           ? AppConstants.posGreenDark
                           : const Color(0xFF64748B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     prefixText: '₹ ',
                     prefixStyle: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF64748B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     suffixIcon: Icon(
                       Icons.dialpad_rounded,
                       size: 18,
@@ -2178,7 +2178,7 @@ class _PaymentMethodSelectionDialogState
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posGreenDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -2208,14 +2208,14 @@ class _PaymentMethodSelectionDialogState
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF1D4ED8),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           '100 Points = ${formatCurrency(_pointsRedeemAmount)}',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             color: const Color(0xFF475569),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2236,7 +2236,7 @@ class _PaymentMethodSelectionDialogState
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: InputDecoration(
                         hintText: 'Points',
                         suffixText: ' pts',
@@ -2244,7 +2244,7 @@ class _PaymentMethodSelectionDialogState
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF64748B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 7),
@@ -2278,7 +2278,7 @@ class _PaymentMethodSelectionDialogState
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF1D4ED8),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -2302,7 +2302,7 @@ class _PaymentMethodSelectionDialogState
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFFDC2626),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 if (isPointsExceeded)
@@ -2313,7 +2313,7 @@ class _PaymentMethodSelectionDialogState
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFFDC2626),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -2492,7 +2492,7 @@ class _RightSideAmountKeypadPanelState
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   IconButton(
@@ -2524,7 +2524,7 @@ class _RightSideAmountKeypadPanelState
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posGreenDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -2539,7 +2539,7 @@ class _RightSideAmountKeypadPanelState
                               ? const Color(0xFF94A3B8)
                               : AppConstants.posTextDark,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -2599,7 +2599,7 @@ class _RightSideAmountKeypadPanelState
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -2615,7 +2615,7 @@ class _RightSideAmountKeypadPanelState
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppConstants.posGreen,
@@ -2679,7 +2679,7 @@ class _QuickAmountChip extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: fg,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),

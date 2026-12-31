@@ -297,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen>
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
             letterSpacing: -0.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         Text(
@@ -305,7 +305,7 @@ class _LoginScreenState extends State<LoginScreen>
           style: GoogleFonts.inter(
             fontSize: 14.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -393,7 +393,7 @@ class _LoginScreenState extends State<LoginScreen>
                 color: AppConstants.posRed,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -417,7 +417,7 @@ class _LoginScreenState extends State<LoginScreen>
               style: GoogleFonts.inter(
                 color: AppConstants.posTextMedium,
                 fontSize: 14,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             MouseRegion(
               cursor: SystemMouseCursors.click,
@@ -429,7 +429,7 @@ class _LoginScreenState extends State<LoginScreen>
                     color: AppConstants.posGreen,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -445,7 +445,7 @@ class _LoginScreenState extends State<LoginScreen>
               style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: TextButton.styleFrom(
               foregroundColor: AppConstants.posTextMedium,

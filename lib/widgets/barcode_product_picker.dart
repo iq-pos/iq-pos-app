@@ -345,7 +345,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     )
                   : ListView.separated(
@@ -394,7 +394,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   _isLabelMode && _selected.isNotEmpty
@@ -408,7 +408,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                     color: skippedCount == 0
                         ? AppConstants.posTextMedium
                         : AppConstants.posOrange,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -437,7 +437,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
               child: TextField(
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
-                style: GoogleFonts.inter(fontSize: 13),
+                style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 decoration: InputDecoration(
                   isDense: true,
                   filled: true,
@@ -446,7 +446,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                       size: 18, color: AppConstants.posTextLight),
                   hintText: 'Search product / SKU…',
                   hintStyle: GoogleFonts.inter(
-                      fontSize: 13, color: AppConstants.posTextLight),
+                      fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(9),
@@ -476,7 +476,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
             child: Text(
               allSelected ? 'Deselect all' : 'Select all',
               style: GoogleFonts.inter(
-                  fontSize: 12.5, fontWeight: FontWeight.w700),
+                  fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -518,7 +518,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -531,7 +531,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                         color: usable
                             ? AppConstants.posTextMedium
                             : AppConstants.posOrange,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -580,7 +580,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           InkWell(
@@ -623,7 +623,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posGreenDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -653,7 +653,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(width: 4),
                           InkWell(
@@ -686,7 +686,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         RadioGroup<String>(
@@ -737,7 +737,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Text(
                               'W: ${preset.widthMm}mm · H: ${preset.heightMm}mm',
@@ -745,7 +745,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -787,7 +787,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -805,7 +805,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 ),
                 child: Text('Cancel',
                     style: GoogleFonts.inter(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                        fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               ),
               const SizedBox(width: 8),
               ElevatedButton.icon(
@@ -822,7 +822,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                 label: Text(
                   widget.mode.confirmLabel,
                   style: GoogleFonts.inter(
-                      fontSize: 13, fontWeight: FontWeight.w700),
+                      fontSize: 13, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -841,7 +841,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -869,7 +869,7 @@ class _BarcodeProductPickerState extends State<_BarcodeProductPicker> {
                       child: Text(
                         p.printerName,
                         style: GoogleFonts.inter(
-                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                            fontSize: 12.5, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                 ],

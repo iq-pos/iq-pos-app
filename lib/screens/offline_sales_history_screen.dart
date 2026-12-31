@@ -297,7 +297,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Reassign Omitted Order to Available Table',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: SizedBox(
           width: 360,
@@ -315,7 +315,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                 leading: const Icon(Icons.table_restaurant_rounded,
                     color: AppConstants.posGreen),
                 title: Text(t.tableName,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 subtitle: Text(t.floorName ?? ''),
                 onTap: () => Navigator.of(ctx).pop(t),
               );
@@ -353,14 +353,14 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Discard Local Offline Order?',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Order ${order['offline_order_number'] ?? order['order_number']} will be permanently deleted from local offline storage.',
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
@@ -434,7 +434,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         const PopupMenuDivider(height: 1),
@@ -479,7 +479,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                         color: _statusFilter == opt.value
                             ? opt.fg
                             : AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   if (_statusFilter == opt.value) ...[
@@ -520,7 +520,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                 color: isAll
                     ? AppConstants.posTextMedium
                     : active.fg.withValues(alpha: 0.85),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(width: 5),
             ConstrainedBox(
@@ -533,7 +533,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: isAll ? AppConstants.posTextDark : active.fg,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 6),
@@ -572,7 +572,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           items: const [
             DropdownMenuItem(value: 'All', child: Text('All Types')),
             DropdownMenuItem(value: 'QuickSale', child: Text('Quick Sale')),
@@ -645,7 +645,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posTextDark,
                                   letterSpacing: -0.3,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -665,7 +665,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -676,7 +676,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -711,7 +711,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -735,7 +735,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -792,13 +792,13 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: InputDecoration(
                       hintText: 'Search order #, table, customer...',
                       hintStyle: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       prefixIcon: const Icon(
                         Icons.search_rounded,
                         size: 18,
@@ -859,7 +859,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -915,7 +915,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         );
       }
@@ -938,7 +938,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             IconButton(
@@ -972,7 +972,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         );
       }
@@ -1005,7 +1005,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1025,7 +1025,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -1043,7 +1043,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                   color: isDineIn
                       ? const Color(0xFF4338CA)
                       : AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1059,7 +1059,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
           style: GoogleFonts.inter(
             fontSize: 12,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         if (syncError.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -1071,7 +1071,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
               fontSize: 11.5,
               color: AppConstants.posRed,
               fontWeight: FontWeight.w600,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ],
@@ -1120,7 +1120,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     const SizedBox(width: 18),
@@ -1172,7 +1172,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                             fontSize: 14.5,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1243,7 +1243,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                         height: 1.38,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF991B1B),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -1298,7 +1298,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -1306,7 +1306,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 13,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 if (_hasActiveFilters) ...[
                                   const SizedBox(height: 14),
@@ -1357,7 +1357,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.5,
                                               color: AppConstants.posTextMedium,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 14),
@@ -1370,7 +1370,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.5,
                                               color: AppConstants.posTextMedium,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -1384,7 +1384,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.5,
                                               color: AppConstants.posTextMedium,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 18),
@@ -1398,7 +1398,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.5,
                                               color: AppConstants.posTextMedium,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 24),
@@ -1444,7 +1444,7 @@ class _OfflineSalesHistoryScreenState extends State<OfflineSalesHistoryScreen> {
                                           style: GoogleFonts.inter(
                                             fontSize: 12.5,
                                             color: AppConstants.posTextMedium,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         Row(
                                           children: [
@@ -1536,7 +1536,7 @@ class _SyncStatusChip extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: meta.fg,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1733,7 +1733,7 @@ class _OfflineOrderDetailsDialogState
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.3,
                   color: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 1),
               Text(
@@ -1742,7 +1742,7 @@ class _OfflineOrderDetailsDialogState
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1767,7 +1767,7 @@ class _OfflineOrderDetailsDialogState
               fontSize: 13,
               color: AppConstants.posTextMedium,
               fontWeight: FontWeight.w500,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           Text(
             value,
@@ -1775,7 +1775,7 @@ class _OfflineOrderDetailsDialogState
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: valueColor ?? AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1879,7 +1879,7 @@ class _OfflineOrderDetailsDialogState
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextDark,
                                 letterSpacing: -0.2,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             _SyncStatusChip(status: effectiveStatus),
                           ],
@@ -1893,7 +1893,7 @@ class _OfflineOrderDetailsDialogState
                             fontSize: 12,
                             color: AppConstants.posTextMedium,
                             fontWeight: FontWeight.w500,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2011,7 +2011,7 @@ class _OfflineOrderDetailsDialogState
                                           ? AppConstants.posRed
                                           : AppConstants.posGreenDark,
                                       fontWeight: FontWeight.w600,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -2074,7 +2074,7 @@ class _OfflineOrderDetailsDialogState
                                   fontSize: 12.5,
                                   color: AppConstants.posRed,
                                   fontWeight: FontWeight.w600,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -2110,7 +2110,7 @@ class _OfflineOrderDetailsDialogState
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
                                     color: const Color(0xFF92400E),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ),
@@ -2125,7 +2125,7 @@ class _OfflineOrderDetailsDialogState
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                             ],
@@ -2139,7 +2139,7 @@ class _OfflineOrderDetailsDialogState
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ],
@@ -2188,7 +2188,7 @@ class _OfflineOrderDetailsDialogState
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
@@ -2209,7 +2209,7 @@ class _OfflineOrderDetailsDialogState
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -2228,7 +2228,7 @@ class _OfflineOrderDetailsDialogState
                                   style: GoogleFonts.inter(
                                     fontSize: 13,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             )
@@ -2293,7 +2293,7 @@ class _OfflineOrderDetailsDialogState
                                               color: ins != null
                                                   ? AppConstants.posRed
                                                   : AppConstants.posTextDark,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 11),
@@ -2312,7 +2312,7 @@ class _OfflineOrderDetailsDialogState
                                                       ? AppConstants.posRed
                                                       : AppConstants
                                                           .posTextDark,
-                                                ),
+                                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                               ),
                                               if (variationName.isNotEmpty ||
                                                   qty > 1) ...[
@@ -2329,7 +2329,7 @@ class _OfflineOrderDetailsDialogState
                                                     fontSize: 11.5,
                                                     color: AppConstants
                                                         .posTextMedium,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                               ],
                                               if (note.isNotEmpty) ...[
@@ -2360,7 +2360,7 @@ class _OfflineOrderDetailsDialogState
                                                           FontWeight.w700,
                                                       color:
                                                           AppConstants.posRed,
-                                                    ),
+                                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                   ),
                                                 ),
                                               ] else if (isBase) ...[
@@ -2372,7 +2372,7 @@ class _OfflineOrderDetailsDialogState
                                                     fontWeight: FontWeight.w600,
                                                     color: AppConstants
                                                         .posGreenDark,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                               ],
                                             ],
@@ -2385,7 +2385,7 @@ class _OfflineOrderDetailsDialogState
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w800,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         if (canRemove) ...[
                                           const SizedBox(width: 4),
@@ -2462,7 +2462,7 @@ class _OfflineOrderDetailsDialogState
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 formatCurrency(total),
@@ -2470,7 +2470,7 @@ class _OfflineOrderDetailsDialogState
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posGreenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),

@@ -55,7 +55,7 @@ class PendingPrintJobsBanner extends StatelessWidget {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF92400E),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 12),
@@ -79,7 +79,7 @@ class PendingPrintJobsBanner extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -127,7 +127,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       IconButton(
@@ -147,7 +147,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   )
                 else
@@ -187,7 +187,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   Container(
@@ -209,7 +209,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                                         color: job.isAmbiguous
                                             ? const Color(0xFF92400E)
                                             : AppConstants.posRed,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -222,7 +222,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 11.5,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               const SizedBox(height: 10),
                               Row(
@@ -243,7 +243,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: AppConstants.posTextMedium,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -268,7 +268,7 @@ class _PendingPrintJobsDialog extends StatelessWidget {
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],

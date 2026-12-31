@@ -147,7 +147,7 @@ class _DeliveryRouteMapDialogState extends State<DeliveryRouteMapDialog> {
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Text(
                 value,
@@ -155,7 +155,7 @@ class _DeliveryRouteMapDialogState extends State<DeliveryRouteMapDialog> {
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: fg,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -219,7 +219,7 @@ class _DeliveryRouteMapDialogState extends State<DeliveryRouteMapDialog> {
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           [
@@ -233,7 +233,7 @@ class _DeliveryRouteMapDialogState extends State<DeliveryRouteMapDialog> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -319,7 +319,7 @@ class _DeliveryRouteMapDialogState extends State<DeliveryRouteMapDialog> {
                                     color: AppConstants.posTextDark,
                                     fontWeight: FontWeight.w600,
                                     height: 1.45,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 16),
                                 OutlinedButton.icon(

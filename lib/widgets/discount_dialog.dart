@@ -209,7 +209,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           'Current Subtotal: ${formatCurrency(widget.subtotal)}',
@@ -217,7 +217,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -279,7 +279,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -292,7 +292,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             decoration: InputDecoration(
                               prefixText: _type == 'fixed' ? '₹ ' : null,
                               suffixText: _type == 'percentage' ? ' %' : null,
@@ -300,12 +300,12 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               suffixStyle: GoogleFonts.inter(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               hintText: '0.00',
                               errorText: _error,
                               filled: true,
@@ -355,7 +355,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                     Expanded(
                                       child: Text(
                                         'Discount Applied:',
-                                        style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                                        style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                     Flexible(
@@ -367,7 +367,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: AppConstants.posRed,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                     ),
@@ -386,7 +386,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                     Flexible(
@@ -398,7 +398,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
                                             color: AppConstants.posGreen,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                     ),
@@ -425,7 +425,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                     style: GoogleFonts.inter(
                                       color: AppConstants.posRed,
                                       fontWeight: FontWeight.w700,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               const Spacer(),
@@ -436,7 +436,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                   style: GoogleFonts.inter(
                                     color: AppConstants.posTextMedium,
                                     fontWeight: FontWeight.w600,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -451,7 +451,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                                 ),
                                 child: Text(
                                   'Apply',
-                                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                                  style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -476,7 +476,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 8),
                           CustomNumericKeypad(
@@ -552,7 +552,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                       fontSize: 12,
                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                       color: isSelected ? AppConstants.posGreen : AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),

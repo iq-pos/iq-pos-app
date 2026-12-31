@@ -248,7 +248,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -258,7 +258,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -296,7 +296,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -336,7 +336,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             onChanged: (val) => _persistConfig(
                               _config.copyWith(topText: val),
                             ),
@@ -350,7 +350,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -395,7 +395,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       Text(
                                         _config.printLogoEnabled
@@ -404,7 +404,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                                         style: GoogleFonts.inter(
                                           fontSize: 11,
                                           color: AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -433,7 +433,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               ElevatedButton.icon(
@@ -455,7 +455,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppConstants.posGreen,
@@ -506,7 +506,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                                   color: _statusIsError
                                       ? AppConstants.posRed
                                       : AppConstants.posGreenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -555,7 +555,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.posGreen,
@@ -628,7 +628,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                 color: selected
                     ? AppConstants.posGreenDark
                     : AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -659,7 +659,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -741,7 +741,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                           color: selected
                               ? AppConstants.posGreenDark
                               : AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -788,7 +788,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Opacity(
@@ -816,7 +816,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 4),
                   ],
@@ -840,7 +840,7 @@ class _LabelLogoDialogState extends State<LabelLogoDialog> {
                               style: GoogleFonts.inter(
                                 fontSize: 10.5,
                                 color: AppConstants.posTextLight,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                   ),

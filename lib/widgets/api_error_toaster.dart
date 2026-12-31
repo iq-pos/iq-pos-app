@@ -318,7 +318,7 @@ class _LeftSlideErrorToasterState extends State<_LeftSlideErrorToaster>
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     height: 1.38,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               const SizedBox(width: 4),

@@ -53,7 +53,7 @@ class CircularPercentIndicator extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF0F172A),
                       letterSpacing: -0.5,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),

@@ -289,19 +289,19 @@ class _PrintersScreenState extends State<PrintersScreen> {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Delete this printer?',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancel',
-                style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
+                style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppConstants.posRed),
             child: Text('Delete',
                 style: GoogleFonts.inter(
-                    color: Colors.white, fontWeight: FontWeight.w600)),
+                    color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -415,7 +415,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         isEdit
@@ -424,7 +424,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -487,10 +487,10 @@ class _PrintersScreenState extends State<PrintersScreen> {
                       style: GoogleFonts.inter(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: AppConstants.posTextDark)),
+                          color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   Text('Manage your active printing hardware.',
                       style: GoogleFonts.inter(
-                          fontSize: 13, color: AppConstants.posTextMedium)),
+                          fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ],
               ),
             ),
@@ -511,7 +511,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
               ),
               label: Text('Add printer',
                   style: GoogleFonts.inter(
-                      fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             ),
           ],
         ),
@@ -573,7 +573,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                       'LAN printer (manual IP + port) to start printing receipts automatically.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                  fontSize: 13, color: AppConstants.posTextMedium, height: 1.5),
+                  fontSize: 13, color: AppConstants.posTextMedium, height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           )
         else
@@ -680,7 +680,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -688,7 +688,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -718,7 +718,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Switch(
@@ -806,7 +806,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                               color: isReady
                                   ? AppConstants.posTextDark
                                   : AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -832,7 +832,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                           : _inbuiltTestStatus == 'testing'
                               ? AppConstants.posTextMedium
                               : AppConstants.posRed,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
             ],
@@ -876,12 +876,12 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
-                            color: AppConstants.posTextDark)),
+                            color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     Text(
                       'Each printer below carries its own set of switches. Any '
                       'number of printers can take a receipt, or none.',
                       style: GoogleFonts.inter(
-                          fontSize: 11.5, color: AppConstants.posTextMedium),
+                          fontSize: 11.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -922,7 +922,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -990,12 +990,12 @@ class _PrintersScreenState extends State<PrintersScreen> {
                     style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppConstants.posTextDark)),
+                        color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 Text(detail,
                     style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: tint)),
+                        color: tint).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               ],
             ),
           ),
@@ -1070,12 +1070,12 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppConstants.posTextDark)),
+                            color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     Text(detail,
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: tint)),
+                            color: tint).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   ],
                 ),
                 if (status != null)
@@ -1093,7 +1093,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                               ? AppConstants.posGreen
                               : status == 'testing'
                                   ? AppConstants.posTextMedium
-                                  : AppConstants.posRed),
+                                  : AppConstants.posRed).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -1183,7 +1183,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                               style: GoogleFonts.inter(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w800,
-                                  color: AppConstants.posTextDark)),
+                                  color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                           _chip(printer.connectionType.toUpperCase(),
                               badgeBg, badgeFg),
                         ],
@@ -1208,7 +1208,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.robotoMono(
                                 fontSize: 11.5,
-                                color: AppConstants.posTextMedium),
+                                color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                           _chip(
                             printer.isUsbLabelPrinterMode
@@ -1246,7 +1246,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     PopupMenuButton<String>(
@@ -1315,7 +1315,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                           ? AppConstants.posGreen
                           : status == 'testing'
                               ? AppConstants.posTextMedium
-                              : AppConstants.posRed),
+                              : AppConstants.posRed).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
 
@@ -1517,7 +1517,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(width: 6),
                     _chip(
@@ -1543,7 +1543,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         : const Color(0xFF92400E),
                     fontWeight:
                         isRegularMode ? FontWeight.w500 : FontWeight.w600,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1589,7 +1589,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF92400E),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           RadioGroup<String>(
@@ -1645,7 +1645,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 'W: ${preset.widthMm}mm · H: ${preset.heightMm}mm',
@@ -1653,7 +1653,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w600,
                                   color: const Color(0xFF92400E),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -1679,7 +1679,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: AppConstants.posTextLight,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     }
 
@@ -1692,7 +1692,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: const Color(0xFFB45309),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     }
 
@@ -1734,7 +1734,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
         fontSize: 11,
         fontWeight: FontWeight.w600,
         color: tint,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
   }
 
@@ -1789,7 +1789,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                   : value
                       ? onColor
                       : AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1831,7 +1831,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                   style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: AppConstants.posGreenDark)),
+                      color: AppConstants.posGreenDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             ],
           ),
           const SizedBox(height: 8),
@@ -1846,7 +1846,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
-                            color: AppConstants.posTextDark)),
+                            color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -1858,7 +1858,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                           fontWeight: FontWeight.w700,
                           color: configured.contains(device.name.toLowerCase())
                               ? AppConstants.posGreenDark
-                              : AppConstants.posTextMedium)),
+                              : AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ],
               ),
             ),
@@ -1868,7 +1868,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                 'Use Add printer → USB to set one up. Detection refreshes on its own '
                 'when a printer is plugged in or removed.',
                 style: GoogleFonts.inter(
-                    fontSize: 11, color: AppConstants.posTextMedium, height: 1.4)),
+                    fontSize: 11, color: AppConstants.posTextMedium, height: 1.4).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -1881,7 +1881,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
             BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
         child: Text(label,
             style: GoogleFonts.inter(
-                fontSize: 9, fontWeight: FontWeight.w800, color: fg)),
+                fontSize: 9, fontWeight: FontWeight.w800, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
       );
 
   Widget _smallButton(String label, VoidCallback onTap,
@@ -1918,7 +1918,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                       fontWeight: FontWeight.w600,
                       color: danger
                           ? AppConstants.posRed
-                          : AppConstants.posTextDark)),
+                          : AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             ],
           ),
         ),
@@ -1942,7 +1942,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                 style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: AppConstants.posTextDark)),
+                    color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             const SizedBox(height: 4),
             SizedBox(
               width: 300,
@@ -1952,7 +1952,7 @@ class _PrintersScreenState extends State<PrintersScreen> {
                 style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: AppConstants.posTextMedium,
-                    height: 1.5),
+                    height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1978,21 +1978,21 @@ class _PrintersScreenState extends State<PrintersScreen> {
                   style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: AppConstants.posTextMedium,
-                      height: 1.5),
+                      height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   children: [
                     TextSpan(
                         text: 'Pro Tip: ',
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppConstants.posTextDark)),
+                            color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     const TextSpan(text: 'Always perform a '),
                     TextSpan(
                         text: 'Test Print',
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppConstants.posTextDark)),
+                            color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     const TextSpan(
                         text:
                             ' after adding a new device to ensure formatting and paper sizes are synchronized.'),
@@ -2231,7 +2231,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                     ? '${d.displayName} (${d.address}) ★'
                     : '${d.displayName} (${d.address})',
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(fontSize: 13),
+                style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ))
         .toList();
@@ -2249,7 +2249,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
           style: GoogleFonts.inter(
             fontSize: 13,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ));
     }
@@ -2281,7 +2281,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
               value: p.name,
               child: Text(p.displayName,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 13)),
+                  style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             ))
         .toList();
 
@@ -2296,7 +2296,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
         child: Text('$label — not connected',
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-                fontSize: 13, color: AppConstants.posTextMedium)),
+                fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
       ));
     }
     return items;
@@ -2542,7 +2542,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                         style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: AppConstants.posRed),
+                            color: AppConstants.posRed).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -2577,7 +2577,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -2591,7 +2591,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: OutlinedButton.styleFrom(
                       side:
@@ -2622,7 +2622,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.posGreen,
@@ -2690,7 +2690,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         subtitle,
@@ -2699,7 +2699,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2822,7 +2822,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2850,7 +2850,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                 style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: AppConstants.posTextMedium,
-                    height: 1.4),
+                    height: 1.4).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
         ] else if (_connectionType == 'bluetooth') ...[
@@ -2890,7 +2890,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2916,7 +2916,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                   fontSize: 11.5,
                   color: const Color(0xFFB45309),
                   height: 1.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             )
           else if (_bluetoothDevices.isEmpty && !_loadingBluetooth)
@@ -2928,7 +2928,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                   fontSize: 11.5,
                   color: AppConstants.posTextMedium,
                   height: 1.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           const SizedBox(height: 14),
@@ -3038,7 +3038,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -3092,14 +3092,14 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Allow this printer to receive cash register, daily, and analytics reports.',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -3166,7 +3166,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           Text(
                             _labelPrinterToggle
@@ -3177,7 +3177,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                               color: _labelPrinterToggle
                                   ? AppConstants.posTextMedium
                                   : const Color(0xFF92400E),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3208,7 +3208,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF92400E),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 6),
                   RadioGroup<String>(
@@ -3270,7 +3270,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       Text(
                                         'W: ${preset.widthMm}mm · H: ${preset.heightMm}mm',
@@ -3278,7 +3278,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w600,
                                           color: const Color(0xFF92400E),
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -3337,7 +3337,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
                           height: 1.4,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -3418,7 +3418,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: Colors.white,
@@ -3441,7 +3441,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posRed,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   style: TextButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
@@ -3459,7 +3459,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: AppConstants.posTextLight,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -3548,7 +3548,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
       style: GoogleFonts.inter(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: AppConstants.posTextMedium));
+          color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']));
 
   Widget _labelWithIcon(IconData icon, String text) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -3564,7 +3564,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -3584,12 +3584,12 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
             numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
         style: mono
             ? GoogleFonts.robotoMono(
-                fontSize: 13, color: AppConstants.posTextDark)
-            : GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark),
+                fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])
+            : GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle:
-              GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight),
+              GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           prefixIcon: prefixIcon != null
               ? Icon(prefixIcon, size: 17, color: AppConstants.posGreen)
               : null,
@@ -3685,7 +3685,7 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
                     color: active
                         ? AppConstants.posGreenDark
                         : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -3706,10 +3706,10 @@ class _PrinterFormPanelState extends State<PrinterFormPanel> {
         isExpanded: true,
         dropdownColor: Colors.white,
         style: GoogleFonts.inter(
-            fontSize: 13, color: AppConstants.posTextDark),
+            fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         hint: Text(hint,
             style: GoogleFonts.inter(
-                fontSize: 13, color: AppConstants.posTextLight)),
+                fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         items: items,
         onChanged: onChanged,
         decoration: InputDecoration(
@@ -3844,7 +3844,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                           color: selectedGroups.isEmpty
                               ? AppConstants.posTextMedium
                               : AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     if (allGroups.isNotEmpty) ...[
@@ -3863,7 +3863,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       TextButton(
@@ -3882,7 +3882,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -3912,7 +3912,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 )
               else
@@ -3957,7 +3957,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -3983,7 +3983,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -3996,7 +3996,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                     fontSize: 11.5,
                     color: const Color(0xFF166534),
                     height: 1.35,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 for (final g in selectedGroups) ...[
@@ -4022,7 +4022,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posGreenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -4052,7 +4052,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: AppConstants.posGreenDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               );
                             }).toList(),
@@ -4066,7 +4066,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ],
@@ -4128,7 +4128,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Text(
                     '${g.assignmentType} · ${g.summaryLabel}',
@@ -4136,7 +4136,7 @@ class _PrinterGroupCheckboxPicker extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -4216,7 +4216,7 @@ class _EditPrinterGroupsDialogState extends State<_EditPrinterGroupsDialog> {
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   widget.printer.printerName,
@@ -4224,7 +4224,7 @@ class _EditPrinterGroupsDialogState extends State<_EditPrinterGroupsDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -4259,7 +4259,7 @@ class _EditPrinterGroupsDialogState extends State<_EditPrinterGroupsDialog> {
           ),
           child: Text(
             'Cancel',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         ElevatedButton.icon(
@@ -4274,7 +4274,7 @@ class _EditPrinterGroupsDialogState extends State<_EditPrinterGroupsDialog> {
           icon: const Icon(Icons.check_rounded, size: 16),
           label: Text(
             'Save',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppConstants.posGreen,

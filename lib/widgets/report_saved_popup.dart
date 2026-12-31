@@ -118,7 +118,7 @@ class ReportSavedPopup extends StatelessWidget {
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: _black,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           // Top-right red X close button
@@ -152,7 +152,7 @@ class ReportSavedPopup extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 13,
               color: const Color(0xFF475569),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 14),
 
@@ -166,7 +166,7 @@ class ReportSavedPopup extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: _greenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           const SizedBox(height: 10),
@@ -181,7 +181,7 @@ class ReportSavedPopup extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   color: const Color(0xFF64748B),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 4),
               Container(
@@ -207,7 +207,7 @@ class ReportSavedPopup extends StatelessWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF064E3B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['JetBrains Mono', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -250,7 +250,7 @@ class ReportSavedPopup extends StatelessWidget {
                     textStyle: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -274,7 +274,7 @@ class ReportSavedPopup extends StatelessWidget {
                     textStyle: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -291,7 +291,7 @@ class ReportSavedPopup extends StatelessWidget {
                 textStyle: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               child: const Text('Close'),
             ),
@@ -345,7 +345,7 @@ class ReportSavedPopup extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: const Color(0xFF64748B),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             valueWidget,
           ],

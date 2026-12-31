@@ -372,7 +372,7 @@ class _NavCard extends StatelessWidget {
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -457,7 +457,7 @@ class _CashDrawerNavCard extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 1),
@@ -472,7 +472,7 @@ class _CashDrawerNavCard extends StatelessWidget {
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],

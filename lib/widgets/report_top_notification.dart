@@ -212,7 +212,7 @@ class _TopNotificationBannerState extends State<_TopNotificationBanner>
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -229,7 +229,7 @@ class _TopNotificationBannerState extends State<_TopNotificationBanner>
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: const Color(0xFF34D399),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -241,7 +241,7 @@ class _TopNotificationBannerState extends State<_TopNotificationBanner>
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFFA7F3D0),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['JetBrains Mono', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -261,7 +261,7 @@ class _TopNotificationBannerState extends State<_TopNotificationBanner>
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF10B981),
@@ -287,7 +287,7 @@ class _TopNotificationBannerState extends State<_TopNotificationBanner>
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFE2E8F0),

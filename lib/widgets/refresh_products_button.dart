@@ -68,7 +68,7 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
         SnackBar(
           content: Text(
             'Offline Mode is active. Switch to Online Mode to refresh products and settings.',
-            style: GoogleFonts.inter(color: Colors.white),
+            style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posOrange,
           behavior: SnackBarBehavior.floating,
@@ -110,7 +110,7 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
           SnackBar(
             content: Text(
               'Products and settings updated.',
-              style: GoogleFonts.inter(color: Colors.white),
+              style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             backgroundColor: AppConstants.posGreenDark,
             behavior: SnackBarBehavior.floating,
@@ -205,7 +205,7 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
                     color: busy
                         ? AppConstants.posTextLight
                         : AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ],

@@ -76,7 +76,7 @@ class AccountTextField extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             if (isReadOnly) ...[
               const SizedBox(width: 6),
@@ -94,7 +94,7 @@ class AccountTextField extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 11.5,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ],
@@ -123,7 +123,7 @@ class AccountTextField extends StatelessWidget {
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -140,7 +140,7 @@ class AccountTextField extends StatelessWidget {
       keyboardType: keyboardType,
       onChanged: onChanged,
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark),
+      style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       decoration: InputDecoration(
         isDense: true,
         filled: true,
@@ -156,7 +156,7 @@ class AccountTextField extends StatelessWidget {
         errorBorder: accountFieldBorder(AppConstants.posRed),
         focusedErrorBorder: accountFieldBorder(AppConstants.posRed, width: 1.6),
         errorStyle:
-            GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600),
+            GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -199,7 +199,7 @@ class AccountFeedback extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: color,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],

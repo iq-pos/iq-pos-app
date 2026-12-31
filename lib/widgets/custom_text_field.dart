@@ -61,7 +61,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             color: AppConstants.posTextDark,
             fontSize: 13,
             fontWeight: FontWeight.w700,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -75,13 +75,13 @@ class _CustomTextFieldState extends State<CustomTextField> {
           style: GoogleFonts.inter(
             color: AppConstants.posTextDark,
             fontSize: 14.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: InputDecoration(
             hintText: widget.hint,
             hintStyle: GoogleFonts.inter(
               color: AppConstants.posTextLight,
               fontSize: 14,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             filled: true,
             fillColor: Colors.white,
             prefixIcon: widget.prefixIcon == null
@@ -112,7 +112,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
               color: AppConstants.posRed,
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           ),

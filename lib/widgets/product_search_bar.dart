@@ -122,7 +122,7 @@ class _ProductSearchBarState extends State<ProductSearchBar> {
                         fontSize: 14,
                         height: 1.25,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       cursorColor: AppConstants.posGreen,
                       decoration: InputDecoration(
                         isCollapsed: true,
@@ -131,7 +131,7 @@ class _ProductSearchBarState extends State<ProductSearchBar> {
                           fontSize: 14,
                           height: 1.25,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         border: InputBorder.none,
                         // The app-wide InputDecorationTheme is filled with the
                         // dark-theme `inputFill`; left inherited it paints a

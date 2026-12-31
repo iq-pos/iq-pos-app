@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'constants/app_constants.dart';
+import 'constants/app_fonts.dart';
 import 'data/business_details_sqlite.dart';
 import 'data/order_sqlite.dart';
 import 'data/user_sqlite.dart';
@@ -495,9 +496,11 @@ class _POSAppState extends State<POSApp> {
         surface: AppConstants.surfaceDark,
         error: AppConstants.error,
       ),
-      textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
-        bodyColor: AppConstants.textPrimary,
-        displayColor: AppConstants.textPrimary,
+      textTheme: withTamilFallback(
+        GoogleFonts.interTextTheme(base.textTheme).apply(
+          bodyColor: AppConstants.textPrimary,
+          displayColor: AppConstants.textPrimary,
+        ),
       ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,

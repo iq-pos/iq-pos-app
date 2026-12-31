@@ -63,7 +63,7 @@ class _SalesLineChartState extends State<SalesLineChart> {
         child: Center(
           child: Text(
             'No sales data for this period',
-            style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight),
+            style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       );
@@ -187,7 +187,7 @@ class _SalesLineChartPainter extends CustomPainter {
           fontSize: 10,
           fontWeight: FontWeight.w600,
           color: _axisText,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         alignRight: true,
         centerVertically: true,
       );
@@ -260,7 +260,7 @@ class _SalesLineChartPainter extends CustomPainter {
           fontSize: 11,
           fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
           color: isActive ? AppConstants.posTextDark : _axisText,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         centerHorizontally: true,
       );
     }
@@ -285,7 +285,7 @@ class _SalesLineChartPainter extends CustomPainter {
         fontSize: 11,
         fontWeight: FontWeight.w800,
         color: AppConstants.posTextDark,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       centerHorizontally: true,
     );
   }
@@ -313,15 +313,15 @@ class _SalesLineChartPainter extends CustomPainter {
 
     final titlePainter = _textPainter(
       title,
-      GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFFCBD5E1)),
+      GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFFCBD5E1)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
     final valuePainter = _textPainter(
       valueLine,
-      GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+      GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
     final ordersPainter = _textPainter(
       ordersLine,
-      GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: const Color(0xFF94A3B8)),
+      GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: const Color(0xFF94A3B8)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
 
     const tooltipPadding = 10.0;

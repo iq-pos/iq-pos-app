@@ -169,7 +169,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
       hintStyle: GoogleFonts.inter(
         fontSize: 13,
         color: AppConstants.posTextLight,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       filled: true,
       fillColor: isActive ? const Color(0xFFF0FDF4) : const Color(0xFFF9FAFB),
       border: OutlineInputBorder(
@@ -267,7 +267,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                         fontSize: 17,
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -277,7 +277,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                       style: GoogleFonts.inter(
                                         fontSize: 11,
                                         color: AppConstants.posTextMedium,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ],
                                 ),
@@ -311,7 +311,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       if (_isKeyboardOpen && _activeCtrl == _nameCtrl)
                                         Container(
@@ -327,7 +327,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                               fontSize: 9,
                                               fontWeight: FontWeight.w800,
                                               color: AppConstants.posGreen,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                     ],
@@ -344,7 +344,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                     style: GoogleFonts.inter(
                                       fontSize: 14,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     decoration: _inputDeco(
                                       'e.g. Main Course, Beverages',
                                       isActive: _isKeyboardOpen && _activeCtrl == _nameCtrl,
@@ -367,7 +367,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       if (_isKeyboardOpen && _activeCtrl == _descCtrl)
                                         Container(
@@ -383,7 +383,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                               fontSize: 9,
                                               fontWeight: FontWeight.w800,
                                               color: AppConstants.posGreen,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                     ],
@@ -401,7 +401,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                     style: GoogleFonts.inter(
                                       fontSize: 14,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     decoration: _inputDeco(
                                       'Brief description of category...',
                                       isActive: _isKeyboardOpen && _activeCtrl == _descCtrl,
@@ -416,7 +416,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(height: 6),
                                   AppDropdown<String>(
@@ -450,7 +450,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -482,7 +482,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                               ),
                             ],
