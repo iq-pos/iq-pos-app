@@ -113,7 +113,7 @@ class LicenseExpirationReminderDialog extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
                               height: 1.2,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -124,7 +124,7 @@ class LicenseExpirationReminderDialog extends StatelessWidget {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -220,7 +220,7 @@ class LicenseExpirationReminderDialog extends StatelessWidget {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -230,7 +230,7 @@ class LicenseExpirationReminderDialog extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                                 color: AppConstants.posTextMedium,
                                 height: 1.4,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -249,7 +249,7 @@ class LicenseExpirationReminderDialog extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.posTextDark,
@@ -311,7 +311,7 @@ class _InfoIconRow extends StatelessWidget {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 2),
               Text(
@@ -320,7 +320,7 @@ class _InfoIconRow extends StatelessWidget {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: valueColor ?? AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),

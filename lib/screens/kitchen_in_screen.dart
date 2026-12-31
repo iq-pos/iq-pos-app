@@ -382,7 +382,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content:         Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content:         Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior:        SnackBarBehavior.floating,
         shape:           RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -470,7 +470,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
 
               Text(
                 'Kitchen In Orders',
-                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 10),
 
@@ -488,7 +488,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                       fontSize:   12,
                       fontWeight: FontWeight.w700,
                       color:      _orders.isEmpty ? AppConstants.posGreen : const Color(0xFFF59E0B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
             ],
@@ -511,7 +511,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                 icon:  const Icon(Icons.display_settings_rounded, size: 18, color: Colors.white),
                 label: Text(
                   'ODS Mode',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6366F1),
@@ -536,7 +536,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                 icon:  const Icon(Icons.fullscreen_rounded, size: 18, color: Colors.white),
                 label: Text(
                   'Kitchen Mode',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -551,7 +551,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
               OutlinedButton.icon(
                 onPressed: _fetchKitchenOrders,
                 icon:  const Icon(Icons.refresh_rounded, size: 18, color: AppConstants.posGreen),
-                label: Text('Refresh', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
+                label: Text('Refresh', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   shape:   RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -583,19 +583,19 @@ class KitchenInScreenState extends State<KitchenInScreen> {
           const SizedBox(height: 16),
           Text(
             'No Kitchen In Orders',
-            style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+            style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Text(
             'All caught up! Orders sent to kitchen\nwill appear here.',
             textAlign: TextAlign.center,
-            style:     GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5),
+            style:     GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: _fetchKitchenOrders,
             icon:  const Icon(Icons.refresh_rounded, color: AppConstants.posGreen),
-            label: Text('Refresh', style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600)),
+            label: Text('Refresh', style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape:   RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -681,7 +681,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                     children: [
                       const Icon(Icons.kitchen_rounded, size: 14, color: Colors.white),
                       const SizedBox(width: 4),
-                      Text('Kitchen In', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                      Text('Kitchen In', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     ],
                   ),
                 ),
@@ -697,7 +697,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                     ),
                     child: Text(
                       tableName,
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posGreen),
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posGreen).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -707,7 +707,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                 Expanded(
                   child: Text(
                     orderNum,
-                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -721,7 +721,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                       color:        const Color(0xFFFFE0A3),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(elapsed, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF92400E))),
+                    child: Text(elapsed, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF92400E)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -779,7 +779,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                     // Order time
                     Text(
                       _formatTime(createdAt),
-                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -795,7 +795,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                           children: [
                             const SizedBox(height: 14),
                             // Items list
-                            Text('Items (${items.length})', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark)),
+                            Text('Items (${items.length})', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                             const SizedBox(height: 8),
                             ...items.map((item) {
                               final it = item as Map<String, dynamic>;
@@ -824,17 +824,17 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                                         Expanded(
                                           child: Text(
                                             mainName,
-                                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         Text(
                                           '× $qty',
-                                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
+                                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         const SizedBox(width: 10),
                                         Text(
                                           '₹${total.toStringAsFixed(2)}',
-                                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ],
                                     ),
@@ -852,7 +852,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                                 color: color,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             );
                                           }).toList(),
                                         ),
@@ -904,7 +904,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posRed,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: const Color(0xFFFEF2F2),
@@ -928,7 +928,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           '₹${grandTotal.toStringAsFixed(2)}',
@@ -936,7 +936,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posGreen,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -956,7 +956,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
                             key: ValueKey('kitchen_in_complete_btn_$orderId'),
                             onPressed: isVoiding ? null : () => _completeOrder(order),
                             icon:  const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
-                            label: Text('Complete Order', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                            label: Text('Complete Order', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppConstants.posGreen,
                               padding:         const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -983,7 +983,7 @@ class KitchenInScreenState extends State<KitchenInScreen> {
         children: [
           Icon(icon, size: 14, color: fg),
           const SizedBox(width: 5),
-          Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ],
       ),
     );

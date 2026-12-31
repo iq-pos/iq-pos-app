@@ -225,7 +225,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -234,7 +234,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 11.5,
                         color: AppConstants.posTextMedium,
                         height: 1.3,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -281,7 +281,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -289,7 +289,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -339,7 +339,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -581,7 +581,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF64748B),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -592,7 +592,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: valueColor ?? const Color(0xFF0F172A),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -644,7 +644,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF0F172A),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(width: 10),
                 DeliveryUiHelper.buildStatusBadge(status),
@@ -662,7 +662,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 12,
                       color: const Color(0xFF64748B),
                       fontWeight: FontWeight.w500,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -672,7 +672,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -797,7 +797,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                     color: isExpanded
                                         ? AppConstants.posGreenDark
                                         : const Color(0xFF334155),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               if (AppConstants.parseDouble(ord['delivery_fee']) > 0) ...[
@@ -814,7 +814,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFF475569),
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -841,7 +841,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                         color: isExpanded
                                             ? AppConstants.posGreenDark
                                             : const Color(0xFF334155),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     const SizedBox(width: 4),
                                     AnimatedRotation(
@@ -904,7 +904,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
                   ),
                   icon: const Icon(Icons.visibility_outlined, size: 16),
-                  label: Text('View', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                  label: Text('View', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
                 ValueListenableBuilder<BusinessModuleConfig>(
                   valueListenable: BusinessModuleService.instance.configNotifier,
@@ -922,7 +922,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         side: const BorderSide(color: Color(0xFFBFDBFE)),
                       ),
                       icon: const Icon(Icons.route_rounded, size: 16),
-                      label: Text('View Location', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                      label: Text('View Location', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     );
                   },
                 ),
@@ -936,7 +936,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   icon: const Icon(Icons.person_pin_circle_outlined, size: 16),
                   label: Text(
                     hasPartner ? 'Change Partner' : 'Assign Partner',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 ElevatedButton.icon(
@@ -953,7 +953,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     hasPartner
                         ? (status == 'Pending' ? 'Start Order / Update Status' : 'Update Status')
                         : 'Update Status',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -965,7 +965,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   ),
                   onPressed: _actionBusy ? null : () => _confirmCancel(ord),
                   icon: const Icon(Icons.cancel_outlined, size: 16),
-                  label: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                  label: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -976,7 +976,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   ),
                   onPressed: _actionBusy ? null : () => _confirmDelete(ord),
                   icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                  label: Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                  label: Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
               ],
             ),
@@ -1048,7 +1048,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
                               color: const Color(0xFF0F172A),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           Text(
                             'Active unscheduled branch delivery orders · Completed orders move to Sales History',
@@ -1057,7 +1057,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               color: const Color(0xFF64748B),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -1076,7 +1076,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                       color: Colors.black,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     cursorColor: Colors.black,
                     textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
@@ -1084,7 +1084,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       hintStyle: GoogleFonts.inter(
                         fontSize: 13,
                         color: const Color(0xFF64748B),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       prefixIcon: const Icon(
                         Icons.search_rounded,
                         size: 19,
@@ -1143,7 +1143,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text('Refresh', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                  label: Text('Refresh', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 );
 
                 final printQrButton = OutlinedButton.icon(
@@ -1157,7 +1157,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                  label: Text('Print QR', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                  label: Text('Print QR', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 );
 
                 if (isCompact) {
@@ -1218,7 +1218,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                       style: GoogleFonts.inter(
                                         color: AppConstants.posRed,
                                         fontWeight: FontWeight.w600,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     const SizedBox(height: 12),
                                     ElevatedButton(
@@ -1261,7 +1261,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF334155),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
@@ -1269,7 +1269,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                               style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 color: const Color(0xFF64748B),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ],
                                         ),

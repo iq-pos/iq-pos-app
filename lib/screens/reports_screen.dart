@@ -196,7 +196,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -207,7 +207,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             fontSize: 13.5,
             height: 1.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         actions: [
@@ -864,7 +864,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         SnackBar(
           content: Text(
             'Generated report data could not be found in local storage.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posRed,
           behavior: SnackBarBehavior.floating,
@@ -1120,14 +1120,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   'Select a report to preview',
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1179,7 +1179,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1256,7 +1256,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: isSelected
                       ? AppConstants.posGreenDark
                       : AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (isGeneratingThis) ...[
                 const SizedBox(width: 6),
@@ -1344,7 +1344,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               color: isSelected
                                   ? AppConstants.posGreenDark
                                   : AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                         if (isGeneratingThis)
@@ -1363,7 +1363,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF92400E),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           )
                         else if (hasReadyThis)
@@ -1385,7 +1385,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posGreenDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                       ],
@@ -1397,7 +1397,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         fontSize: 11.5,
                         height: 1.35,
                         color: AppConstants.posTextLight,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1448,7 +1448,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
                   fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 9),
               const Icon(
@@ -1561,7 +1561,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: targetColor,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 child: Text(label),
               ),
             ],
@@ -1594,7 +1594,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
@@ -1627,7 +1627,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     )
                   : const SizedBox.shrink(
@@ -1654,7 +1654,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -1683,7 +1683,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppConstants.posGreenDark,
@@ -1721,7 +1721,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppConstants.posGreen,
@@ -1751,7 +1751,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
@@ -1835,7 +1835,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1847,7 +1847,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posGreenDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1857,7 +1857,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 12,
                   height: 1.45,
                   color: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1895,7 +1895,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
@@ -1951,7 +1951,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 6),
               Text(
@@ -1961,7 +1961,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 12.5,
                   height: 1.45,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
@@ -2014,7 +2014,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
@@ -2063,7 +2063,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -2072,7 +2072,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
@@ -2096,7 +2096,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: AppConstants.posTextLight,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -2302,7 +2302,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
         SnackBar(
           content: Text(
             'PDF file "${item.fileName}" could not be found on disk.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posRed,
           behavior: SnackBarBehavior.floating,
@@ -2371,7 +2371,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   'IQ POS/Reports  •  ${_items.length} ${_items.length == 1 ? 'report' : 'reports'} saved',
@@ -2379,7 +2379,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -2438,7 +2438,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               Container(
@@ -2465,7 +2465,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                                     color: catItems.isNotEmpty
                                         ? AppConstants.posGreenDark
                                         : AppConstants.posTextLight,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -2477,7 +2477,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: AppConstants.posTextLight,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             )
                           else
                             Column(
@@ -2529,7 +2529,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
                                                     color: AppConstants.posTextDark,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
@@ -2538,7 +2538,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                                                     fontSize: 11.5,
                                                     fontWeight: FontWeight.w500,
                                                     color: AppConstants.posGreenDark,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
@@ -2548,7 +2548,7 @@ class _SavedPdfReportsDialogState extends State<_SavedPdfReportsDialog> {
                                                   style: GoogleFonts.inter(
                                                     fontSize: 11,
                                                     color: AppConstants.posTextLight,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                               ],
                                             ),

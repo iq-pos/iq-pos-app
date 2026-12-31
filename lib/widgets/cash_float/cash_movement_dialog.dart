@@ -123,7 +123,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -134,7 +134,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           ElevatedButton(
@@ -144,7 +144,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text('OK', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+            child: Text('OK', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -211,7 +211,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
             _selectedType == 'No Sale'
                 ? 'Cash drawer opened (No-Sale logged).'
                 : '$_selectedType of ${formatCurrency(amt)} recorded and voucher printed.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posGreen,
         ),
@@ -275,7 +275,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                         fontWeight: FontWeight.w800,
                         fontSize: 18,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       'Current Drawer Balance: ${formatCurrency(expectedCash)}',
@@ -283,7 +283,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: expectedCash > 0 ? AppConstants.posGreen : const Color(0xFFDC2626),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -331,7 +331,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                       Expanded(
                         child: Text(
                           'No-Sale will kick open the cash drawer immediately and record an audit log without altering cash totals.',
-                          style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextDark),
+                          style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -346,7 +346,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -356,14 +356,14 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: _selectedType == 'Cash In' ? AppConstants.posGreen : const Color(0xFFDC2626),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: InputDecoration(
                     prefixText: '₹ ',
                     prefixStyle: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: _selectedType == 'Cash In' ? AppConstants.posGreen : const Color(0xFFDC2626),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     filled: true,
                     fillColor: _selectedType == 'Cash In' ? AppConstants.posGreenLight : const Color(0xFFFEF2F2),
                     border: OutlineInputBorder(
@@ -389,13 +389,13 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
                   key: ValueKey('reason_dropdown_$_selectedType'),
                   initialValue: _currentReasons.contains(_reasonController.text) ? _reasonController.text : null,
-                  hint: Text('Select or type reason below', style: GoogleFonts.inter(fontSize: 13)),
+                  hint: Text('Select or type reason below', style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   isExpanded: true,
                   decoration: InputDecoration(
                     filled: true,
@@ -411,7 +411,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                     ),
                   ),
                   items: _currentReasons.map((r) {
-                    return DropdownMenuItem(value: r, child: Text(r, style: GoogleFonts.inter(fontSize: 13)));
+                    return DropdownMenuItem(value: r, child: Text(r, style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])));
                   }).toList(),
                   onChanged: (val) {
                     if (val != null) {
@@ -422,10 +422,10 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: _reasonController,
-                  style: GoogleFonts.inter(fontSize: 13),
+                  style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   decoration: InputDecoration(
                     hintText: 'Custom reason or details',
-                    hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12),
+                    hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     filled: true,
                     fillColor: AppConstants.posSurface,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -445,16 +445,16 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
               // Notes field
               Text(
                 'Notes / Voucher Remarks (Optional)',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _notesController,
                 maxLines: 2,
-                style: GoogleFonts.inter(fontSize: 13),
+                style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 decoration: InputDecoration(
                   hintText: 'e.g., Given to Milk Delivery / Recipient signature on slip',
-                  hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12),
+                  hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   filled: true,
                   fillColor: AppConstants.posSurface,
                   border: OutlineInputBorder(
@@ -472,7 +472,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFDC2626), fontWeight: FontWeight.w600),
+                  style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFDC2626), fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ],
@@ -482,7 +482,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
-          child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
+          child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ),
         ElevatedButton(
           onPressed: _isSubmitting ? null : _submit,
@@ -498,7 +498,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
               : Text(
                   _selectedType == 'No Sale' ? 'Open Drawer (No Sale)' : 'Record & Kick Drawer',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
         ),
       ],
@@ -552,7 +552,7 @@ class _CashMovementDialogState extends State<CashMovementDialog> {
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected ? AppConstants.posTextDark : AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),

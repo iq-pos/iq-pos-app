@@ -388,7 +388,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                       style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: AppConstants.posTextDark)),
+                          color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   const SizedBox(height: 2),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -418,7 +418,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                   ? AppConstants.posTextMedium
                                   : (_receiptError != null
                                       ? AppConstants.posRed
-                                      : _statusColor)),
+                                      : _statusColor)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
@@ -450,7 +450,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -487,7 +487,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -496,7 +496,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -514,7 +514,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                   style: GoogleFonts.robotoMono(
                       fontSize: 11.5,
                       height: 1.5,
-                      color: Colors.black),
+                      color: Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -539,7 +539,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           style: GoogleFonts.robotoMono(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: Colors.black)),
+                              color: Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
 
                       // Address & phone lines
                       for (final line in addrLines)
@@ -547,7 +547,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             textAlign: TextAlign.center,
                             style: GoogleFonts.robotoMono(
                                 fontSize: 10,
-                                color: Colors.black87)),
+                                color: Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
 
                       _sep(),
 
@@ -559,7 +559,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                             color: Colors.black87,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                         ),
                       ],
                       for (final custLine in previewCustomerLines)
@@ -570,7 +570,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             fontSize: 10,
                             fontWeight: FontWeight.w500,
                             color: Colors.black87,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                         ),
 
                       // Date & time
@@ -581,12 +581,12 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                               style: GoogleFonts.robotoMono(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.black87)),
+                                  color: Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                           Text('Time: $formattedTime',
                               style: GoogleFonts.robotoMono(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.black87)),
+                                  color: Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                         ],
                       ),
 
@@ -597,7 +597,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           style: GoogleFonts.robotoMono(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Colors.black)),
+                              color: Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
 
                       if (order.orderType == 'DineIn') ...[
                         Row(
@@ -609,7 +609,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.black87,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                             ),
                             Text(
                               (order.tableName?.trim() ?? '').isEmpty
@@ -621,7 +621,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.black87,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -634,7 +634,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: Colors.black87,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                         ),
                         if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty)
                           Text(
@@ -643,7 +643,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             style: GoogleFonts.robotoMono(
                               fontSize: 10,
                               color: Colors.black87,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                         if (order.deliveryPartnerName != null && order.deliveryPartnerName!.isNotEmpty)
                           Text(
@@ -652,7 +652,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             style: GoogleFonts.robotoMono(
                               fontSize: 10,
                               color: Colors.black87,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                         _sep(),
                       ] else if (order.orderType == 'QuickSale' || order.orderType == 'Quick Sale') ...[
@@ -663,7 +663,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: Colors.black87,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                         ),
                         _sep(),
                       ],
@@ -673,7 +673,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           style: GoogleFonts.robotoMono(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Colors.black)),
+                              color: Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
 
                       _sep(),
 
@@ -699,7 +699,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                       fontWeight: FontWeight.w600,
                                       color: item.isRefunded
                                           ? const Color(0xFFB45309)
-                                          : Colors.black87)),
+                                          : Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                             ),
                             Expanded(
                               child: Text(
@@ -711,7 +711,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                       fontWeight: FontWeight.w600,
                                       color: item.isRefunded
                                           ? const Color(0xFFB45309)
-                                          : Colors.black)),
+                                          : Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                             ),
                             Text(formatCurrency(item.lineTotal),
                                 style: GoogleFonts.robotoMono(
@@ -719,7 +719,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                     fontWeight: FontWeight.w700,
                                     color: item.isRefunded
                                         ? const Color(0xFFB45309)
-                                        : Colors.black)),
+                                        : Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                           ],
                         ),
                         for (final ci in item.comboItems) ...[
@@ -750,7 +750,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF92400E),
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -854,7 +854,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.black87,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -941,7 +941,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: Colors.black87,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           ),
                         ),
                         for (final d in order.refundDestinationTotals)
@@ -967,12 +967,12 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           style: GoogleFonts.robotoMono(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Colors.black)),
+                              color: Colors.black).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                       const SizedBox(height: 4),
                       Text('Powered by IQ POS',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.robotoMono(
-                              fontSize: 9, color: Colors.black54)),
+                              fontSize: 9, color: Colors.black54).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
                     ],
                   ),
                 ),
@@ -1000,7 +1000,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                         ),
                         child: Text('Close',
                             style: GoogleFonts.inter(
-                                color: Colors.white, fontWeight: FontWeight.w700)),
+                                color: Colors.white, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                       ),
                     ),
                     if (_isSyncRequired) ...[
@@ -1016,7 +1016,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                           ),
                           child: Text('Update Product',
                               style: GoogleFonts.inter(
-                                  color: Colors.white, fontWeight: FontWeight.w700)),
+                                  color: Colors.white, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                         ),
                       ),
                     ],
@@ -1040,7 +1040,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                   ),
                   child: Text('Done',
                       style: GoogleFonts.inter(
-                          color: Colors.white, fontWeight: FontWeight.w700)),
+                          color: Colors.white, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
               ),
           ],
@@ -1060,7 +1060,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
         style: GoogleFonts.robotoMono(
             fontSize: 9.5,
             fontWeight: FontWeight.w700,
-            color: Colors.black87),
+            color: Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
       );
 
   Widget _subLine(String name) => Padding(
@@ -1069,7 +1069,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
             style: GoogleFonts.robotoMono(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: Colors.black87)),
+                color: Colors.black87).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
       );
 
   Widget _nestedSubLine(String name) => Padding(
@@ -1078,7 +1078,7 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
             style: GoogleFonts.robotoMono(
                 fontSize: 10.0,
                 fontWeight: FontWeight.w500,
-                color: Colors.black54)),
+                color: Colors.black54).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
       );
 
   List<Widget> _buildCouponTotalsRows(
@@ -1135,14 +1135,14 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
                 style: GoogleFonts.robotoMono(
                     fontSize: 11.5,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-                    color: color ?? (bold ? Colors.black : Colors.black87))),
+                    color: color ?? (bold ? Colors.black : Colors.black87)).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
           ),
           const SizedBox(width: 8),
           Text(value,
               style: GoogleFonts.robotoMono(
                   fontSize: 11.5,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                  color: color ?? (bold ? Colors.black : Colors.black87))),
+                  color: color ?? (bold ? Colors.black : Colors.black87)).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil'])),
         ],
       );
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../constants/app_fonts.dart';
 import '../printing/esc_pos.dart';
 
 /// Displays [lines] in the exact receipt-style thermal paper layout used for
@@ -110,7 +111,7 @@ class ThermalReceiptPreview extends StatelessWidget {
       fontWeight:
           (line.bold || line.doubleSize) ? FontWeight.w700 : FontWeight.w500,
       color: line.isSeparator ? Colors.black54 : Colors.black,
-    );
+    ).copyWith(fontFamilyFallback: const ['Roboto Mono', kTamilFontFamily]);
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: line.doubleSize ? 2.5 : 0.5),

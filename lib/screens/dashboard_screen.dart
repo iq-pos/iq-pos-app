@@ -313,12 +313,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
             letterSpacing: -0.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 3),
         Text(
           "Today's performance at a glance • ${_todayLabel()}",
-          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -328,7 +328,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       icon: const Icon(Icons.refresh_rounded, size: 18),
       label: Text(
         'Refresh',
-        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.white,
@@ -509,7 +509,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
                           letterSpacing: -0.3,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         "Today's revenue contribution",
@@ -517,7 +517,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -535,7 +535,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -572,12 +572,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Category breakdown updates with completed orders.',
-                      style: GoogleFonts.inter(fontSize: 11, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 11, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -712,7 +712,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: labelColor,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -742,7 +742,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               fontWeight: FontWeight.w800,
               color: valueColor,
               letterSpacing: -0.5,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           Row(
             children: [
@@ -759,7 +759,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                     color: subtitleColor,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -791,7 +791,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -801,7 +801,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -866,7 +866,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: selected ? Colors.white : AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -890,7 +890,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 TextButton(
@@ -903,7 +903,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Text(
                     _topProductLimit == 5 ? 'View All' : 'Show Less',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -968,12 +968,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${_count(product.quantity)} units sold',
-                  style: GoogleFonts.inter(fontSize: 11, color: AppConstants.posTextLight),
+                  style: GoogleFonts.inter(fontSize: 11, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -988,7 +988,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 2),
               Text(
@@ -997,7 +997,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: positive ? const Color(0xFF059669) : const Color(0xFFDC2626),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1074,12 +1074,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 2),
         Text(
           'Last $_ordersPerPage transactions per page',
-          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1094,7 +1094,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           icon: const Icon(Icons.refresh_rounded, size: 16),
           label: Text(
             'Reload',
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppConstants.posTextMedium,
@@ -1110,7 +1110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             icon: const Icon(Icons.add_rounded, size: 18),
             label: Text(
               'New Order',
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppConstants.posGreen,
@@ -1177,7 +1177,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           fontWeight: FontWeight.w800,
           color: const Color(0xFF64748B),
           letterSpacing: 0.4,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1197,7 +1197,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posGreenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -1210,7 +1210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -1223,7 +1223,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -1237,7 +1237,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     order.paymentMethod,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1256,7 +1256,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _dateTime(order.createdAt),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1314,7 +1314,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(width: 6),
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1352,7 +1352,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text(
                   rangeText,
-                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 10),
                 controls,
@@ -1363,7 +1363,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Expanded(
                   child: Text(
                     rangeText,
-                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 controls,
@@ -1450,7 +1450,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected ? Colors.white : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -1461,7 +1461,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _ellipsis() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text('…', style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight)),
+      child: Text('…', style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
     );
   }
 
@@ -1559,13 +1559,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 4),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
@@ -1579,7 +1579,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               child: Text(
                 'Try Again',
-                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1600,7 +1600,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Expanded(
             child: Text(
               'Showing last known data — $message',
-              style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF92400E)),
+              style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF92400E)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           TextButton(
@@ -1613,7 +1613,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: Text(
               'Retry',
-              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1650,13 +1650,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),

@@ -72,7 +72,7 @@ class _SalesCommissionComboChartState extends State<SalesCommissionComboChart> {
             style: GoogleFonts.inter(
               fontSize: 13.5,
               color: const Color(0xFF64748B),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       );
@@ -350,7 +350,7 @@ class _ComboChartPainter extends CustomPainter {
           fontSize: 11.5,
           height: 1.4,
           color: Colors.white,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         children: [
           TextSpan(
             text: '${lines.first}\n',
@@ -358,7 +358,7 @@ class _ComboChartPainter extends CustomPainter {
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF86EFAC),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           TextSpan(text: lines.skip(1).join('\n')),
         ],
@@ -403,7 +403,7 @@ class _ComboChartPainter extends CustomPainter {
           fontSize: 11.5,
           fontWeight: fontWeight,
           color: color,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
       textAlign: align,
       maxLines: 1,

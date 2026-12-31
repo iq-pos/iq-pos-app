@@ -1017,7 +1017,7 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final reportBytes = buildProductReport(
+      final reportBytes = await buildProductReportAsync(
         businessName: header.businessName,
         address: header.address,
         addrLine1: header.addrLine1,
@@ -1078,7 +1078,7 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final reportBytes = buildCategoryReport(
+      final reportBytes = await buildCategoryReportAsync(
         businessName: header.businessName,
         address: header.address,
         addrLine1: header.addrLine1,

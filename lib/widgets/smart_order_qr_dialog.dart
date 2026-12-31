@@ -288,7 +288,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -296,7 +296,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -380,7 +380,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posRed,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
@@ -438,7 +438,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
                     fontSize: 11.5,
                     color: AppConstants.posTextMedium,
                     height: 1.35,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             );
@@ -455,7 +455,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
           ),
           child: Text(
             'Close',
-            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         if (!widget.requireSmartOrderingModule ||
@@ -476,7 +476,7 @@ class _SmartOrderQrDialogState extends State<SmartOrderQrDialog> {
                 : const Icon(Icons.print_rounded, size: 16, color: Colors.white),
             label: Text(
               _isPrinting ? 'Printing...' : 'Print QR Playcard',
-              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0F766E),

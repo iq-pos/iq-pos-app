@@ -81,7 +81,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
         SnackBar(
           content: Text(
             'Cash Register opened with ${formatCurrency(amt)} float (Shift #${res['shift_number']})',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posGreen,
         ),
@@ -131,11 +131,11 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   'Set initial opening cash float for this till',
-                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -163,7 +163,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                     Expanded(
                       child: Text(
                         'This station is a Subterminal. The Cash Register must be opened from the Primary Terminal.',
-                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFB91C1C)),
+                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFB91C1C)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -178,7 +178,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 8),
 
@@ -190,14 +190,14 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posGreen,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               decoration: InputDecoration(
                 prefixText: '₹ ',
                 prefixStyle: GoogleFonts.inter(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 filled: true,
                 fillColor: AppConstants.posGreenLight,
                 border: OutlineInputBorder(
@@ -227,7 +227,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   side: const BorderSide(color: AppConstants.posBorderMedium),
                   onPressed: () {
                     setState(() {
@@ -246,16 +246,16 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 6),
             TextField(
               controller: _notesController,
               maxLines: 2,
-              style: GoogleFonts.inter(fontSize: 13),
+              style: GoogleFonts.inter(fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               decoration: InputDecoration(
                 hintText: 'e.g., Morning shift start, handover from safe',
-                hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12),
+                hintStyle: GoogleFonts.inter(color: AppConstants.posTextLight, fontSize: 12).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 filled: true,
                 fillColor: AppConstants.posSurface,
                 border: OutlineInputBorder(
@@ -273,7 +273,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
               const SizedBox(height: 12),
               Text(
                 _error!,
-                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFDC2626), fontWeight: FontWeight.w600),
+                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFFDC2626), fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ],
@@ -282,7 +282,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
-          child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
+          child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ),
         ElevatedButton(
           onPressed: (_isSubmitting || !isPrimary) ? null : _submit,
@@ -294,7 +294,7 @@ class _OpenShiftDialogState extends State<OpenShiftDialog> {
           ),
           child: _isSubmitting
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-              : Text('Open Register & Kick Drawer', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              : Text('Open Register & Kick Drawer', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ),
       ],
       ),

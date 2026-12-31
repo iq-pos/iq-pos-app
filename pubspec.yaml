@@ -61,3 +61,13 @@ flutter:
     # Played on the Primary terminal when a Sub terminal sends in an order.
     - assets/sounds/
     - assets/images/
+
+  fonts:
+    - family: NotoSansTamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansTamil-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansTamil-Bold.ttf
+          weight: 700

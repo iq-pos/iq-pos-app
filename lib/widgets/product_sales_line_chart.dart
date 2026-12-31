@@ -34,7 +34,7 @@ class _ProductSalesLineChartState extends State<ProductSalesLineChart> {
         child: Center(
           child: Text(
             'No trend data available for this range',
-            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
+            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       );
@@ -146,7 +146,7 @@ class _ProductSalesLineChartState extends State<ProductSalesLineChart> {
           fontSize: 10,
           fontWeight: isHovered ? FontWeight.w800 : FontWeight.w600,
           color: isHovered ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     });
   }
@@ -187,7 +187,7 @@ class _ProductSalesLineChartState extends State<ProductSalesLineChart> {
                 fontSize: 10,
                 color: const Color(0xFF94A3B8),
                 fontWeight: FontWeight.w500,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             Text(
               _formatCurrency(sales),
@@ -195,7 +195,7 @@ class _ProductSalesLineChartState extends State<ProductSalesLineChart> {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF34D399),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),

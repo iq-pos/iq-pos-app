@@ -166,7 +166,7 @@ class BarcodeView extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: AppConstants.posOrange,
           height: 1.4,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     }
 
@@ -201,7 +201,7 @@ class BarcodeView extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     letterSpacing: 1.4,
                     color: Colors.black,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                 ),
               ],
             ],

@@ -888,7 +888,7 @@ class _DineInScreenState extends State<DineInScreen>
       SnackBar(
         content: Text(
           'Floor plan and tables updated.',
-          style: GoogleFonts.inter(color: Colors.white),
+          style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         backgroundColor: AppConstants.posGreenDark,
         behavior: SnackBarBehavior.floating,
@@ -1542,7 +1542,7 @@ class _DineInScreenState extends State<DineInScreen>
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ),
@@ -1556,7 +1556,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
                               letterSpacing: -0.3,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 10),
                           Text(
@@ -1567,7 +1567,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontWeight: FontWeight.w400,
                               color: AppConstants.posTextMedium,
                               height: 1.5,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 18),
                           Container(
@@ -1601,7 +1601,7 @@ class _DineInScreenState extends State<DineInScreen>
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF92400E),
                                       height: 1.4,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -1627,7 +1627,7 @@ class _DineInScreenState extends State<DineInScreen>
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ),
@@ -1860,7 +1860,7 @@ class _DineInScreenState extends State<DineInScreen>
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             backgroundColor: const Color(0xFFB45309),
             duration: const Duration(seconds: 3),
@@ -2660,14 +2660,14 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Adjust modifier quantities below:',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2686,7 +2686,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 10),
                   ConstrainedBox(
@@ -2715,7 +2715,7 @@ class _DineInScreenState extends State<DineInScreen>
                                           color: currentQty > 0
                                               ? AppConstants.posTextDark
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       Text(
                                         '+${formatCurrency(mod.price)} each',
@@ -2723,7 +2723,7 @@ class _DineInScreenState extends State<DineInScreen>
                                           fontSize: 12,
                                           color: const Color(0xFF8B5CF6),
                                           fontWeight: FontWeight.w600,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -2770,7 +2770,7 @@ class _DineInScreenState extends State<DineInScreen>
                                           color: currentQty > 0
                                               ? const Color(0xFF8B5CF6)
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                     InkWell(
@@ -2818,7 +2818,7 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const Spacer(),
                       Text(
@@ -2827,7 +2827,7 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreen,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2839,7 +2839,7 @@ class _DineInScreenState extends State<DineInScreen>
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -2865,7 +2865,7 @@ class _DineInScreenState extends State<DineInScreen>
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF8B5CF6),
@@ -3110,7 +3110,7 @@ class _DineInScreenState extends State<DineInScreen>
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -4075,7 +4075,7 @@ class _DineInScreenState extends State<DineInScreen>
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? Colors.white : AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         );
@@ -4130,7 +4130,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -4140,7 +4140,7 @@ class _DineInScreenState extends State<DineInScreen>
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -4183,7 +4183,7 @@ class _DineInScreenState extends State<DineInScreen>
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -4191,7 +4191,7 @@ class _DineInScreenState extends State<DineInScreen>
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppConstants.posTextLight,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -4266,7 +4266,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: _isFloorPlanView ? Colors.white : AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -4289,7 +4289,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posGreenDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -4307,7 +4307,7 @@ class _DineInScreenState extends State<DineInScreen>
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             )
           else
             SizedBox(height: 36, child: _buildFloorChips()),
@@ -4375,7 +4375,7 @@ class _DineInScreenState extends State<DineInScreen>
                           style: GoogleFonts.inter(
                             color: AppConstants.posTextLight,
                             fontSize: 14,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -4509,7 +4509,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -4519,7 +4519,7 @@ class _DineInScreenState extends State<DineInScreen>
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -4583,7 +4583,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -4641,7 +4641,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -4805,7 +4805,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
                       height: 1.15,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   if (_openingTableId == table.id) ...[
                     const SizedBox(height: 4),
@@ -4834,7 +4834,7 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 9.5 * labelScale,
                           fontWeight: FontWeight.w700,
                           color: pillFg,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -4933,7 +4933,7 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: statusColor,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -4944,7 +4944,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 4),
                   Row(
@@ -4954,7 +4954,7 @@ class _DineInScreenState extends State<DineInScreen>
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       if (table.pax > 0) ...[
                         const SizedBox(width: 8),
@@ -4973,7 +4973,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -5003,7 +5003,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: statusColor,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                     ),
                   ),
@@ -5029,7 +5029,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -5097,14 +5097,14 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Text(
                     '${table.floorName ?? _selectedFloor?.name ?? 'Floor'}  •  ID #${table.id}',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -5140,7 +5140,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF9CA3AF),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -5148,7 +5148,7 @@ class _DineInScreenState extends State<DineInScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: const Color(0xFF9CA3AF),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -5196,7 +5196,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF047857),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -5204,7 +5204,7 @@ class _DineInScreenState extends State<DineInScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: const Color(0xFF059669),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5258,7 +5258,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF047857),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -5266,7 +5266,7 @@ class _DineInScreenState extends State<DineInScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: const Color(0xFF059669),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5320,7 +5320,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF1D4ED8),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -5328,7 +5328,7 @@ class _DineInScreenState extends State<DineInScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: const Color(0xFF3B82F6),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -5353,7 +5353,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -5396,7 +5396,7 @@ class _DineInScreenState extends State<DineInScreen>
           style: GoogleFonts.inter(
             fontSize: 11,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -5478,14 +5478,14 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: const Color(0xFFB91C1C),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         '${table.floorName ?? _selectedFloor?.name ?? ""}  •  ID: #${table.id}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: const Color(0xFF7F1D1D),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -5503,7 +5503,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFFB91C1C),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -5538,7 +5538,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -5548,7 +5548,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 13,
                         color: AppConstants.posTextMedium,
                         height: 1.45,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 22),
                     SizedBox(
@@ -5564,7 +5564,7 @@ class _DineInScreenState extends State<DineInScreen>
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppConstants.posGreen,
@@ -5584,7 +5584,7 @@ class _DineInScreenState extends State<DineInScreen>
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ],
@@ -5663,7 +5663,7 @@ class _DineInScreenState extends State<DineInScreen>
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF92400E),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -5686,7 +5686,7 @@ class _DineInScreenState extends State<DineInScreen>
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -5708,7 +5708,7 @@ class _DineInScreenState extends State<DineInScreen>
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -5760,7 +5760,7 @@ class _DineInScreenState extends State<DineInScreen>
               ? 'Could not load products.\nUse Refresh in the header to try again.'
               : 'No products found',
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(color: AppConstants.posTextLight),
+          style: GoogleFonts.inter(color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -5914,7 +5914,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -5934,7 +5934,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -5956,7 +5956,7 @@ class _DineInScreenState extends State<DineInScreen>
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
                     height: 1.15,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -5973,7 +5973,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posGreen,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     if (!product.hasVariationOptions && product.trackStock)
                       Builder(
@@ -6000,7 +6000,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 color: cardStock <= 5
                                     ? Colors.red.shade700
                                     : AppConstants.posTextLight,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           );
                         },
@@ -6052,7 +6052,7 @@ class _DineInScreenState extends State<DineInScreen>
                       color: product.isCombo
                           ? const Color(0xFFD97706)
                           : const Color(0xFF7C3AED),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 )
               else
@@ -6070,7 +6070,7 @@ class _DineInScreenState extends State<DineInScreen>
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
             ],
@@ -6087,7 +6087,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
                   height: 1.25,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -6108,7 +6108,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (!product.hasVariationOptions && product.trackStock)
                 Builder(
@@ -6131,7 +6131,7 @@ class _DineInScreenState extends State<DineInScreen>
                           color: cardStock <= 5
                               ? Colors.red.shade700
                               : AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     );
                   },
@@ -6227,7 +6227,7 @@ class _DineInScreenState extends State<DineInScreen>
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posGreen,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -6268,7 +6268,7 @@ class _DineInScreenState extends State<DineInScreen>
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posGreenDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(width: 3),
                                   const Icon(Icons.edit_outlined, size: 11, color: AppConstants.posGreenDark),
@@ -6283,7 +6283,7 @@ class _DineInScreenState extends State<DineInScreen>
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -6334,7 +6334,7 @@ class _DineInScreenState extends State<DineInScreen>
                               fontSize: 12.5,
                               color: AppConstants.posRed,
                               fontWeight: FontWeight.w700,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -6505,7 +6505,7 @@ class _DineInScreenState extends State<DineInScreen>
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -6556,7 +6556,7 @@ class _DineInScreenState extends State<DineInScreen>
                                         color: cartState.appliedCoupons.isNotEmpty
                                             ? AppConstants.posGreenDark
                                             : AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -6649,7 +6649,7 @@ class _DineInScreenState extends State<DineInScreen>
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -6716,7 +6716,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -6750,7 +6750,7 @@ class _DineInScreenState extends State<DineInScreen>
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           Text(
@@ -6758,7 +6758,7 @@ class _DineInScreenState extends State<DineInScreen>
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -6912,7 +6912,7 @@ class _DineInScreenState extends State<DineInScreen>
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF6B21A8),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -6932,7 +6932,7 @@ class _DineInScreenState extends State<DineInScreen>
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF047857),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -6979,7 +6979,7 @@ class _DineInScreenState extends State<DineInScreen>
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posRed,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const Spacer(),
               Container(
@@ -6994,7 +6994,7 @@ class _DineInScreenState extends State<DineInScreen>
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -7020,7 +7020,7 @@ class _DineInScreenState extends State<DineInScreen>
                             color: const Color(0xFF991B1B),
                             decoration: TextDecoration.lineThrough,
                             decorationColor: AppConstants.posRed,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         for (final c in item.comboItemNames)
                           Text(
@@ -7028,7 +7028,7 @@ class _DineInScreenState extends State<DineInScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: const Color(0xFFD97706),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         for (final m in item.modifierNames)
                           Text(
@@ -7036,7 +7036,7 @@ class _DineInScreenState extends State<DineInScreen>
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                       ],
                     ),
@@ -7056,7 +7056,7 @@ class _DineInScreenState extends State<DineInScreen>
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -7092,7 +7092,7 @@ class _DineInScreenState extends State<DineInScreen>
                   (isTotal
                       ? AppConstants.posTextDark
                       : AppConstants.posTextMedium),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         const SizedBox(width: 8),
@@ -7106,7 +7106,7 @@ class _DineInScreenState extends State<DineInScreen>
                 (isTotal
                     ? AppConstants.posTextDark
                     : AppConstants.posTextMedium),
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -7250,7 +7250,7 @@ class _FloorRefreshButtonState extends State<_FloorRefreshButton>
                       color: busy
                           ? AppConstants.posTextLight
                           : AppConstants.posGreenDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),

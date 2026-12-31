@@ -53,23 +53,23 @@ class _HomeScreenState extends State<HomeScreen>
         title: Text(
           'Sign Out',
           style: GoogleFonts.inter(
-              color: AppConstants.textPrimary, fontWeight: FontWeight.w700),
+              color: AppConstants.textPrimary, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Are you sure you want to sign out?',
-          style: GoogleFonts.inter(color: AppConstants.textSecondary),
+          style: GoogleFonts.inter(color: AppConstants.textSecondary).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancel',
-                style: GoogleFonts.inter(color: AppConstants.textSecondary)),
+                style: GoogleFonts.inter(color: AppConstants.textSecondary).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Sign Out',
                 style: GoogleFonts.inter(
-                    color: AppConstants.error, fontWeight: FontWeight.w600)),
+                    color: AppConstants.error, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -162,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen>
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppConstants.textPrimary,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const Spacer(),
           IconButton(
@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen>
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     color: Colors.white70,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen>
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -233,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen>
                       fontSize: 12,
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -253,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen>
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),
@@ -311,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen>
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppConstants.textPrimary,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 2),
           Text(
@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen>
             style: GoogleFonts.inter(
               fontSize: 11,
               color: AppConstants.textSecondary,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -343,7 +343,7 @@ class _HomeScreenState extends State<HomeScreen>
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppConstants.textPrimary,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 16),
           _infoRow(Icons.business_rounded, 'Company', _user?.companyName ?? '—'),
@@ -376,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Text(
               label,
               style: GoogleFonts.inter(
-                  color: AppConstants.textSecondary, fontSize: 13),
+                  color: AppConstants.textSecondary, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -386,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen>
                 color: valueColor ?? AppConstants.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               textAlign: TextAlign.end,
             ),
           ),
@@ -421,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen>
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppConstants.textPrimary,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 12),
         GridView.builder(
@@ -472,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen>
                   color: AppConstants.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),

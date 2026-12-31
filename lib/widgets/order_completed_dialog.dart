@@ -250,7 +250,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                     color: AppConstants.posRed,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -261,7 +261,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posRed,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 8),
             Text(
@@ -269,7 +269,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 20),
             Row(
@@ -282,7 +282,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                     style: GoogleFonts.inter(
                       color: AppConstants.posTextMedium,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -302,7 +302,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                     style: GoogleFonts.inter(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -342,7 +342,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -353,7 +353,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
               fontWeight: FontWeight.w700,
               fontSize: 15,
               color: Colors.black,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           if (isQuickSale)
@@ -363,7 +363,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: Colors.black87,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             )
           else
             Text(
@@ -372,7 +372,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: Colors.black87,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           const SizedBox(height: 4),
           Text(
@@ -381,7 +381,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Text(
@@ -390,7 +390,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
               color: AppConstants.posGreenDark,
               fontWeight: FontWeight.w800,
               fontSize: 16,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 6),
           Text(
@@ -401,7 +401,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
               color: Colors.black87,
               fontSize: 12.5,
               height: 1.3,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 18),
           Align(
@@ -425,7 +425,7 @@ class _OrderCompletedDialogState extends State<OrderCompletedDialog> {
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),

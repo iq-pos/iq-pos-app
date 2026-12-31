@@ -450,7 +450,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
               fontSize: 13.5,
               fontWeight: FontWeight.w400,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -501,7 +501,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 200),
@@ -515,7 +515,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ],
@@ -630,7 +630,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                                           color: _activeTab == CustomerPopupTab.search
                                               ? AppConstants.posGreenDark
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ],
@@ -670,7 +670,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                                           color: _activeTab == CustomerPopupTab.add
                                               ? AppConstants.posGreenDark
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ],
@@ -717,7 +717,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posGreenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 widget.currentPhone ?? '',
@@ -725,7 +725,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -742,7 +742,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFDC2626),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -790,7 +790,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFDC2626),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -824,7 +824,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         Row(
@@ -841,7 +841,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
                   letterSpacing: 0.8,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 decoration: InputDecoration(
                   hintText: 'Enter customer phone number',
                   prefixIcon: const Icon(Icons.phone_rounded, color: AppConstants.posGreen, size: 20),
@@ -885,7 +885,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                         const SizedBox(width: 4),
                         Text(
                           'Search',
-                          style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -934,7 +934,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               Container(
@@ -950,7 +950,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -958,13 +958,13 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
           const SizedBox(height: 12),
           Text(
             'Customer Name',
-            style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium),
+            style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           TextField(
             controller: _searchFoundNameController,
             focusNode: _searchFoundNameFocusNode,
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -983,7 +983,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
               const SizedBox(width: 6),
               Text(
                 _foundCustomer!['phone']?.toString() ?? _searchPhoneController.text,
-                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -995,7 +995,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
               label: Text(
                 'Add to Order',
-                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppConstants.posGreen,
@@ -1033,7 +1033,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1045,7 +1045,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
               fontSize: 12,
               color: AppConstants.posTextMedium,
               height: 1.4,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -1055,7 +1055,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 16, color: AppConstants.posGreenDark),
               label: Text(
                 'Switch to Add Customer',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posGreenDark),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posGreenDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppConstants.posGreenBorder),
@@ -1087,7 +1087,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -1099,7 +1099,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
             fontSize: 14.5,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: InputDecoration(
             hintText: 'Enter customer name (e.g. John Doe)',
             prefixIcon: const Icon(Icons.person_outline_rounded, color: AppConstants.posGreen, size: 20),
@@ -1120,7 +1120,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -1135,7 +1135,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
             letterSpacing: 0.8,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: InputDecoration(
             hintText: 'Enter customer phone number',
             prefixIcon: const Icon(Icons.phone_outlined, color: AppConstants.posGreen, size: 20),
@@ -1177,7 +1177,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                       const SizedBox(width: 10),
                       Text(
                         'Saving Customer...',
-                        style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   )
@@ -1189,7 +1189,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                           const SizedBox(width: 8),
                           Text(
                             'Customer Saved!',
-                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       )
@@ -1200,7 +1200,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                           const SizedBox(width: 8),
                           Text(
                             'Add Customer',
-                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -1238,7 +1238,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1249,7 +1249,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1342,7 +1342,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -1371,7 +1371,7 @@ class _AddCustomerDialogState extends State<AddCustomerDialog> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),

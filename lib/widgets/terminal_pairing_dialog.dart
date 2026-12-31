@@ -89,7 +89,7 @@ class TerminalPairingDialog extends StatelessWidget {
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -100,7 +100,7 @@ class TerminalPairingDialog extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF92400E),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -119,7 +119,7 @@ class TerminalPairingDialog extends StatelessWidget {
                       fontSize: 13.5,
                       height: 1.45,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 14),
                   Container(
@@ -147,7 +147,7 @@ class TerminalPairingDialog extends StatelessWidget {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -158,7 +158,7 @@ class TerminalPairingDialog extends StatelessWidget {
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         if (currentDeviceName != null &&
                             currentDeviceName!.trim().isNotEmpty) ...[
@@ -169,7 +169,7 @@ class TerminalPairingDialog extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -178,7 +178,7 @@ class TerminalPairingDialog extends StatelessWidget {
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posGreenDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ],
@@ -221,7 +221,7 @@ class TerminalPairingDialog extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             fontSize: 13,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -248,7 +248,7 @@ class TerminalPairingDialog extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -357,7 +357,7 @@ class TerminalApprovalBlockedDialog extends StatelessWidget {
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -368,7 +368,7 @@ class TerminalApprovalBlockedDialog extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: accent,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -386,7 +386,7 @@ class TerminalApprovalBlockedDialog extends StatelessWidget {
                   fontSize: 13.5,
                   height: 1.45,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             Container(
@@ -418,7 +418,7 @@ class TerminalApprovalBlockedDialog extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),

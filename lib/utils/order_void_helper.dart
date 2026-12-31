@@ -145,7 +145,7 @@ class OrderVoidHelper {
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -161,7 +161,7 @@ class OrderVoidHelper {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 12),
               Container(
@@ -182,7 +182,7 @@ class OrderVoidHelper {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       orderNumber,
@@ -190,7 +190,7 @@ class OrderVoidHelper {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posRed,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -222,7 +222,7 @@ class OrderVoidHelper {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const Spacer(),
                           Text(
@@ -231,7 +231,7 @@ class OrderVoidHelper {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -253,7 +253,7 @@ class OrderVoidHelper {
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                         color: const Color(0xFF991B1B),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     for (final c in item.comboItemNames)
                                       Text(
@@ -261,7 +261,7 @@ class OrderVoidHelper {
                                         style: GoogleFonts.inter(
                                           fontSize: 11,
                                           color: const Color(0xFFD97706),
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     for (final m in item.modifierNames)
                                       Text(
@@ -269,7 +269,7 @@ class OrderVoidHelper {
                                         style: GoogleFonts.inter(
                                           fontSize: 11,
                                           color: AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                   ],
                                 ),
@@ -292,7 +292,7 @@ class OrderVoidHelper {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posRed,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -310,7 +310,7 @@ class OrderVoidHelper {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -331,7 +331,7 @@ class OrderVoidHelper {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           ElevatedButton(
@@ -350,7 +350,7 @@ class OrderVoidHelper {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

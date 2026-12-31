@@ -607,7 +607,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreenDark,
         duration: const Duration(seconds: 3),
@@ -691,7 +691,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF334155),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -711,7 +711,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -728,7 +728,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -752,7 +752,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         );
                       }).toList(),
@@ -786,7 +786,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -825,7 +825,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
             children: [
               Text(
                 'Layout:',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
+                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 8),
               _toolButton(
@@ -858,7 +858,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
             children: [
               Text(
                 'Move:',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
+                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               _directionalMoveButton(
                 key: const Key('move_left_btn'),
@@ -924,7 +924,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     children: [
                       Text(
                         'Table: ',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         t.tableName,
@@ -932,7 +932,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -941,7 +941,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     children: [
                       Text(
                         'Shape:',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(width: 6),
                       AppDropdown<String>(
@@ -964,7 +964,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     children: [
                       Text(
                         'Size:',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(width: 6),
                       _headerResizeButton(
@@ -994,7 +994,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF94A3B8),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
         ],
       ),
@@ -1046,7 +1046,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: isHolding ? AppConstants.posGreenDark : const Color(0xFF334155),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1141,7 +1141,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                     color: !enabled
                         ? const Color(0xFF94A3B8)
                         : (isActive ? AppConstants.posGreenDark : const Color(0xFF334155)),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1219,12 +1219,12 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF475569),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 'Create tables in Settings → Floor & Table Management.',
-                                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -1361,7 +1361,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF1E293B),
                           height: 1.15,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1378,7 +1378,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
                         color: isMovable ? const Color(0xFFB45309) : statusColor,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -1408,7 +1408,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
               'Tap to select · Long-press table to drag smoothly · Use Left/Right/Top/Bottom & + / - in header',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF64748B)),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           const SizedBox(width: 12),
@@ -1424,7 +1424,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF334155),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

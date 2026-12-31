@@ -74,7 +74,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -103,16 +103,16 @@ class _CategoryScreenState extends State<CategoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Delete Category',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         content: Text(
           'Are you sure you want to delete category "${category.name}"? This action cannot be undone.',
-          style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
+            child: Text('Cancel', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -145,7 +145,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
               backgroundColor: AppConstants.posRed,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text('Delete', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -198,7 +198,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 4),
               Text(
@@ -206,7 +206,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -221,7 +221,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppConstants.posGreen,
@@ -269,10 +269,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       _searchQuery = v;
                       _loadCategoriesFromCatalog(page: 1);
                     },
-                    style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: InputDecoration(
                       hintText: 'Search categories...',
-                      hintStyle: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight),
+                      hintStyle: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF9CA3AF)),
                       filled: true,
                       fillColor: const Color(0xFFF9FAFB),
@@ -287,7 +287,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 const Spacer(),
                 Text(
                   'Showing 40 categories per page',
-                  style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -320,7 +320,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'No categories found',
-                          style: GoogleFonts.inter(fontSize: 15, color: AppConstants.posTextMedium),
+                          style: GoogleFonts.inter(fontSize: 15, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -355,7 +355,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                       style: GoogleFonts.inter(
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posGreen,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ),
@@ -366,7 +366,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                     fontWeight: FontWeight.w600,
                                     fontSize: 14,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ),
@@ -379,7 +379,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -419,7 +419,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                         color: cat.isActive
                                             ? AppConstants.posGreen
                                             : AppConstants.posTextMedium,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ],
                                 ),
@@ -459,7 +459,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
               children: [
                 Text(
                   'Showing $startItem-$endItem of $_totalCount categories',
-                  style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const Spacer(),
                 _buildPaginationControls(),
@@ -480,7 +480,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         fontWeight: FontWeight.w700,
         color: AppConstants.posTextMedium,
         letterSpacing: 0.5,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
   }
 
@@ -512,7 +512,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     fontSize: 13,
                     fontWeight: p == _currentPage ? FontWeight.w700 : FontWeight.w500,
                     color: p == _currentPage ? Colors.white : AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),

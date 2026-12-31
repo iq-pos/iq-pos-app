@@ -1783,7 +1783,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       showModifierPrice: labelCfg.showModifierPrice,
     );
     final size = printer.resolvedLabelSize;
-    final bytes = buildProductLabelsBytes(
+    final bytes = await buildProductLabelsBytesAsync(
       labels,
       protocol: printer.labelProtocol,
       widthMm: size.widthMm,
@@ -1984,7 +1984,7 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
           showModifierPrice: labelCfg.showModifierPrice,
         );
         final size = printer.resolvedLabelSize;
-        final bytes = buildProductLabelsBytes(
+        final bytes = await buildProductLabelsBytesAsync(
           effectiveLabels,
           protocol: printer.labelProtocol,
           widthMm: size.widthMm,

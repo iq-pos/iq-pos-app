@@ -282,7 +282,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -293,7 +293,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posRed,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             if (!ApiErrorHelper.shouldShowStandardError(_errorMessage)) ...[
               const SizedBox(height: 8),
@@ -302,7 +302,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
             const Spacer(),
@@ -321,7 +321,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                     style: GoogleFonts.inter(
                       color: AppConstants.posTextMedium,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -357,7 +357,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                           style: GoogleFonts.inter(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                 ),
               ],
@@ -394,7 +394,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -405,7 +405,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
               fontWeight: FontWeight.w700,
               fontSize: 15,
               color: Colors.black,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           Text(
@@ -413,7 +413,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
             style: GoogleFonts.inter(
               color: AppConstants.posTextDark,
               fontSize: 13,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           if (widget.floorName != null) ...[
             const SizedBox(height: 2),
@@ -422,7 +422,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
               style: GoogleFonts.inter(
                 color: AppConstants.posTextMedium,
                 fontSize: 12,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
           const SizedBox(height: 12),
@@ -441,7 +441,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   '${widget.itemCount} items',
@@ -449,7 +449,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -470,7 +470,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   formatCurrency(_savedTotal ?? widget.initialTotal),
@@ -478,7 +478,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: const Color(0xFFF59E0B),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -508,7 +508,7 @@ class _KitchenInDialogState extends State<KitchenInDialog> {
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),

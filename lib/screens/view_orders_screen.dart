@@ -224,7 +224,7 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                     fontSize: isCompact ? 12 : 13,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6366F1),
@@ -248,7 +248,7 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                     fontSize: isCompact ? 12 : 13,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
@@ -272,7 +272,7 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                     fontSize: isCompact ? 12 : 13,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(

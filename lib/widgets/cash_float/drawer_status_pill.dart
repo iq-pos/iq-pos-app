@@ -100,7 +100,7 @@ class DrawerStatusPill extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: fg,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ],
@@ -205,7 +205,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -213,7 +213,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 28),
                 Center(
@@ -236,7 +236,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -274,13 +274,13 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                                 'Cash Register Overview',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 'Shift #${shift.shiftNumber} • ${shift.terminalName}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium),
+                                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -295,7 +295,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                           ),
                           child: Text(
                             formatCurrency(shift.expectedCash),
-                            style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w900, color: AppConstants.posGreenDark),
+                            style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w900, color: AppConstants.posGreenDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -326,7 +326,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                     ),
                     const SizedBox(height: 20),
 
-                    Text('Quick Actions', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark)),
+                    Text('Quick Actions', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     const SizedBox(height: 10),
 
                     if (isPrimary) ...[
@@ -404,7 +404,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                             }
                           },
                           icon: const Icon(Icons.lock_clock_rounded, size: 18),
-                          label: Text('Close Sale & End Shift (Z-Report)', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                          label: Text('Close Sale & End Shift (Z-Report)', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFB45309),
                             foregroundColor: Colors.white,
@@ -428,7 +428,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                             Expanded(
                               child: Text(
                                 'Subterminals operate in read-only drawer mode. All cash sales from this station are credited to the Primary Terminal till.',
-                                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextDark),
+                                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -449,7 +449,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
                         icon: const Icon(Icons.history_rounded, size: 18),
                         label: Text(
                           'View Shift History & Consolidated Reports',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppConstants.posTextDark,
@@ -470,9 +470,9 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
     return Expanded(
       child: Column(
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium)),
+          Text(label, style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           const SizedBox(height: 3),
-          Text(value, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppConstants.posTextDark)),
+          Text(value, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ],
       ),
     );
@@ -508,7 +508,7 @@ class _DrawerActionSheetState extends State<_DrawerActionSheet> {
           children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(height: 4),
-            Text(label, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppConstants.posTextDark)),
+            Text(label, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ],
         ),
       ),

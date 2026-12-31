@@ -207,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
             letterSpacing: -0.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         Text(
@@ -215,7 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           style: GoogleFonts.inter(
             fontSize: 14.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -424,7 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             fontSize: 14,
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(width: 12),
         const Expanded(child: Divider(height: 1, color: Color(0xFFEFEFEF))),
@@ -442,7 +442,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             color: AppConstants.posTextDark,
             fontSize: 13,
             fontWeight: FontWeight.w700,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
@@ -453,7 +453,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           style: GoogleFonts.inter(
             color: AppConstants.posTextDark,
             fontSize: 14.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppConstants.posTextMedium),
           hint: Text(
@@ -461,7 +461,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             style: GoogleFonts.inter(
               color: AppConstants.posTextLight,
               fontSize: 14,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           decoration: InputDecoration(
             filled: true,
@@ -522,7 +522,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                 color: AppConstants.posRed,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -572,7 +572,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               color: AppConstants.posGreenDark,
               fontSize: 12,
               fontWeight: FontWeight.w500,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -591,7 +591,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           style: GoogleFonts.inter(
             color: AppConstants.posTextMedium,
             fontSize: 14,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -603,7 +603,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                 color: AppConstants.posGreen,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),

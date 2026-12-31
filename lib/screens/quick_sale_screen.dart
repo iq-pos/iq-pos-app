@@ -1156,14 +1156,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Adjust modifier quantities below:',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1182,7 +1182,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 10),
                   ConstrainedBox(
@@ -1209,7 +1209,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.black,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                       Text(
                                         '+${formatCurrency(mod.price)} each',
@@ -1217,7 +1217,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                           fontSize: 12,
                                           color: const Color(0xFF8B5CF6),
                                           fontWeight: FontWeight.w600,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -1264,7 +1264,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                           color: currentQty > 0
                                               ? const Color(0xFF8B5CF6)
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                     InkWell(
@@ -1312,7 +1312,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const Spacer(),
                       Text(
@@ -1321,7 +1321,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreen,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1333,7 +1333,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -1359,7 +1359,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF8B5CF6),
@@ -1515,7 +1515,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
               style: GoogleFonts.inter(
                 fontSize: 15,
                 color: AppConstants.posTextLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             if (failed) ...[
               const SizedBox(height: 6),
@@ -1524,7 +1524,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ],
@@ -1681,7 +1681,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -1701,7 +1701,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -1723,7 +1723,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
                     height: 1.15,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1740,7 +1740,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posGreen,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     if (!product.hasVariationOptions && product.trackStock)
                       Builder(
@@ -1767,7 +1767,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                 color: cardStock <= 5
                                     ? Colors.red.shade700
                                     : AppConstants.posTextLight,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           );
                         },
@@ -1819,7 +1819,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       color: product.isCombo
                           ? const Color(0xFFD97706)
                           : const Color(0xFF7C3AED),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 )
               else
@@ -1837,7 +1837,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
             ],
@@ -1854,7 +1854,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
                   height: 1.25,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1875,7 +1875,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreen,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (!product.hasVariationOptions && product.trackStock)
                 Builder(
@@ -1898,7 +1898,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                           color: cardStock <= 5
                               ? Colors.red.shade700
                               : AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     );
                   },
@@ -1987,7 +1987,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2169,7 +2169,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -2220,7 +2220,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                                         color: _appliedCoupons.isNotEmpty
                                             ? AppConstants.posGreenDark
                                             : AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -2284,7 +2284,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -2325,7 +2325,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           Text(
@@ -2333,7 +2333,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -2437,7 +2437,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF6B21A8),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -2457,7 +2457,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF047857),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ),
@@ -2487,7 +2487,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                   (isTotal
                       ? AppConstants.posTextDark
                       : AppConstants.posTextMedium),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         const SizedBox(width: 8),
@@ -2501,7 +2501,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen>
                 (isTotal
                     ? AppConstants.posTextDark
                     : AppConstants.posTextMedium),
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );

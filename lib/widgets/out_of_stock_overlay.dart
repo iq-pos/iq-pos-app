@@ -96,7 +96,7 @@ class OutOfStockOverlay extends StatelessWidget {
           fontWeight: FontWeight.w800,
           color: Colors.white,
           letterSpacing: 0.4,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }

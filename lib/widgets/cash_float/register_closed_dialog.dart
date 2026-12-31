@@ -151,7 +151,7 @@ class RegisterClosedDialog extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontSize: 16.5,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -159,7 +159,7 @@ class RegisterClosedDialog extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -191,7 +191,7 @@ class RegisterClosedDialog extends StatelessWidget {
                     fontSize: 13,
                     color: AppConstants.posTextDark,
                     height: 1.45,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -215,7 +215,7 @@ class RegisterClosedDialog extends StatelessWidget {
             style: GoogleFonts.inter(
               fontWeight: FontWeight.w600,
               fontSize: 13.5,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -301,7 +301,7 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
                       fontWeight: FontWeight.w700,
                       fontSize: 16.5,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -309,7 +309,7 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -342,7 +342,7 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
                       fontWeight: FontWeight.w500,
                       color: AppConstants.posTextDark,
                       height: 1.45,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -365,7 +365,7 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 fontSize: 13.5,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           ElevatedButton(
@@ -393,7 +393,7 @@ class _CashRegisterSetupDialogState extends State<CashRegisterSetupDialog> {
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
           ),
         ],

@@ -258,7 +258,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -266,7 +266,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -293,7 +293,7 @@ class _AccountScreenState extends State<AccountScreen> {
             _loadError!,
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
-                fontSize: 14, color: AppConstants.posTextMedium),
+                fontSize: 14, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
@@ -301,7 +301,7 @@ class _AccountScreenState extends State<AccountScreen> {
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: Text('Try Again',
                 style: GoogleFonts.inter(
-                    fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppConstants.posGreen,
               foregroundColor: Colors.white,
@@ -386,7 +386,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       color: _isDirty
                           ? AppConstants.posOrange
                           : AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   )
                 : AccountFeedback(
                     message: _feedback!.message,
@@ -415,7 +415,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   )
                 : Text('Save Changes',
                     style: GoogleFonts.inter(
-                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -556,7 +556,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppConstants.posTextDark,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -568,7 +568,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 fontSize: 12.5,
                                 color: AppConstants.posTextMedium,
                                 height: 1.4,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -588,7 +588,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppConstants.posGreen,
@@ -642,7 +642,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -651,7 +651,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           fontSize: 15,
                           letterSpacing: 2,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -661,7 +661,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -672,7 +672,7 @@ class _AccountScreenState extends State<AccountScreen> {
               icon: const Icon(Icons.lock_reset_rounded, size: 18),
               label: Text('Change Password',
                   style: GoogleFonts.inter(
-                      fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      fontSize: 13.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppConstants.posGreen,
                 side: const BorderSide(color: AppConstants.posGreen, width: 1.5),
@@ -750,12 +750,12 @@ class _AccountScreenState extends State<AccountScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       subtitle,
                       style: GoogleFonts.inter(
-                          fontSize: 13, color: AppConstants.posTextMedium),
+                          fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),

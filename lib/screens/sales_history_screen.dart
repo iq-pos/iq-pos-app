@@ -442,7 +442,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -450,7 +450,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -490,7 +490,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -506,7 +506,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 14),
               optionTile(
@@ -549,7 +549,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               style: GoogleFonts.inter(
                 color: AppConstants.posTextMedium,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -568,17 +568,17 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           children: [
             const Icon(Icons.print_rounded, color: AppConstants.posGreen, size: 22),
             const SizedBox(width: 10),
-            Text('Print Refund Voucher', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: AppConstants.posTextDark)),
+            Text('Print Refund Voucher', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ],
         ),
         content: Text(
           'Refund #${refund['refund_number']} of â‚¹${AppConstants.parseDouble(refund['refund_total_amount']).toStringAsFixed(2)} was processed.\n\nWould you like to print the Refund Voucher / Receipt now?',
-          style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark),
+          style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Skip', style: GoogleFonts.inter(color: AppConstants.posTextMedium)),
+            child: Text('Skip', style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -586,7 +586,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               backgroundColor: AppConstants.posGreen,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text('Print Receipt', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text('Print Receipt', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -771,12 +771,12 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       children: [
                         Text(
                           'Send Order PDF',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Order #$orderNum â€¢ â‚¹${grandTotal.toStringAsFixed(2)}',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF4B5563)),
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF4B5563)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -792,17 +792,17 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     const Divider(height: 16, color: Color(0xFFE5E7EB)),
                     Text(
                       'Email Address',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.black),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: emailCtrl,
                       enabled: !isSending,
                       keyboardType: TextInputType.emailAddress,
-                      style: GoogleFonts.inter(color: Colors.black, fontSize: 13.5, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.inter(color: Colors.black, fontSize: 13.5, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: InputDecoration(
                         hintText: 'Enter customer email address',
-                        hintStyle: GoogleFonts.inter(color: const Color(0xFF9CA3AF), fontSize: 13),
+                        hintStyle: GoogleFonts.inter(color: const Color(0xFF9CA3AF), fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF10B981), size: 18),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         filled: true,
@@ -848,7 +848,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF047857),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -872,7 +872,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                             Expanded(
                               child: Text(
                                 errorMessage!,
-                                style: GoogleFonts.inter(color: const Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w500),
+                                style: GoogleFonts.inter(color: const Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -892,7 +892,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       color: const Color(0xFFEF4444),
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 // Send button: green text, light green bg, and green border
@@ -924,7 +924,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                 color: const Color(0xFF059669),
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         )
@@ -939,7 +939,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                 color: const Color(0xFF059669),
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -960,12 +960,12 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87),
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           const SizedBox(width: 8),
           Text('$prefixâ‚¹${value.toStringAsFixed(2)}',
-              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? Colors.black)),
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ],
       ),
     );
@@ -1063,7 +1063,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Text(
@@ -1072,7 +1072,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posGreenDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1092,7 +1092,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     Text(
@@ -1101,7 +1101,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posGreenDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1138,7 +1138,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               Text(
@@ -1147,7 +1147,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posGreenDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1171,7 +1171,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (info.couponAppliedAt != null)
                 Text(
@@ -1179,7 +1179,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
             ],
           ),
@@ -1207,7 +1207,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           color: fg,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1238,7 +1238,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.inter(color: Colors.white)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1350,7 +1350,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
 
           Text(
             'Sales History',
-            style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+            style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const Spacer(),
 
@@ -1389,7 +1389,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               const SizedBox(width: 8),
               Text(
                 'FILTER BY DATE',
-                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: AppConstants.posTextDark, letterSpacing: 0.5),
+                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: AppConstants.posTextDark, letterSpacing: 0.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -1415,7 +1415,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     elevation: 0,
                   ),
-                  child: Text('Apply Filter', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  child: Text('Apply Filter', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
               ),
 
@@ -1430,7 +1430,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     side: const BorderSide(color: Color(0xFFE5E7EB)),
                   ),
-                  child: Text('Clear Filter', style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontWeight: FontWeight.w600, fontSize: 13)),
+                  child: Text('Clear Filter', style: GoogleFonts.inter(color: AppConstants.posTextMedium, fontWeight: FontWeight.w600, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ),
               ),
             ],
@@ -1449,7 +1449,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('DATE RANGE', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppConstants.posTextMedium)),
+        Text('DATE RANGE', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         const SizedBox(height: 4),
         MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -1476,7 +1476,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       fontSize: 13.5,
                       fontWeight: hasRange ? FontWeight.w600 : FontWeight.w400,
                       color: hasRange ? AppConstants.posTextDark : AppConstants.posTextLight,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(width: 9),
                   const Icon(Icons.keyboard_arrow_down_rounded, size: 21, color: AppConstants.posGreenDark),
@@ -1612,9 +1612,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           children: [
             const Icon(Icons.search_off_rounded, size: 44, color: AppConstants.posTextLight),
             const SizedBox(height: 12),
-            Text('No completed orders found', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark)),
+            Text('No completed orders found', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             const SizedBox(height: 4),
-            Text('Try clearing or adjusting the date filter', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight)),
+            Text('Try clearing or adjusting the date filter', style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ],
         ),
       ),
@@ -1627,7 +1627,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
       child: Text(
         label,
         textAlign: alignRight ? TextAlign.right : TextAlign.left,
-        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF64748B), letterSpacing: 0.4),
+        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF64748B), letterSpacing: 0.4).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -1671,7 +1671,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 '#$orderNum',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF14B8A6)),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF14B8A6)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
 
@@ -1680,7 +1680,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               flex: 3,
               child: Text(
                 _formatDateTime(createdAt),
-                style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark),
+                style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
 
@@ -1695,7 +1695,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     tableCustomerText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   if ((customerName != null && customerName.isNotEmpty) || (customerPhone != null && customerPhone.isNotEmpty)) ...[
                     const SizedBox(height: 2),
@@ -1706,7 +1706,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                       ].join(' â€¢ '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppConstants.posTextMedium),
+                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ],
@@ -1728,7 +1728,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                     orderType == 'DineIn'
                         ? 'DINE-IN'
                         : (orderType == OrderService.typeDelivery ? 'DELIVERY' : 'TAKEAWAY'),
-                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: const Color(0xFF64748B)),
+                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -1773,7 +1773,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1786,7 +1786,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
     if (!couponInfo.hasCoupon && normalDisc <= 0) {
       return Text(
         'â€”',
-        style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight),
+        style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     }
 
@@ -1803,7 +1803,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           Text(
             '-â‚¹${normalDisc.toStringAsFixed(2)}',
@@ -1811,7 +1811,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: const Color(0xFFDC2626),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       );
@@ -1835,7 +1835,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 3),
         Wrap(
@@ -1857,7 +1857,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posGreenDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1870,7 +1870,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF64748B),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
       ],
@@ -1888,7 +1888,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: fg),
+            style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1924,7 +1924,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
           const SizedBox(width: 6),
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
+            style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1957,7 +1957,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1984,7 +1984,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: AppConstants.posRed,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 10),
@@ -2016,7 +2016,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextLight,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -2100,7 +2100,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
           Expanded(
             child: Text(
               'Order Details â€” #$orderNum',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -2138,7 +2138,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -2168,7 +2168,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               Text(
@@ -2177,13 +2177,13 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 onPressed: _loadOrderDetails,
                 icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
-                label: Text('Retry', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                label: Text('Retry', style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.posGreen,
                   foregroundColor: Colors.white,
@@ -2244,7 +2244,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                 ),
                 Text(
                   widget.state._formatDateTime(createdAt),
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black87),
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black87).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -2259,7 +2259,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             : (orderType == OrderService.typeDelivery
                                 ? 'Food Delivery${receiptInfo.deliveryPartnerName != null ? ' Â· Rider: ${receiptInfo.deliveryPartnerName}' : ''}'
                                 : 'Quick Sale Â· Takeaway'),
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     if (paymentMethod != null && paymentMethod.trim().isNotEmpty)
@@ -2285,7 +2285,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               receiptInfo.isSplitPayment
                                   ? 'Split Payment'
                                   : paymentMethod.trim(),
-                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppConstants.posGreenDark),
+                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppConstants.posGreenDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -2311,7 +2311,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               if (customerName != null && customerName.isNotEmpty) customerName,
                               if (customerPhone != null && customerPhone.isNotEmpty) customerPhone,
                             ].join(' â€¢ '),
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -2319,7 +2319,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                Text('Items (${items.length}):', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black)),
+                Text('Items (${items.length}):', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 const SizedBox(height: 8),
                 ListView.builder(
                   shrinkWrap: true,
@@ -2342,12 +2342,12 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               Expanded(
                                 child: Text(
                                   labelName,
-                                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor),
+                                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
-                              Text('x${it.quantity}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: qtyColor)),
+                              Text('x${it.quantity}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: qtyColor).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                               const SizedBox(width: 12),
-                              Text('â‚¹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
+                              Text('â‚¹${it.lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: textColor).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                             ],
                           ),
                           if (subLines.isNotEmpty)
@@ -2362,7 +2362,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: it.isRefunded ? const Color(0xFFB45309) : Colors.black87,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   );
                                 }).toList(),
                               ),
@@ -2407,19 +2407,19 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Payable Amount:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
+                  Text('Payable Amount:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   const Spacer(),
                   Text('â‚¹${receiptInfo.effectivePayableAmount.toStringAsFixed(2)}',
-                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
+                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ],
               ),
             ] else ...[
               Row(
                 children: [
-                  Text('Grand Total:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
+                  Text('Grand Total:', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   const Spacer(),
                   Text('â‚¹${grandTotal.toStringAsFixed(2)}',
-                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen)),
+                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppConstants.posGreen).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                 ],
               ),
             ],
@@ -2449,7 +2449,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posGreenDark,
                             letterSpacing: 0.5,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2464,11 +2464,11 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                               split['payment_method']?.toString().trim() ??
                                   split['method']?.toString().trim() ??
                                   'Other',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF475569)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Text(
                               'â‚¹${AppConstants.parseDouble(split['amount']).toStringAsFixed(2)}',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -2483,11 +2483,11 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Net Amount:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black)),
+                  Text('Net Amount:', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   const Spacer(),
                   Text(
                     'â‚¹${(grandTotal - totalRefunded).clamp(0.0, double.infinity).toStringAsFixed(2)}',
-                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
+                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -2511,7 +2511,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                           fontWeight: FontWeight.w800,
                           color: const Color(0xFF64748B),
                           letterSpacing: 0.4,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 4),
                       widget.state._summaryRow('Rem. Subtotal', receiptInfo.remainingSummary.subtotal),
@@ -2601,7 +2601,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                         fontWeight: FontWeight.w800,
                         color: const Color(0xFFB45309),
                         letterSpacing: 0.4,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 4),
                     for (final d in receiptInfo.refundDestinationTotals)
@@ -2622,7 +2622,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFFB45309),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const Spacer(),
                         Text(
@@ -2631,7 +2631,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: const Color(0xFFB45309),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2653,7 +2653,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
           children: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600)),
+              child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             ),
           ],
         ),
@@ -2683,7 +2683,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               ),
               label: Text(
                 'Send Email',
-                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 8),
@@ -2703,14 +2703,14 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
               ),
               label: Text(
                 'Refund',
-                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
           const Spacer(),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600)),
+            child: Text('Close', style: GoogleFonts.inter(color: Colors.black87, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           const SizedBox(width: 8),
           ElevatedButton.icon(
@@ -2720,7 +2720,7 @@ class _OrderDetailsDialogState extends State<_OrderDetailsDialog> {
             },
             icon: const Icon(Icons.print_rounded, size: 18, color: Colors.white),
             style: ElevatedButton.styleFrom(backgroundColor: AppConstants.posGreen),
-            label: Text('Print Receipt', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+            label: Text('Print Receipt', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),

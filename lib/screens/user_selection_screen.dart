@@ -261,7 +261,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
         SnackBar(
           content: Text(
             result.message,
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.posRed,
         ),
@@ -309,7 +309,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
           SnackBar(
             content: Text(
               'Connect to the internet once to sign in this user before using Offline Mode.',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             backgroundColor: AppConstants.posRed,
           ),
@@ -495,7 +495,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
               fontWeight: FontWeight.w800,
               color: const Color(0xFF111827),
               letterSpacing: -0.6,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
@@ -504,7 +504,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
             style: GoogleFonts.inter(
               fontSize: 14.5,
               color: const Color(0xFF6B7280),
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             textAlign: TextAlign.center,
           ),
         ],
@@ -577,7 +577,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -585,7 +585,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -653,7 +653,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: const Color(0xFF92400E),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           const SizedBox(width: 8),
@@ -675,7 +675,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFF92400E),
@@ -749,7 +749,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: accentColor,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ),
@@ -766,7 +766,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                           fontSize: 16.5,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF111827),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 5),
                       Wrap(
@@ -787,7 +787,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: accentColor,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                           if (user.companyName.trim().isNotEmpty)
@@ -799,7 +799,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                                 color: const Color(0xFF4B5563),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                         ],
                       ),
@@ -812,7 +812,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: const Color(0xFF6B7280),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ],
@@ -863,7 +863,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: const Color(0xFF6B7280),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -877,7 +877,7 @@ class _UserSelectionScreenState extends State<UserSelectionScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppConstants.posGreenDark,
@@ -1031,7 +1031,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                               fontWeight: FontWeight.w800,
                               color: AppConstants.posTextDark,
                               letterSpacing: -0.2,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -1040,7 +1040,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                               fontSize: 12.5,
                               color: AppConstants.posTextMedium,
                               fontWeight: FontWeight.w500,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -1103,7 +1103,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1122,7 +1122,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
                                           color: AppConstants.posTextDark,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -1142,7 +1142,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
                                           color: roleFg,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ),
                                   ],
@@ -1156,7 +1156,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ],
                               ],
@@ -1172,7 +1172,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 7),
                     TextField(
@@ -1190,13 +1190,13 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       decoration: InputDecoration(
                         hintText: 'Enter password for ${user.username}',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 13,
                           color: AppConstants.posTextLight,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         contentPadding: const EdgeInsets.symmetric(
@@ -1273,7 +1273,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.posRed,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -1295,7 +1295,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ],
@@ -1338,7 +1338,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ),
@@ -1375,7 +1375,7 @@ class _OfflinePasswordDialogState extends State<_OfflinePasswordDialog> {
                             style: GoogleFonts.inter(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ),

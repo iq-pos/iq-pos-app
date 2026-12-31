@@ -158,7 +158,7 @@ class SalesCommissionFilterControls extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(width: 8),
                   const Icon(
@@ -182,7 +182,7 @@ class SalesCommissionFilterControls extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppConstants.posGreenDark,
@@ -243,7 +243,7 @@ class SalesCommissionSecondaryButton extends StatelessWidget {
         textStyle: GoogleFonts.inter(
           fontSize: fontSize,
           fontWeight: fontWeight,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
       icon: Icon(icon, size: fontSize + 3),
       label: Text(label),
@@ -284,7 +284,7 @@ class SalesCommissionRoleBadge extends StatelessWidget {
           color: AppConstants.posGreenDark,
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -343,7 +343,7 @@ class _LegendDotItem extends StatelessWidget {
             fontSize: 11.5,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -386,7 +386,7 @@ class SalesCommissionErrorBanner extends StatelessWidget {
                 color: const Color(0xFF991B1B),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           const SizedBox(width: 10),
@@ -397,7 +397,7 @@ class SalesCommissionErrorBanner extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

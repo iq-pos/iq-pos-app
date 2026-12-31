@@ -286,7 +286,7 @@ Future<void> showOutOfStockDialog(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -303,7 +303,7 @@ Future<void> showOutOfStockDialog(
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppConstants.posTextMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (insufficientItems.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -328,7 +328,7 @@ Future<void> showOutOfStockDialog(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               if (item.sku != null && item.sku!.isNotEmpty)
                                 Text(
@@ -336,7 +336,7 @@ Future<void> showOutOfStockDialog(
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: AppConstants.posTextLight,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                             ],
                           ),
@@ -351,14 +351,14 @@ Future<void> showOutOfStockDialog(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFFD60018),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             Text(
                               'Requested: ${item.requestedStock}',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),

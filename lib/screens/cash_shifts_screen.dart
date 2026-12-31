@@ -600,7 +600,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             : Icon(Icons.print_rounded, size: iconSize),
         label: Text(
           isPrinting ? 'Printing...' : label,
-          style: GoogleFonts.inter(fontSize: fontSize, fontWeight: FontWeight.w700),
+          style: GoogleFonts.inter(fontSize: fontSize, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppConstants.posGreen,
@@ -751,7 +751,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
                     letterSpacing: -0.2,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -761,7 +761,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -796,8 +796,8 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
         indicatorColor: AppConstants.posGreen,
         indicatorWeight: 3,
         indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5),
-        unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 13.5),
+        labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+        unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         tabs: const [
           Tab(
             height: 48,
@@ -909,7 +909,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFB45309),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -922,7 +922,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               icon: const Icon(Icons.refresh_rounded, size: 17),
               label: Text(
                 'Refresh',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppConstants.posGreenDark,
@@ -973,7 +973,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
         fontWeight: FontWeight.w700,
         color: AppConstants.posTextMedium,
         letterSpacing: 0.45,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
   }
 
@@ -1097,7 +1097,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               icon: const Icon(Icons.refresh_rounded, size: 17),
               label: Text(
                 'Refresh',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppConstants.posGreenDark,
@@ -1147,7 +1147,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
                   fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 9),
               const Icon(Icons.keyboard_arrow_down_rounded, size: 21, color: AppConstants.posGreenDark),
@@ -1258,7 +1258,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           color: _totalShiftsCount > 0
                               ? AppConstants.posGreenDark
                               : AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                     const SizedBox(width: 24),
@@ -1345,7 +1345,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 10.5,
               color: AppConstants.posTextLight,
               fontWeight: FontWeight.w500,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 2),
           Text(
@@ -1355,7 +1355,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               color: color ?? AppConstants.posTextDark,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1464,7 +1464,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1482,7 +1482,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1499,7 +1499,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                     color: badgeFg,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1519,7 +1519,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   const SizedBox(width: 6),
                   Text(
                     'Opened by: ${shift.openedByUsername} ($openTime)',
-                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1530,7 +1530,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   const SizedBox(width: 6),
                   Text(
                     'Closed by: ${shift.closedByUsername ?? (isOpen ? "In Progress" : "Staff")} ($closeTime)',
-                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                    style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1607,7 +1607,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     icon: const Icon(Icons.visibility_outlined, size: 16),
                     label: Text(
                       'View Breakdown & Transactions',
-                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppConstants.posTextDark,
@@ -1653,7 +1653,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             fontSize: 10.5,
             color: AppConstants.posTextLight,
             fontWeight: FontWeight.w500,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 3),
         Text(
@@ -1665,7 +1665,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
             color: AppConstants.posTextDark,
             fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -1736,7 +1736,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1750,7 +1750,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFDC2626),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1759,7 +1759,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
           if (breakdown.isEmpty && totalRefunds <= 0)
             Text(
               'No completed refunds recorded for this period.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             )
           else ...[
             Wrap(
@@ -1790,7 +1790,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF991B1B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -1800,7 +1800,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontWeight: FontWeight.w800,
                           color: const Color(0xFFDC2626),
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1814,7 +1814,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ],
@@ -2036,7 +2036,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -2046,14 +2046,14 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontWeight: FontWeight.w800,
                     color: AppConstants.posTextDark,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight),
+                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2087,7 +2087,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Container(
@@ -2102,7 +2102,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -2220,7 +2220,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
       child: Text(
         label,
         textAlign: alignRight ? TextAlign.right : TextAlign.left,
-        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppConstants.posTextLight),
+        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -2236,7 +2236,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
           color: AppConstants.posTextDark,
           fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -2259,7 +2259,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: isOpen ? const Color(0xFFB45309) : AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ),
@@ -2273,7 +2273,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
         child: Text(
           'Active',
           textAlign: alignRight ? TextAlign.right : TextAlign.left,
-          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFD97706), fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFD97706), fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -2295,7 +2295,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
           fontWeight: FontWeight.w700,
           color: color,
           fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -2311,7 +2311,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             const SizedBox(height: 12),
             Text(
               message,
-              style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               textAlign: TextAlign.center,
             ),
           ],
@@ -2362,7 +2362,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: isPrimary ? AppConstants.posGreenDark : const Color(0xFF1D4ED8),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -2462,7 +2462,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                       icon: const Icon(Icons.layers_clear_rounded, size: 16),
                       label: Text(
                         'All Terminals',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppConstants.posTextDark,
@@ -2545,7 +2545,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -2556,7 +2556,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   children: [
                     Text(
                       '${_terminalReports.length} Primary & Subterminals',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 11.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -2565,7 +2565,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.posGreenDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -2623,7 +2623,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -2642,7 +2642,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextMedium,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -2652,7 +2652,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posGreenDark,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2675,7 +2675,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 14),
         ..._terminalReports.map((term) => Padding(
@@ -2775,7 +2775,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             _buildTerminalTypeBadge(tType),
                             if (status != 'Active')
@@ -2787,7 +2787,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                                 ),
                                 child: Text(
                                   status,
-                                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight),
+                                  style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                           ],
@@ -2795,7 +2795,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                         const SizedBox(height: 2),
                         Text(
                           'Code: $tCode • $ordCnt Order${ordCnt == 1 ? '' : 's'}',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2810,7 +2810,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   icon: const Icon(Icons.filter_list_rounded, size: 16),
                   label: Text(
                     'Filter to Terminal',
-                    style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppConstants.posGreenDark,
@@ -2928,7 +2928,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 );
               }).toList(),
@@ -2949,7 +2949,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                 _isTerminalSingleDay
                     ? 'No shift sessions opened on $_terminalStartDateStr.'
                     : 'No shift sessions opened between $_terminalStartDateStr and $_terminalEndDateStr.',
-                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             )
           else
@@ -2973,7 +2973,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight, fontWeight: FontWeight.w500),
+            style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 3),
           Text(
@@ -2983,7 +2983,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               color: color ?? AppConstants.posTextDark,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -3076,7 +3076,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             _buildTerminalTypeBadge(tType),
                           ],
@@ -3084,7 +3084,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                         const SizedBox(height: 2),
                         Text(
                           'Showing strictly filtered shift details, payments & transactions for $tName ($tCode)',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -3099,7 +3099,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   icon: const Icon(Icons.arrow_back_rounded, size: 16),
                   label: Text(
                     'Back to All Terminals',
-                    style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppConstants.posTextDark,
@@ -3244,7 +3244,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 14),
               if (termShifts.isEmpty)
@@ -3336,7 +3336,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 12),
           if (breakdown.isEmpty)
@@ -3344,7 +3344,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               _isTerminalSingleDay
                   ? 'No completed payments recorded on $terminalName for this date.'
                   : 'No completed payments recorded on $terminalName in this date range.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             )
           else
             Wrap(
@@ -3371,7 +3371,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posTextMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -3381,7 +3381,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posTextDark,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -3422,7 +3422,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -3436,7 +3436,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFDC2626),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -3447,7 +3447,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               _isTerminalSingleDay
                   ? 'No completed refunds recorded on $terminalName for this date.'
                   : 'No completed refunds recorded on $terminalName in this date range.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             )
           else ...[
             Wrap(
@@ -3478,7 +3478,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF991B1B),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -3488,7 +3488,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                           fontWeight: FontWeight.w800,
                           color: const Color(0xFFDC2626),
                           fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -3502,7 +3502,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ],
@@ -3600,7 +3600,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                                         foregroundColor: AppConstants.posTextDark,
                                         side: const BorderSide(color: Color(0xFFD1D5DB)),
                                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                       ),
                                     ),
@@ -3653,7 +3653,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 12),
           if (txList.isEmpty)
@@ -3669,7 +3669,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                 _isTerminalSingleDay
                     ? 'No cash drawer movements recorded for $terminalName on this date.'
                     : 'No cash drawer movements recorded for $terminalName in this date range.',
-                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             )
           else
@@ -3736,7 +3736,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                                         fontWeight: FontWeight.w700,
                                         color: isNegative ? const Color(0xFFDC2626) : AppConstants.posGreen,
                                         fontFeatures: const [FontFeature.tabularFigures()],
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                   _tblCell(_formatRawDateTime(tx['created_at']), alignRight: true),
@@ -3775,7 +3775,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 12),
           if (ordList.isEmpty)
@@ -3791,7 +3791,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
                 _isTerminalSingleDay
                     ? 'No transactions recorded on $terminalName for this date.'
                     : 'No transactions recorded on $terminalName in this date range.',
-                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight),
+                style: GoogleFonts.inter(fontSize: 12.5, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             )
           else
@@ -3889,7 +3889,7 @@ class _CashShiftsScreenState extends State<CashShiftsScreen>
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 12),
           Container(
@@ -4231,7 +4231,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                   color: highlight
                       ? AppConstants.posGreenDark
                       : AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 12),
@@ -4245,7 +4245,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                         ? AppConstants.posGreenDark
                         : AppConstants.posTextDark),
                 fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -4276,7 +4276,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 color: AppConstants.posTextMedium,
                 letterSpacing: 0.3,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           if (items.isEmpty)
@@ -4291,7 +4291,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   color: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             )
           else
@@ -4316,7 +4316,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 14),
         ],
@@ -4326,7 +4326,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 10),
         Container(
@@ -4350,7 +4350,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 buildKeyValueRow('DISCOUNT', revDiscount, bold: true),
@@ -4367,7 +4367,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 buildCouponCategoryBlock(
@@ -4405,7 +4405,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 buildKeyValueRow('TOTAL CREDITS', totalCredits, bold: true, highlight: true),
@@ -4422,7 +4422,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 buildKeyValueRow('TOTAL POINTS', totalPoints, bold: true, highlight: true),
@@ -4438,7 +4438,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 10),
         Container(
@@ -4489,7 +4489,7 @@ class _RevenueAndRoundOffBreakdownSection extends StatelessWidget {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 10),
         Container(
@@ -4685,7 +4685,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                   fontWeight: FontWeight.w600,
                   color: AppConstants.posTextDark,
                   fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (dateStr != null) ...[
                 const SizedBox(width: 8),
@@ -4698,7 +4698,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                     fontWeight: FontWeight.w500,
                     color: AppConstants.posTextMedium,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ],
@@ -4847,14 +4847,14 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                           isTerminalScoped
                               ? 'Terminal Z-Report — $termName ($termType)'
                               : 'Shift #${s.shiftNumber} — Detailed Breakdown',
-                          style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                          style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           isTerminalScoped
                               ? 'Shift #${s.shiftNumber} • Strictly filtered to $termName • Opened: ${_formatModalDateTime(s.openedAt)}'
                               : '$termName • Opened: ${_formatModalDateTime(s.openedAt)}',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -4931,7 +4931,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                               isTerminalScoped
                                   ? 'Payment Details — $termName'
                                   : 'Payment Details Breakdown',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 10),
                             _buildPaymentBreakdownSection(paymentBreakdown, s),
@@ -4948,7 +4948,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                               isTerminalScoped
                                   ? 'Cash Movements — $termName (${(_details?['transactions'] as List?)?.length ?? 0})'
                                   : 'Cash Movements & Float Adjustments',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 10),
                             _buildTransactionsTable(),
@@ -4959,7 +4959,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                               isTerminalScoped
                                   ? 'Transactions & Orders — $termName (${(_details?['orders'] as List?)?.length ?? 0})'
                                   : 'Associated Orders (${(_details?['orders'] as List?)?.length ?? 0})',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 10),
                             _buildOrdersTable(),
@@ -4968,7 +4968,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                               const SizedBox(height: 20),
                               Text(
                                 'Refunds (${refundsList.length})',
-                                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+                                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               const SizedBox(height: 10),
                               _buildRefundsTable(refundsList),
@@ -5001,7 +5001,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                             : const Icon(Icons.print_rounded, size: 16),
                         label: Text(
                           _isPrinting ? 'Printing...' : 'Print Z-Report',
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -5034,7 +5034,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                       ),
                       child: Text(
                         'Close',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -5068,7 +5068,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
           widget.terminalId != null
               ? 'No completed payments recorded for this terminal in this shift.'
               : 'Cash: ${formatCurrency(s.totalCashSales)}  •  Card: ${formatCurrency(s.totalCardSales)}  •  UPI: ${formatCurrency(s.totalUpiSales)}  •  Credits: ${formatCurrency(s.totalCreditsSales)}  •  Points: ${formatCurrency(s.totalPointsSales)}  •  Other: ${formatCurrency(s.totalOtherSales)}',
-          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -5145,7 +5145,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -5159,7 +5159,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFFDC2626),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -5171,7 +5171,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                 padding: const EdgeInsets.all(14),
                 child: Text(
                   'No refunds recorded for this shift.',
-                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               )
             else
@@ -5305,7 +5305,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight, fontWeight: FontWeight.w500),
+              style: GoogleFonts.inter(fontSize: 10.5, color: AppConstants.posTextLight, fontWeight: FontWeight.w500).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 3),
             Text(
@@ -5317,7 +5317,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
                 fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
                 color: AppConstants.posTextDark,
                 fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -5341,7 +5341,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
             widget.terminalId != null
                 ? 'No cash drawer movements for this terminal in this shift.'
                 : 'No manual cash transactions (Cash In / Cash Out) in this shift.',
-            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       );
@@ -5434,7 +5434,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
             widget.terminalId != null
                 ? 'No transactions or orders recorded for this terminal in this shift.'
                 : 'No orders linked to this shift yet.',
-            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+            style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       );
@@ -5511,7 +5511,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
       child: Text(
         label,
         textAlign: alignRight ? TextAlign.right : TextAlign.left,
-        style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppConstants.posTextLight),
+        style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -5527,7 +5527,7 @@ class _ShiftBreakdownDialogState extends State<_ShiftBreakdownDialog> {
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
           color: color ?? AppConstants.posTextDark,
           fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }

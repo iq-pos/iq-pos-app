@@ -148,7 +148,7 @@ class _GoogleMapWebViewState extends State<GoogleMapWebView> {
                   fontSize: 13.5,
                   color: AppConstants.posTextMedium,
                   height: 1.45,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),

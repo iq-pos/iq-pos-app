@@ -880,7 +880,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         backgroundColor: isError ? AppConstants.posRed : AppConstants.posGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1001,7 +1001,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 10),
 
@@ -1024,7 +1024,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     color: _selectedTab == SmartOrderTab.ongoing
                         ? (activeCount > 0 ? const Color(0xFFD97706) : AppConstants.posGreen)
                         : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1053,7 +1053,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF16A34A),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1079,7 +1079,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1175,7 +1175,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: AppConstants.posTextMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1307,7 +1307,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1332,7 +1332,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1354,7 +1354,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF1D4ED8),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1371,7 +1371,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1385,7 +1385,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1404,7 +1404,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: isPending ? const Color(0xFF5B21B6) : const Color(0xFF92400E),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1488,7 +1488,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     const Spacer(),
                     Text(
                       _formatTime(createdAt),
-                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1509,7 +1509,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 8),
                             ...items.map((item) {
@@ -1549,7 +1549,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: AppConstants.posTextDark,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         Text(
@@ -1558,7 +1558,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: AppConstants.posTextMedium,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         const SizedBox(width: 10),
                                         Text(
@@ -1567,7 +1567,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ],
                                     ),
@@ -1583,7 +1583,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                                 color: const Color(0xFFD97706),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             );
                                           }).toList(),
                                         ),
@@ -1614,7 +1614,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                       children: [
                         Text(
                           'Total Amount',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           formatCurrency(grandTotal),
@@ -1622,7 +1622,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posGreen,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1648,7 +1648,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppConstants.posGreen,
@@ -1688,13 +1688,13 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Text(
             'Orders placed by customers through\nSmart Ordering QR will appear here in real time.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5),
+            style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
@@ -1702,7 +1702,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
             icon: const Icon(Icons.refresh_rounded, color: AppConstants.posGreen),
             label: Text(
               'Refresh',
-              style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600),
+              style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -1759,7 +1759,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: isRegisterOpen ? const Color(0xFF15803D) : const Color(0xFFB45309),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1861,7 +1861,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF16A34A),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1881,7 +1881,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.posGreenDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1901,7 +1901,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF1D4ED8),
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1918,7 +1918,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.posTextDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1931,7 +1931,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1999,7 +1999,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                     const Spacer(),
                     Text(
                       _formatTime(createdAt),
-                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight),
+                      style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -2020,7 +2020,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 8),
                             ...items.map((item) {
@@ -2056,7 +2056,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                               color: AppConstants.posTextDark,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         Text(
@@ -2065,7 +2065,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
                                             color: AppConstants.posTextMedium,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                         const SizedBox(width: 10),
                                         Text(
@@ -2074,7 +2074,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ],
                                     ),
@@ -2104,7 +2104,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                       children: [
                         Text(
                           'Paid Amount',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium),
+                          style: GoogleFonts.inter(fontSize: 12, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         Text(
                           formatCurrency(grandTotal),
@@ -2112,7 +2112,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.posGreen,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -2138,7 +2138,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posGreenDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: AppConstants.posGreenBorder),
@@ -2178,13 +2178,13 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Text(
             'No completed orders placed through Smart Ordering\nfound within the current Cash Register time range.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5),
+            style: GoogleFonts.inter(fontSize: 14, color: AppConstants.posTextLight, height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
@@ -2192,7 +2192,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
             icon: const Icon(Icons.refresh_rounded, color: AppConstants.posGreen),
             label: Text(
               'Refresh',
-              style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600),
+              style: GoogleFonts.inter(color: AppConstants.posGreen, fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -2216,13 +2216,13 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
             const SizedBox(height: 14),
             Text(
               'Something went wrong',
-              style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w700, color: AppConstants.posTextDark),
+              style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w700, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 6),
             Text(
               error,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium),
+              style: GoogleFonts.inter(fontSize: 13, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
@@ -2230,7 +2230,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
               icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
               label: Text(
                 'Try Again',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppConstants.posGreen,
@@ -2274,7 +2274,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -2301,7 +2301,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: AppConstants.posRed,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 10),
@@ -2333,7 +2333,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextLight,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -2348,7 +2348,7 @@ class SmartOrderingScreenState extends State<SmartOrderingScreen> {
         children: [
           Icon(icon, size: 14, color: fg),
           const SizedBox(width: 5),
-          Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: fg).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         ],
       ),
     );

@@ -470,7 +470,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                 fontWeight: FontWeight.w800,
                                 fontSize: 17.5,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -479,7 +479,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -522,7 +522,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 0.5,
                                         color: const Color(0xFFB45309),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
@@ -531,7 +531,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: const Color(0xFF92400E),
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ],
                                 ),
@@ -543,7 +543,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
                                   color: const Color(0xFFD97706),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -575,7 +575,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                         color: AppConstants.posTextMedium,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -601,7 +601,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppConstants.posGreenDark,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                         ],
@@ -635,7 +635,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                                       fontSize: 12,
                                                       fontWeight: FontWeight.w600,
                                                       color: AppConstants.posTextDark,
-                                                    ),
+                                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                   ),
                                                 ),
                                                 const SizedBox(width: 8),
@@ -647,7 +647,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                                     color: RefundCalculator.isCreditsPaymentMethod(dest.refundMethod)
                                                         ? AppConstants.posGreenDark
                                                         : AppConstants.posTextDark,
-                                                  ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                                 ),
                                               ],
                                             ),
@@ -666,7 +666,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posTextMedium,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   const SizedBox(width: 16),
                                   Expanded(
@@ -677,7 +677,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppConstants.posTextDark,
-                                      ),
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                     ),
                                   ),
                                 ],
@@ -691,7 +691,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.4,
                                     color: const Color(0xFF64748B),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 8),
                                 ConstrainedBox(
@@ -719,7 +719,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w800,
                                                 color: const Color(0xFFB45309),
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -732,7 +732,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: AppConstants.posTextDark,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -742,7 +742,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w700,
                                               color: AppConstants.posTextDark,
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ],
                                       );
@@ -759,7 +759,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.4,
                                     color: const Color(0xFF64748B),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 6),
                                 _confirmRow('Refund Subtotal', _refundGrossSubtotal),
@@ -812,7 +812,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -822,7 +822,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                     fontWeight: FontWeight.w500,
                                     color: AppConstants.posTextDark,
                                     height: 1.35,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ],
@@ -855,7 +855,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posGreenDark,
                                       height: 1.35,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -888,7 +888,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                       fontWeight: FontWeight.w600,
                                       color: AppConstants.posGreenDark,
                                       height: 1.35,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                               ],
@@ -926,7 +926,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ),
@@ -951,7 +951,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ),
@@ -1010,7 +1010,7 @@ class _RefundDialogState extends State<RefundDialog> {
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 18),
                           Row(
@@ -1028,7 +1028,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                   style: GoogleFonts.inter(
                                     fontWeight: FontWeight.w600,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -1045,7 +1045,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                   style: GoogleFonts.inter(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w700,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                             ],
@@ -1090,14 +1090,14 @@ class _RefundDialogState extends State<RefundDialog> {
                   children: [
                     Text(
                       'Process Refund — #$orderNum',
-                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Original: ₹${_grandTotalOrig.toStringAsFixed(2)}  ·  '
                       'Already Refunded: ₹${_totalPrevRef.toStringAsFixed(2)}  ·  '
                       'Remaining: ₹${remBalance.toStringAsFixed(2)}',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF64748B)),
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1124,7 +1124,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 // 2. Items List Table
                 Text(
                   'SELECT ITEMS TO REFUND',
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF64748B), letterSpacing: 0.5),
+                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF64748B), letterSpacing: 0.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 _buildItemsTable(),
@@ -1165,7 +1165,7 @@ class _RefundDialogState extends State<RefundDialog> {
                     color: AppConstants.posTextDark,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const Spacer(),
@@ -1203,7 +1203,7 @@ class _RefundDialogState extends State<RefundDialog> {
                         : Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1284,14 +1284,14 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: isSelected ? AppConstants.posTextDark : const Color(0xFF64748B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Text(
                     subtitle,
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       color: const Color(0xFF94A3B8),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1341,7 +1341,7 @@ class _RefundDialogState extends State<RefundDialog> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             )
@@ -1368,7 +1368,7 @@ class _RefundDialogState extends State<RefundDialog> {
     return Text(
       label,
       textAlign: ta,
-      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: const Color(0xFF64748B)),
+      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     );
   }
 
@@ -1404,13 +1404,13 @@ class _RefundDialogState extends State<RefundDialog> {
                     fontWeight: FontWeight.w700,
                     color: isFullyRefunded ? const Color(0xFF94A3B8) : AppConstants.posTextDark,
                     decoration: isFullyRefunded ? TextDecoration.lineThrough : null,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 if (subLines.isNotEmpty)
                   ...subLines.map(
                     (s) => Text(
                       s,
-                      style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF64748B)),
+                      style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -1423,7 +1423,7 @@ class _RefundDialogState extends State<RefundDialog> {
             child: Text(
               '₹${price.toStringAsFixed(2)}',
               textAlign: TextAlign.right,
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
 
@@ -1433,7 +1433,7 @@ class _RefundDialogState extends State<RefundDialog> {
             child: Text(
               '$origQty  /  $refQty',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+              style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
 
@@ -1447,7 +1447,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: isFullyRefunded ? const Color(0xFF94A3B8) : const Color(0xFF10B981),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
 
@@ -1464,7 +1464,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       ),
                       child: Text(
                         'Refunded',
-                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)),
+                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   )
@@ -1486,7 +1486,7 @@ class _RefundDialogState extends State<RefundDialog> {
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: currentSelected > 0 ? const Color(0xFFF59E0B) : AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       _qtyBtn(
@@ -1533,7 +1533,7 @@ class _RefundDialogState extends State<RefundDialog> {
             fontWeight: FontWeight.w800,
             color: const Color(0xFF64748B),
             letterSpacing: 0.4,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         AppDropdown<String>(
@@ -1566,7 +1566,7 @@ class _RefundDialogState extends State<RefundDialog> {
               fontWeight: FontWeight.w800,
               color: const Color(0xFF64748B),
               letterSpacing: 0.4,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 6),
           Container(
@@ -1608,7 +1608,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppConstants.posGreenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -1621,7 +1621,7 @@ class _RefundDialogState extends State<RefundDialog> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.posGreenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1632,7 +1632,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                       color: const Color(0xFF15803D),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ] else ...[
                   for (final dest in plan.previewDestinations)
@@ -1649,7 +1649,7 @@ class _RefundDialogState extends State<RefundDialog> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -1661,7 +1661,7 @@ class _RefundDialogState extends State<RefundDialog> {
                               color: RefundCalculator.isCreditsPaymentMethod(dest.refundMethod)
                                   ? AppConstants.posGreenDark
                                   : AppConstants.posTextDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -1672,7 +1672,7 @@ class _RefundDialogState extends State<RefundDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 10.5,
                       color: const Color(0xFF64748B),
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ],
@@ -1692,7 +1692,7 @@ class _RefundDialogState extends State<RefundDialog> {
             fontWeight: FontWeight.w800,
             color: const Color(0xFF64748B),
             letterSpacing: 0.4,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         if (_loadingMethods)
@@ -1723,7 +1723,7 @@ class _RefundDialogState extends State<RefundDialog> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1755,7 +1755,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posRed,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -1821,7 +1821,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF64748B),
                 letterSpacing: 0.4,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(width: 6),
             Container(
@@ -1840,7 +1840,7 @@ class _RefundDialogState extends State<RefundDialog> {
                   color: isNotesRequired
                       ? const Color(0xFFB45309)
                       : const Color(0xFF64748B),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1856,7 +1856,7 @@ class _RefundDialogState extends State<RefundDialog> {
             fontSize: 13,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           decoration: InputDecoration(
             hintText: isNotesRequired
                 ? 'Please explain the refund reason...'
@@ -1864,7 +1864,7 @@ class _RefundDialogState extends State<RefundDialog> {
             hintStyle: GoogleFonts.inter(
               fontSize: 12.5,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             filled: true,
             fillColor: _fieldFill,
             isDense: true,
@@ -1914,7 +1914,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 12,
                 fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
                 color: bold ? AppConstants.posTextDark : AppConstants.posTextMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Text(
@@ -1923,7 +1923,7 @@ class _RefundDialogState extends State<RefundDialog> {
               fontSize: 12,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
               color: valueColor ?? AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -1980,7 +1980,7 @@ class _RefundDialogState extends State<RefundDialog> {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFF92400E),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -1999,7 +1999,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF64748B),
                       letterSpacing: 0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Expanded(
@@ -2012,7 +2012,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF64748B),
                       letterSpacing: 0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Expanded(
@@ -2025,7 +2025,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFFD97706),
                       letterSpacing: 0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 Expanded(
@@ -2038,7 +2038,7 @@ class _RefundDialogState extends State<RefundDialog> {
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posGreenDark,
                       letterSpacing: 0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -2154,12 +2154,12 @@ class _RefundDialogState extends State<RefundDialog> {
             children: [
               Text(
                 'TOTAL REFUND AMOUNT:',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: AppConstants.posTextDark),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const Spacer(),
               Text(
                 '₹${_refundGrandTotal.toStringAsFixed(2)}',
-                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFFF59E0B)),
+                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFFF59E0B)).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -2190,7 +2190,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: isBold ? 12.5 : 11.5,
                 fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
                 color: isBold ? AppConstants.posTextDark : const Color(0xFF475569),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2202,7 +2202,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: isBold ? 12.5 : 11.5,
                 fontWeight: fw,
                 color: AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2214,7 +2214,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: isBold ? 12.5 : 11.5,
                 fontWeight: fw,
                 color: redVal > 0 ? (redColor ?? const Color(0xFFD97706)) : const Color(0xFF94A3B8),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2226,7 +2226,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: isBold ? 12.5 : 11.5,
                 fontWeight: fw,
                 color: remColor ?? AppConstants.posTextDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -2263,7 +2263,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF475569),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2275,7 +2275,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: colorFor(origVal),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2287,7 +2287,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: redVal.abs() > 0.0001 ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           Expanded(
@@ -2299,7 +2299,7 @@ class _RefundDialogState extends State<RefundDialog> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: colorFor(remVal),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

@@ -131,7 +131,7 @@ class InventoryTabToggle extends StatelessWidget {
                     fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: selected ? accentColor : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   child: Text(
                     label,
                     maxLines: 1,
@@ -154,7 +154,7 @@ class InventoryTabToggle extends StatelessWidget {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     color: selected ? accentColor : AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -239,7 +239,7 @@ class ModifierDrawerForm extends StatelessWidget {
                               fontSize: 12,
                               color: const Color(0xFF1E40AF),
                               height: 1.35,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -260,7 +260,7 @@ class ModifierDrawerForm extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _fieldDeco(
                       'e.g. Extra Cheese',
                       isActive: activeInputCtrl == nameCtrl && isKeyboardOpen,
@@ -291,7 +291,7 @@ class ModifierDrawerForm extends StatelessWidget {
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _fieldDeco(
                       '0.00',
                       isActive: activeInputCtrl == priceCtrl && isKeyboardOpen,
@@ -444,7 +444,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _fieldDeco(
                       'e.g. Burger Add-ons',
                       isActive: activeInputCtrl == nameCtrl && isKeyboardOpen,
@@ -483,7 +483,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               decoration: _fieldDeco(
                                 '0',
                                 isActive:
@@ -525,7 +525,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.posTextDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               decoration: _fieldDeco(
                                 '1',
                                 isActive:
@@ -556,7 +556,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                       fontSize: 11.5,
                       color: AppConstants.posTextMedium,
                       height: 1.35,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 18),
 
@@ -585,7 +585,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       TextButton(
@@ -601,7 +601,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posGreenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       if (selectedProductIds.isNotEmpty) ...[
@@ -619,7 +619,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -639,7 +639,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _searchDeco(
                       hint: 'Search normal products...',
                       ctrl: productSearchCtrl,
@@ -670,7 +670,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           )
@@ -716,7 +716,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
                                                 color: AppConstants.posTextDark,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                             Text(
                                               '${p.categoryName ?? "General"} · ₹${p.price.toStringAsFixed(2)}',
@@ -724,7 +724,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                                 fontSize: 11,
                                                 color:
                                                     AppConstants.posTextMedium,
-                                              ),
+                                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                             ),
                                           ],
                                         ),
@@ -749,7 +749,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       if (selectedModifierIds.isNotEmpty)
@@ -766,7 +766,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.posRed,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                     ],
@@ -785,7 +785,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppConstants.posTextDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     decoration: _searchDeco(
                       hint: 'Search existing modifiers...',
                       ctrl: modifierSearchCtrl,
@@ -817,7 +817,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: AppConstants.posTextMedium,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           )
@@ -860,7 +860,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: AppConstants.posTextDark,
-                                          ),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                         ),
                                       ),
                                       if (!m.isActive) ...[
@@ -880,7 +880,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                               fontSize: 10,
                                               fontWeight: FontWeight.w600,
                                               color: const Color(0xFF6B7280),
-                                            ),
+                                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                           ),
                                         ),
                                         const SizedBox(width: 6),
@@ -895,7 +895,7 @@ class ModifierSetDrawerForm extends StatelessWidget {
                                           color: m.price > 0
                                               ? AppConstants.posGreenDark
                                               : AppConstants.posTextMedium,
-                                        ),
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                       ),
                                     ],
                                   ),
@@ -1018,7 +1018,7 @@ class ModifiersDataTable extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -1035,7 +1035,7 @@ class ModifiersDataTable extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Padding(
@@ -1049,7 +1049,7 @@ class ModifiersDataTable extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Padding(
@@ -1201,7 +1201,7 @@ class ModifierSetsDataTable extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                           ],
@@ -1230,7 +1230,7 @@ class ModifierSetsDataTable extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF6D28D9),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ),
@@ -1247,7 +1247,7 @@ class ModifierSetsDataTable extends StatelessWidget {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.posTextDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Padding(
@@ -1262,7 +1262,7 @@ class ModifierSetsDataTable extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: AppConstants.posTextMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Padding(
@@ -1375,7 +1375,7 @@ Widget _buildDrawerHeader({
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posTextDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 2),
               Container(
@@ -1390,7 +1390,7 @@ Widget _buildDrawerHeader({
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     color: accent,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
@@ -1431,7 +1431,7 @@ Widget _buildDrawerFooter({
             ),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: AppConstants.posTextDark),
+              style: GoogleFonts.inter(color: AppConstants.posTextDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -1461,7 +1461,7 @@ Widget _buildDrawerFooter({
                     style: GoogleFonts.inter(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
           ),
         ),
@@ -1479,7 +1479,7 @@ Widget _fieldLabel(String text) {
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppConstants.posTextDark,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     ),
   );
 }
@@ -1490,7 +1490,7 @@ InputDecoration _fieldDeco(String hint, {bool isActive = false}) {
     hintStyle: GoogleFonts.inter(
       fontSize: 13,
       color: AppConstants.posTextLight,
-    ),
+    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     filled: true,
     fillColor: isActive ? const Color(0xFFF0FDF4) : const Color(0xFFF9FAFB),
     border: OutlineInputBorder(
@@ -1527,7 +1527,7 @@ InputDecoration _searchDeco({
     hintStyle: GoogleFonts.inter(
       fontSize: 13,
       color: AppConstants.posTextLight,
-    ),
+    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     prefixIcon: const Icon(
       Icons.search_rounded,
       size: 18,
@@ -1578,7 +1578,7 @@ Widget _hdrCell(
         fontWeight: FontWeight.w700,
         color: AppConstants.posTextMedium,
         letterSpacing: 0.5,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     ),
   );
 }
@@ -1596,7 +1596,7 @@ Widget _statusBadge(String status, bool isActive) {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: isActive ? AppConstants.posGreen : const Color(0xFF6B7280),
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
     ),
   );
 }
@@ -1640,7 +1640,7 @@ Widget _emptyPlaceholder({
             fontWeight: FontWeight.w700,
             fontSize: 15,
             color: AppConstants.posTextDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 4),
         Text(
@@ -1649,7 +1649,7 @@ Widget _emptyPlaceholder({
           style: GoogleFonts.inter(
             fontSize: 12.5,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     ),

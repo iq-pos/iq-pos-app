@@ -197,7 +197,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -208,7 +208,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
                     fontSize: 13,
                     color: AppConstants.posTextMedium,
                     height: 1.5,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -253,7 +253,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
             Text(
               _error!,
               style: GoogleFonts.inter(
-                  fontSize: 14, color: AppConstants.posTextMedium),
+                  fontSize: 14, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -278,7 +278,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
         child: Text(
           'No terminals found.',
           style: GoogleFonts.inter(
-              fontSize: 14, color: AppConstants.posTextMedium),
+              fontSize: 14, color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       );
     }
@@ -335,7 +335,7 @@ class _TerminalsScreenState extends State<TerminalsScreen> {
                 fontSize: 13,
                 color: const Color(0xFF1E40AF),
                 height: 1.55,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -425,7 +425,7 @@ class _TerminalCard extends StatelessWidget {
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.posTextDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -443,7 +443,7 @@ class _TerminalCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     color: AppConstants.posTextMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -479,7 +479,7 @@ class _PrimaryPrintAlwaysOnBadge extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 6),
         Container(
@@ -504,7 +504,7 @@ class _PrimaryPrintAlwaysOnBadge extends StatelessWidget {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.posGreenDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
@@ -541,7 +541,7 @@ class _TypeBadge extends StatelessWidget {
           color: isPrimary
               ? AppConstants.posGreenDark
               : AppConstants.posTextMedium,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -575,7 +575,7 @@ class _StatusBadge extends StatelessWidget {
           color: isActive
               ? const Color(0xFF065F46)
               : const Color(0xFF92400E),
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -606,7 +606,7 @@ class _PrintReceiptToggle extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 4),
         isLoading

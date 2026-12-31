@@ -78,7 +78,7 @@ class CartLineTile extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     height: 1.25,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               const SizedBox(width: 8),
@@ -146,7 +146,7 @@ class CartLineTile extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: AppConstants.posTextDark,
               fontFeatures: _kTabular,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         _stepButton(
@@ -227,7 +227,7 @@ class _EditableTotal extends StatelessWidget {
                   decoration: TextDecoration.underline,
                   decorationStyle: TextDecorationStyle.dotted,
                   decorationColor: AppConstants.posTextLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
             const SizedBox(width: 3),
@@ -326,7 +326,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(
         'Update Price',
-        style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800),
+        style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -340,7 +340,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 4),
           // Spells out the arithmetic being overridden, so it is obvious the
@@ -350,7 +350,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
             style: GoogleFonts.inter(
               fontSize: 12,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -364,7 +364,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
             style: GoogleFonts.inter(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             decoration: InputDecoration(
               labelText: 'Total for $qty',
               prefixText: '₹ ',
@@ -381,7 +381,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             'Cancel',
-            style: GoogleFonts.inter(color: AppConstants.posTextMedium),
+            style: GoogleFonts.inter(color: AppConstants.posTextMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
         ElevatedButton(
@@ -392,7 +392,7 @@ class _PriceUpdateDialogState extends State<_PriceUpdateDialog> {
           ),
           child: Text(
             'Update',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],

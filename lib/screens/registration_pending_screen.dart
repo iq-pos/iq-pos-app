@@ -77,7 +77,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
         duration: const Duration(seconds: 2),
         content: Text(
           'Customer ID copied',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ),
     );
@@ -109,7 +109,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
                       fontWeight: FontWeight.w800,
                       color: AppConstants.posTextDark,
                       letterSpacing: -0.5,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -119,7 +119,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
                       fontSize: 14,
                       height: 1.5,
                       color: AppConstants.posTextMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 26),
                   _customerIdCard(),
@@ -216,7 +216,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
               color: AppConstants.posTextLight,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           const SizedBox(height: 8),
           Row(
@@ -229,7 +229,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
                   fontWeight: FontWeight.w800,
                   color: AppConstants.posTextDark,
                   letterSpacing: 3,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(width: 6),
               IconButton(
@@ -248,7 +248,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
             style: GoogleFonts.inter(
               fontSize: 11.5,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -300,7 +300,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppConstants.posTextMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const Spacer(),
         Flexible(
@@ -312,7 +312,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: valueColor ?? AppConstants.posTextDark,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ),
       ],
@@ -363,7 +363,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -387,7 +387,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ),
@@ -416,7 +416,7 @@ class _RegistrationPendingScreenState extends State<RegistrationPendingScreen> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.posRed,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

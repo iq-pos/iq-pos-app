@@ -49,7 +49,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
           fontSize: 11.5,
           color: AppConstants.posTextMedium,
           fontStyle: FontStyle.italic,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       );
     }
     return Column(
@@ -79,7 +79,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: AppConstants.posTextDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 );
               },
             ),
@@ -90,7 +90,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 11,
               color: AppConstants.posTextMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
       ],
     );
@@ -175,7 +175,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
                                   color: AppConstants.posTextDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ),
                             if (total > 1)
@@ -197,7 +197,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF92400E),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ),
                           ],
@@ -209,7 +209,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF92400E),
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -233,7 +233,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                         fontSize: 13,
                         height: 1.4,
                         color: AppConstants.posTextMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -259,7 +259,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     color: AppConstants.posTextDark,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -268,7 +268,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFFB45309),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const Divider(height: 14),
                                 Text(
@@ -279,7 +279,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: AppConstants.posTextMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 _buildItemPreviewList(
@@ -313,7 +313,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     color: const Color(0xFF1E3A8A),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -322,7 +322,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF1D4ED8),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const Divider(height: 14),
                                 Text(
@@ -333,7 +333,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF1E40AF),
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 const SizedBox(height: 4),
                                 _buildItemPreviewList(
@@ -373,7 +373,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.posGreenDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ],
@@ -409,7 +409,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppConstants.posGreen,
@@ -445,7 +445,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12.5,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ),
@@ -472,7 +472,7 @@ class OfflineSyncConflictDialog extends StatelessWidget {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12.5,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ),

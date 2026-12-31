@@ -236,7 +236,7 @@ class SmoothSlidingToggle<T> extends StatelessWidget {
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   color: isSelected ? activeTextColor : inactiveTextColor,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 overflow: TextOverflow.ellipsis,
                 child: Text(
                   item.label,
@@ -261,7 +261,7 @@ class SmoothSlidingToggle<T> extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: isSelected ? const Color(0xFF15803D) : const Color(0xFF64748B),
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
             ],
