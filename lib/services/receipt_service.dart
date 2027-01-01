@@ -854,9 +854,15 @@ class ReceiptService {
   static Future<ReportHeaderInfo> resolveReportHeaderInfo() async {
     final bizConfig = BusinessModuleService.instance.currentConfig;
     final storedUser = await AuthService.instance.getStoredUser();
-    final printers =
+    final allPrinters = await PrinterService.instance.list();
+    final reportPrinters = allPrinters
+        .where((p) => p.isEnabled && !p.isUsbLabelPrinterMode && p.printReports)
+        .toList();
+    final orderPrinters =
         await PrinterService.instance.printersForRole(ReceiptRole.orderReceipt);
-    final primaryPrinter = printers.isNotEmpty ? printers.first : null;
+    final primaryPrinter = reportPrinters.isNotEmpty
+        ? reportPrinters.first
+        : (orderPrinters.isNotEmpty ? orderPrinters.first : null);
 
     final bizNameConfig = bizConfig.companyName.trim();
     final userBizName = storedUser?.companyName.trim();
@@ -973,21 +979,20 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final zReportBytes = buildShiftZReport(
-        businessName: header.businessName,
-        address: header.address,
-        addrLine1: header.addrLine1,
-        addrLine2: header.addrLine2,
-        phoneNumber: header.phoneNumber,
-        summary: summary,
-        paperSize: header.paperSize,
-        includeDetailedRevenue: includeDetailedRevenue,
-        isTodaysReport: isTodaysReport,
-        prebuiltLogoEscPos: prebuiltLogo,
-      );
-      return await PrinterService.instance.sendReportRawBytes(
-        zReportBytes,
+      return await PrinterService.instance.sendReportPerPrinter(
         reportName: 'Cash Register Report',
+        buildBytes: (printer) async => buildShiftZReport(
+          businessName: header.businessName,
+          address: header.address,
+          addrLine1: header.addrLine1,
+          addrLine2: header.addrLine2,
+          phoneNumber: header.phoneNumber,
+          summary: summary,
+          paperSize: printer.paperSize,
+          includeDetailedRevenue: includeDetailedRevenue,
+          isTodaysReport: isTodaysReport,
+          prebuiltLogoEscPos: prebuiltLogo,
+        ),
       );
     } catch (e) {
       debugPrint('printShiftZReport error: $e');
@@ -1017,23 +1022,22 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final reportBytes = await buildProductReportAsync(
-        businessName: header.businessName,
-        address: header.address,
-        addrLine1: header.addrLine1,
-        addrLine2: header.addrLine2,
-        phoneNumber: header.phoneNumber,
-        targetDate: targetDate,
-        categories: categories,
-        summary: summary,
-        paperSize: header.paperSize,
-        printedAt: printedAt,
-        prebuiltLogoEscPos: prebuiltLogo,
-        showProductWithModifier: splitModifiers,
-      );
-      return await PrinterService.instance.sendReportRawBytes(
-        reportBytes,
+      return await PrinterService.instance.sendReportPerPrinter(
         reportName: 'Product Report',
+        buildBytes: (printer) => buildProductReportAsync(
+          businessName: header.businessName,
+          address: header.address,
+          addrLine1: header.addrLine1,
+          addrLine2: header.addrLine2,
+          phoneNumber: header.phoneNumber,
+          targetDate: targetDate,
+          categories: categories,
+          summary: summary,
+          paperSize: printer.paperSize,
+          printedAt: printedAt,
+          prebuiltLogoEscPos: prebuiltLogo,
+          showProductWithModifier: splitModifiers,
+        ),
       );
     } catch (e) {
       debugPrint('printProductReport error: $e');
@@ -1078,22 +1082,21 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final reportBytes = await buildCategoryReportAsync(
-        businessName: header.businessName,
-        address: header.address,
-        addrLine1: header.addrLine1,
-        addrLine2: header.addrLine2,
-        phoneNumber: header.phoneNumber,
-        targetDate: targetDate,
-        categories: categories,
-        summary: summary,
-        paperSize: header.paperSize,
-        printedAt: printedAt,
-        prebuiltLogoEscPos: prebuiltLogo,
-      );
-      return await PrinterService.instance.sendReportRawBytes(
-        reportBytes,
+      return await PrinterService.instance.sendReportPerPrinter(
         reportName: 'Category Report',
+        buildBytes: (printer) => buildCategoryReportAsync(
+          businessName: header.businessName,
+          address: header.address,
+          addrLine1: header.addrLine1,
+          addrLine2: header.addrLine2,
+          phoneNumber: header.phoneNumber,
+          targetDate: targetDate,
+          categories: categories,
+          summary: summary,
+          paperSize: printer.paperSize,
+          printedAt: printedAt,
+          prebuiltLogoEscPos: prebuiltLogo,
+        ),
       );
     } catch (e) {
       debugPrint('printCategoryReport error: $e');
@@ -1135,22 +1138,21 @@ class ReceiptService {
           prebuiltLogo = await convertLogoToEscPos(header.logoBytes);
         } catch (_) {}
       }
-      final reportBytes = buildHourlyReport(
-        businessName: header.businessName,
-        address: header.address,
-        addrLine1: header.addrLine1,
-        addrLine2: header.addrLine2,
-        phoneNumber: header.phoneNumber,
-        targetDate: targetDate,
-        hours: hours,
-        summary: summary,
-        paperSize: header.paperSize,
-        printedAt: printedAt,
-        prebuiltLogoEscPos: prebuiltLogo,
-      );
-      return await PrinterService.instance.sendReportRawBytes(
-        reportBytes,
+      return await PrinterService.instance.sendReportPerPrinter(
         reportName: 'Hourly Report',
+        buildBytes: (printer) async => buildHourlyReport(
+          businessName: header.businessName,
+          address: header.address,
+          addrLine1: header.addrLine1,
+          addrLine2: header.addrLine2,
+          phoneNumber: header.phoneNumber,
+          targetDate: targetDate,
+          hours: hours,
+          summary: summary,
+          paperSize: printer.paperSize,
+          printedAt: printedAt,
+          prebuiltLogoEscPos: prebuiltLogo,
+        ),
       );
     } catch (e) {
       debugPrint('printHourlyReport error: $e');
@@ -1190,22 +1192,20 @@ class ReceiptService {
         } catch (_) {}
       }
 
-      final reportBytes = buildDailyConsolidatedReport(
-        businessName: header.businessName,
-        address: header.address,
-        addrLine1: header.addrLine1,
-        addrLine2: header.addrLine2,
-        phoneNumber: header.phoneNumber,
-        targetDate: targetDate,
-        summary: summary,
-        shifts: shifts,
-        paperSize: header.paperSize,
-        prebuiltLogoEscPos: prebuiltLogo,
-      );
-
-      final res = await PrinterService.instance.sendReportRawBytes(
-        reportBytes,
+      final res = await PrinterService.instance.sendReportPerPrinter(
         reportName: 'Daily Consolidated Report',
+        buildBytes: (printer) async => buildDailyConsolidatedReport(
+          businessName: header.businessName,
+          address: header.address,
+          addrLine1: header.addrLine1,
+          addrLine2: header.addrLine2,
+          phoneNumber: header.phoneNumber,
+          targetDate: targetDate,
+          summary: summary,
+          shifts: shifts,
+          paperSize: printer.paperSize,
+          prebuiltLogoEscPos: prebuiltLogo,
+        ),
       );
       return res.success;
     } catch (e) {

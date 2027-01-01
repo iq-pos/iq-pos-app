@@ -879,7 +879,7 @@ class InbuiltPrinterChannel(private val context: Context) : MethodChannel.Method
 
             if (b == 0x0A) { // '\n'
                 flushLine(true)
-            } else {
+            } else if (b != 0x0D) { // ignore CR reset byte emitted after GS v 0
                 lineBuf.write(b)
             }
             i++

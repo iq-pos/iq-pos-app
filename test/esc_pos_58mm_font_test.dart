@@ -67,12 +67,12 @@ ReceiptData _sampleReceipt(String paperSize, {PrintDocument doc = PrintDocument.
 }
 
 void main() {
-  test('58mm uses 42 chars/line with Font B + double-height across all modules; 80mm stays untouched',
+  test('58mm keeps 32 chars/line, uses full-width Font A + double-height only across all modules; 80mm stays untouched',
       () async {
-    expect(charsPerLine[PaperSize.mm58], 42);
+    expect(charsPerLine[PaperSize.mm58], 32);
     expect(charsPerLine[PaperSize.mm80], 48);
 
-    final prefix58 = [..._escInit, ..._setLeftMarginZero, ..._fontB];
+    final prefix58 = [..._escInit, ..._setLeftMarginZero];
     final prefix80 = [..._escInit, ..._setLeftMarginZero];
 
     final cases = <String, ({Uint8List b58, Uint8List b80, bool hasHeading})>{
@@ -228,7 +228,8 @@ void main() {
       final name = entry.key;
       final b58 = entry.value.b58;
       final b80 = entry.value.b80;
-      expect(_startsWithBytes(b58, prefix58), isTrue, reason: '$name 58mm must emit ESC M 1 (Font B)');
+      expect(_startsWithBytes(b58, prefix58), isTrue, reason: '$name 58mm prefix must match full-width Font A');
+      expect(_containsBytes(b58, _fontB), isFalse, reason: '$name 58mm must not emit ESC M 1 (leaves blank right margin at 32cpl)');
       expect(_containsBytes(b58, _sizeDouble), isFalse, reason: '$name 58mm must not emit GS ! 0x11');
       if (entry.value.hasHeading) {
         expect(_containsBytes(b58, _sizeDoubleHeight), isTrue, reason: '$name 58mm must emit GS ! 0x01');
@@ -272,5 +273,69 @@ void main() {
     final item80 = tester.widget<Text>(find.text('Item line'));
     expect(title80.style?.fontSize, 16.0);
     expect(item80.style?.fontSize, 11.5);
+  });
+
+  test('58mm reports use full-width Font A alignment and fit key labels within 32 chars', () {
+    const alignLeft = [0x1b, 0x61, 0x00];
+    const alignCenter = [0x1b, 0x61, 0x01];
+
+    final zLines = buildShiftZReportLines(
+      businessName: 'New Account',
+      summary: const {
+        'shift_number': 'TODAY (2027-01-01)',
+        'status': 'Closed',
+        'opening_float': 1000,
+        'cash_in': 200,
+        'cash_out': 50,
+        'cash_sales': 757.10,
+        'cash_order_count': 5,
+        'cash_refunds': 0,
+        'cash_refund_count': 0,
+        'actual_cash': 1907.10,
+        'discrepancy': 0,
+        'z_report_revenue': {
+          'gross_sales': 757.10,
+          'discount': 0,
+          'coupons': 0,
+          'gst': 0,
+          'round_off': 0,
+          'coupon_breakdown': {
+            'total_coupon_discount': 0,
+            'total_coupon_promo_code': 0,
+            'total_coupon_voucher': 0,
+          },
+        },
+      },
+      paperSize: PaperSize.mm58,
+      includeDetailedRevenue: true,
+    );
+
+    for (final line in zLines) {
+      expect(
+        line.text.length,
+        lessThanOrEqualTo(32),
+        reason: '58mm Z-Report line exceeded 32 chars: "${line.text}" (${line.text.length})',
+      );
+    }
+
+    final z58Bytes = encodeThermalReceiptLines(zLines, paperSize: PaperSize.mm58);
+    expect(_containsBytes(z58Bytes, alignCenter), isTrue);
+    expect(_containsBytes(z58Bytes, alignLeft), isTrue);
+    expect(_containsBytes(z58Bytes, _fontB), isFalse);
+
+    final daily58Bytes = buildDailyConsolidatedReport(
+      businessName: 'New Account',
+      targetDate: '2027-01-01',
+      shifts: const [],
+      summary: const {
+        'total_opening_float': 1000,
+        'total_cash_sales': 757.10,
+        'total_cash_refunds': 0,
+      },
+      paperSize: PaperSize.mm58,
+    );
+    expect(_containsBytes(daily58Bytes, _fontB), isFalse);
+    expect(_containsBytes(daily58Bytes, alignCenter), isTrue);
+    expect(_containsBytes(daily58Bytes, alignLeft), isTrue);
   });
 }

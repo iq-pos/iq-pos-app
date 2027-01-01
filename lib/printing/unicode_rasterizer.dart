@@ -25,20 +25,20 @@ int printerWidthDots(String paperSize) => paperSize == 'mm58' ? 384 : 576;
 /// Printable dot width matched to the active ESC/POS font grid for
 /// left-aligned / columnar lines:
 /// - 80mm (`Font A`, 12×24 dots × 48 cols) → `576` dots
-/// - 58mm (`Font B` `ESC M 1`, 9×17 dots × 42 cols) → `378` dots
+/// - 58mm (`Font A`, 12×24 dots × 32 cols) → `384` dots
 double receiptRasterContentWidth(String paperSize) =>
-    paperSize == 'mm58' ? 378.0 : 576.0;
+    paperSize == 'mm58' ? 384.0 : 576.0;
 
-/// Body font pixel size matched to native ESC/POS 203 dpi glyph height:
-/// 80mm Font A (`12×24` dot cell → `22px`) and
-/// 58mm Font B (`9×17` dot cell → `16px`).
+/// Body font pixel size matched to native ESC/POS 203 dpi Font A width:
+/// 80mm (`48` cols across `576` dots → `22px`) and
+/// 58mm (`32` cols across `384` dots → `18px`, fits `Rs 999.99` in 9 cols).
 double receiptRasterBodyFontSize(String paperSize) =>
-    paperSize == 'mm58' ? 16.0 : 22.0;
+    paperSize == 'mm58' ? 18.0 : 22.0;
 
 /// Heading / KOT dish font pixel size matching double-height (58mm `GS ! 0x01`)
 /// and double-size (80mm `GS ! 0x11`) native ESC/POS output.
 double receiptRasterHeadingFontSize(String paperSize) =>
-    paperSize == 'mm58' ? 24.5 : 34.0;
+    paperSize == 'mm58' ? 30.0 : 34.0;
 
 /// Matches characters outside printable ASCII and the common typographic
 /// symbols already handled by existing ESC/POS formatting (`₹`, dashes,
@@ -183,15 +183,21 @@ Future<MonoRasterImage?> _pictureToMonoRaster(
 }
 
 /// Wraps a [MonoRasterImage] into a `GS v 0` ESC/POS raster bit-image command.
+///
+/// Ends with a single `CR` (`0x0D`) byte so parsers like `escpresso` (which
+/// suppress subsequent ASCII bytes after binary raster commands until `CR`/`LF`)
+/// immediately print the next text or dashed separator line (`----`) without
+/// inserting an extra blank line feed.
 Uint8List monoRasterToEscPos(MonoRasterImage raster) {
   final xL = raster.widthBytes % 256;
   final xH = raster.widthBytes ~/ 256;
   final yL = raster.height % 256;
   final yH = raster.height ~/ 256;
   final header = Uint8List.fromList([_gs, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
-  final out = Uint8List(header.length + raster.bytes.length);
+  final out = Uint8List(header.length + raster.bytes.length + 1);
   out.setRange(0, header.length, header);
-  out.setRange(header.length, out.length, raster.bytes);
+  out.setRange(header.length, header.length + raster.bytes.length, raster.bytes);
+  out[out.length - 1] = 0x0d; // CR: reset binary mode / column 0 without blank line
   return out;
 }
 
@@ -267,21 +273,20 @@ Future<Uint8List> rasterizeItemRowToEscPos({
   final fontSize = receiptRasterBodyFontSize(paperSize);
   final is58 = paperSize == 'mm58';
 
-  // Exact column geometry matching native ESC/POS ASCII rows:
+  // Exact column geometry matching native ESC/POS Font A ASCII rows:
   // - 80mm Font A: 48 cols × 11.6 dots across 576px canvas
-  // - 58mm Font B (ESC M 1): 42 cols × 9.0 dots = 378 dots across 384px canvas
-  //   (full roll width, matching centered headers & separators just like 80mm).
-  final double dotPerCol = is58 ? 9.0 : 11.6;
-  final double edgeInset = is58 ? 0.0 : 2.0;
-  final int totalCols = is58 ? 42 : 48;
-  final int priceCols = (totalCols * 0.25).floor() < 12 ? (totalCols * 0.25).floor() : 12;
+  // - 58mm Font A: 32 cols × 12.0 dots across 384px full-width canvas.
+  final double dotPerCol = is58 ? 12.0 : 11.6;
+  const double edgeInset = 2.0;
+  final int totalCols = is58 ? 32 : 48;
+  final int priceCols = is58 ? 9 : ((totalCols * 0.25).floor() < 12 ? (totalCols * 0.25).floor() : 12);
   const int qtyCols = 5;
-  final double contentRightX = is58 ? receiptRasterContentWidth(paperSize) : widthPx.toDouble();
+  final double contentRightX = widthPx.toDouble();
   final double qtyColWidth = qtyCols * dotPerCol;
-  final double priceColWidth = (priceCols * dotPerCol).clamp(90.0, contentRightX * 0.4);
-  final double nameColX = is58 ? qtyColWidth : qtyColWidth - 2.0;
+  final double priceColWidth = (priceCols * dotPerCol).clamp(is58 ? 108.0 : 118.0, contentRightX * 0.4);
+  final double nameColX = qtyColWidth - 2.0;
   final double nameColWidth =
-      (contentRightX - nameColX - priceColWidth - dotPerCol).clamp(80.0, contentRightX);
+      (contentRightX - nameColX - priceColWidth - (is58 ? 6.0 : dotPerCol)).clamp(80.0, contentRightX);
 
   final style = _buildRasterTextStyle(fontSize: fontSize, bold: bold, height: 1.24);
   final qtyPainter = TextPainter(
@@ -327,6 +332,105 @@ Future<Uint8List> rasterizeItemRowToEscPos({
 
   qtyPainter.dispose();
   namePainter.dispose();
+  pricePainter.dispose();
+
+  final raster = await _pictureToMonoRaster(
+    recorder.endRecording(),
+    widthPx: widthPx,
+    heightPx: canvasHeight,
+    blackIsOne: true,
+    topPad: 2,
+    bottomPad: 4,
+  );
+  if (raster == null || raster.bytes.isEmpty) return Uint8List(0);
+  return monoRasterToEscPos(raster);
+}
+
+/// Rasterizes a 4-column thermal report row (`qty` | `rqty` | `item` | `price`)
+/// matching Product Report and Category Report headers so Tamil / mixed product
+/// and modifier names never push the right-aligned `Price` onto a second line.
+Future<Uint8List> rasterizeReportRowToEscPos({
+  required String qty,
+  required String rqty,
+  required String item,
+  required String price,
+  String paperSize = 'mm80',
+  bool bold = false,
+  double itemIndentPx = 0.0,
+}) async {
+  final widthPx = printerWidthDots(paperSize);
+  final fontSize = receiptRasterBodyFontSize(paperSize);
+  final is58 = paperSize == 'mm58';
+
+  final double dotPerCol = is58 ? 12.0 : 11.6;
+  const double edgeInset = 2.0;
+  final double contentRightX = widthPx.toDouble();
+  const int qtyCols = 4;
+  const int rqtyCols = 5;
+  final int priceCols = is58 ? 9 : 11;
+
+  const double qtyColX = edgeInset;
+  final double qtyColWidth = qtyCols * dotPerCol;
+  final double rqtyColX = qtyColX + qtyColWidth;
+  final double rqtyColWidth = rqtyCols * dotPerCol;
+  final double priceColWidth =
+      (priceCols * dotPerCol).clamp(is58 ? 108.0 : 118.0, contentRightX * 0.36);
+  final double priceColX = contentRightX - priceColWidth - edgeInset;
+  final double itemColX = rqtyColX + rqtyColWidth + itemIndentPx;
+  final double itemColWidth = (priceColX - itemColX - 4.0).clamp(60.0, contentRightX);
+
+  final style = _buildRasterTextStyle(fontSize: fontSize, bold: bold, height: 1.24);
+
+  final qtyPainter = TextPainter(
+    text: TextSpan(text: normalizeRasterCurrency(qty), style: style),
+    maxLines: 1,
+    textDirection: ui.TextDirection.ltr,
+  )..layout(maxWidth: qtyColWidth);
+
+  final rqtyPainter = TextPainter(
+    text: TextSpan(text: normalizeRasterCurrency(rqty), style: style),
+    maxLines: 1,
+    textDirection: ui.TextDirection.ltr,
+  )..layout(maxWidth: rqtyColWidth);
+
+  final itemPainter = TextPainter(
+    text: TextSpan(text: normalizeRasterCurrency(item), style: style),
+    textDirection: ui.TextDirection.ltr,
+  )..layout(maxWidth: itemColWidth);
+
+  final pricePainter = TextPainter(
+    text: TextSpan(text: normalizeRasterCurrency(price), style: style),
+    textAlign: TextAlign.right,
+    maxLines: 1,
+    textDirection: ui.TextDirection.ltr,
+  )..layout(minWidth: priceColWidth, maxWidth: priceColWidth);
+
+  final contentHeight = [
+    qtyPainter.height,
+    rqtyPainter.height,
+    itemPainter.height,
+    pricePainter.height,
+  ].reduce((a, b) => a > b ? a : b);
+  final canvasHeight = (contentHeight + 16).ceil().clamp(20, 1200);
+
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(
+    recorder,
+    ui.Rect.fromLTWH(0, 0, widthPx.toDouble(), canvasHeight.toDouble()),
+  );
+  canvas.drawRect(
+    ui.Rect.fromLTWH(0, 0, widthPx.toDouble(), canvasHeight.toDouble()),
+    ui.Paint()..color = const Color(0xFFFFFFFF),
+  );
+
+  qtyPainter.paint(canvas, ui.Offset(qtyColX, 4));
+  rqtyPainter.paint(canvas, ui.Offset(rqtyColX, 4));
+  itemPainter.paint(canvas, ui.Offset(itemColX, 4));
+  pricePainter.paint(canvas, ui.Offset(priceColX, 4));
+
+  qtyPainter.dispose();
+  rqtyPainter.dispose();
+  itemPainter.dispose();
   pricePainter.dispose();
 
   final raster = await _pictureToMonoRaster(
