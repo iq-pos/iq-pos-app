@@ -98,6 +98,18 @@ void main() {
             reason: '$paperSize $doc must not send raw UTF-8 Tamil product bytes');
         expect(_containsBytes(buf, rawModUtf8), isFalse,
             reason: '$paperSize $doc must not send raw UTF-8 Tamil modifier bytes');
+        // Every GS v 0 raster bitmap must end with CR (0x0D) so parsers like
+        // escpresso clear binary mode and do not drop the following dashed line.
+        for (var i = 0; i + 7 < buf.length; i++) {
+          if (buf[i] == 0x1d && buf[i + 1] == 0x76 && buf[i + 2] == 0x30 && buf[i + 3] == 0x00) {
+            final wBytes = buf[i + 4] + (buf[i + 5] << 8);
+            final hPx = buf[i + 6] + (buf[i + 7] << 8);
+            final endIdx = i + 8 + (wBytes * hPx);
+            expect(endIdx < buf.length && buf[endIdx] == 0x0d, isTrue,
+                reason: '$paperSize $doc GS v 0 bitmap must be followed by CR (0x0D)');
+            i = endIdx;
+          }
+        }
       }
     }
   });
@@ -165,6 +177,96 @@ void main() {
     );
     expect(_containsBytes(catBuf, _gsV0), isTrue);
     expect(_containsBytes(catBuf, utf8.encode('இட்லி')), isFalse);
+  });
+
+  test('Product Report with modifiers pins Tamil product and modifier rows to 4 columns without wrapping Price', () async {
+    final lines = buildProductReportLines(
+      businessName: 'New Account',
+      targetDate: '2027-01-01',
+      showProductWithModifier: true,
+      paperSize: PaperSize.mm80,
+      categories: const [
+        {
+          'category_name': 'Tamil products',
+          'products': [
+            {
+              'product_name': 'Barotta பரோட்டா',
+              'qty_sold': 5,
+              'return_qty': 0,
+              'net_amount': 77.00,
+              'modifiers': [
+                {'modifier_name': 'extra சால்னா', 'qty_sold': 4, 'net_amount': 12.00},
+              ],
+            },
+            {
+              'product_name': 'சால்னா',
+              'qty_sold': 1,
+              'return_qty': 0,
+              'net_amount': 8.00,
+            },
+          ],
+        },
+      ],
+      summary: const {'total_qty': 6, 'total_sales': 85.00},
+    );
+
+    final withCols = lines.where((l) => l.reportColumns != null).toList();
+    expect(withCols.length, 3);
+    expect(withCols[0].reportColumns!.item, 'Barotta பரோட்டா');
+    expect(withCols[0].reportColumns!.price, 'Rs 65.00');
+    expect(withCols[1].reportColumns!.isModifier, isTrue);
+    expect(withCols[1].reportColumns!.item, '> extra சால்னா');
+    expect(withCols[1].reportColumns!.price, 'Rs 12.00');
+    expect(withCols[2].reportColumns!.item, 'சால்னா');
+    expect(withCols[2].reportColumns!.price, 'Rs 8.00');
+
+    // Verify rendered GS v 0 bitmaps stay single-line height (no wrapped Price).
+    for (final paper in [PaperSize.mm80, PaperSize.mm58]) {
+      final buf = await buildProductReportAsync(
+        businessName: 'New Account',
+        targetDate: '2027-01-01',
+        showProductWithModifier: true,
+        paperSize: paper,
+        categories: const [
+          {
+            'category_name': 'Tamil products',
+            'products': [
+              {
+                'product_name': 'Barotta பரோட்டா',
+                'qty_sold': 5,
+                'return_qty': 0,
+                'net_amount': 77.00,
+                'modifiers': [
+                  {'modifier_name': 'extra சால்னா', 'qty_sold': 4, 'net_amount': 12.00},
+                ],
+              },
+              {
+                'product_name': 'சால்னா',
+                'qty_sold': 1,
+                'return_qty': 0,
+                'net_amount': 8.00,
+              },
+            ],
+          },
+        ],
+        summary: const {'total_qty': 6, 'total_sales': 85.00},
+      );
+      expect(_containsBytes(buf, _gsV0), isTrue);
+      expect(_containsBytes(buf, utf8.encode('பரோட்டா')), isFalse);
+      expect(_containsBytes(buf, utf8.encode('சால்னா')), isFalse);
+      // Extract every GS v 0 bitmap height and ensure none doubled from a wrapped Price.
+      for (var i = 0; i + 7 < buf.length; i++) {
+        if (buf[i] == 0x1d && buf[i + 1] == 0x76 && buf[i + 2] == 0x30 && buf[i + 3] == 0x00) {
+          final wBytes = buf[i + 4] + (buf[i + 5] << 8);
+          final hPx = buf[i + 6] + (buf[i + 7] << 8);
+          // Under headless Ahem (square 1em glyphs), 58mm's 160px item column can wrap
+          // a 15-char name to 2 lines (~42px), while Price is locked to maxLines: 1.
+          final maxH = paper == PaperSize.mm58 ? 48 : 42;
+          expect(hPx, lessThanOrEqualTo(maxH), reason: '$paper bitmap row wrapped unexpectedly: h=$hPx');
+          i += 7 + (wBytes * hPx);
+        }
+      }
+    }
   });
 
   test('TSPL & ESC/POS product labels and barcode stickers rasterize Tamil names', () async {

@@ -23,9 +23,10 @@ class PaperSize {
 }
 
 const Map<String, int> charsPerLine = {
-  // 58mm uses Font B (ESC M 1, 9×17 dots) across a 384-dot head: 384/9 ≈ 42 cols
-  // so left-aligned and centered lines span the full roll edge-to-edge like 80mm.
-  PaperSize.mm58: 42,
+  // Both 58mm (384 dots / 12 = 32 cols) and 80mm (576 dots / 12 = 48 cols) use
+  // standard Font A so headers, separators, body rows, and Tamil rasters fill
+  // 100% of the paper width edge-to-edge with zero blank margins.
+  PaperSize.mm58: 32,
   PaperSize.mm80: 48,
 };
 
@@ -49,11 +50,6 @@ final Uint8List _sizeDouble = Uint8List.fromList([_gs, 0x21, 0x11]);
 /// Kitchen/Void dish lines so narrow rolls do not print oversized text.
 final Uint8List _sizeDoubleHeight = Uint8List.fromList([_gs, 0x21, 0x01]);
 final Uint8List _sizeNormal = Uint8List.fromList([_gs, 0x21, 0x00]);
-
-/// `ESC M 1` — smaller Printer Font B (9×17 dots vs Font A 12×24 dots).
-/// Emitted **exclusively** for `PaperSize.mm58` so `PaperSize.mm80` output
-/// remains byte-for-byte identical.
-final Uint8List _fontB = Uint8List.fromList([_esc, 0x4d, 0x01]);
 
 Uint8List _headingSizeFor(String paperSize) =>
     paperSize == PaperSize.mm58 ? _sizeDoubleHeight : _sizeDouble;
@@ -582,7 +578,6 @@ Future<Uint8List> buildQrPlacardBuffer({
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
   ];
 
@@ -799,7 +794,6 @@ Future<Uint8List> buildReceiptBuffer(ReceiptData receipt) async {
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   if (receipt.logoBytes != null && receipt.logoBytes!.isNotEmpty) {
@@ -1314,7 +1308,6 @@ Future<Uint8List> buildKitchenTicketBuffer(ReceiptData receipt) async {
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   final groupHeader = receipt.printerGroupName?.trim();
@@ -1486,7 +1479,6 @@ Future<Uint8List> buildVoidTicketBuffer(ReceiptData receipt) async {
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (receipt.paperSize == PaperSize.mm58) _fontB,
   ];
 
   parts.addAll([
@@ -1655,7 +1647,6 @@ Uint8List buildCashMovementSlip({
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
     if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) prebuiltLogoEscPos,
     if (businessName.trim().isNotEmpty) ...[
@@ -1701,6 +1692,25 @@ Uint8List buildCashMovementSlip({
 
 enum ThermalLineAlign { left, center }
 
+/// Structured 4-column report row (`Qty | RQty | Item | Price`) attached to
+/// Tamil/mixed Product & Category Report lines so async rasterization pins
+/// every column to the exact thermal header positions without wrapping `Price`.
+class ThermalReportRowColumns {
+  final String qty;
+  final String rqty;
+  final String item;
+  final String price;
+  final bool isModifier;
+
+  const ThermalReportRowColumns({
+    required this.qty,
+    required this.rqty,
+    required this.item,
+    required this.price,
+    this.isModifier = false,
+  });
+}
+
 /// Single formatted line shared identically between on-screen receipt preview
 /// and ESC/POS thermal printing.
 class ThermalReceiptLine {
@@ -1709,6 +1719,7 @@ class ThermalReceiptLine {
   final bool bold;
   final bool doubleSize;
   final bool isSeparator;
+  final ThermalReportRowColumns? reportColumns;
 
   const ThermalReceiptLine(
     this.text, {
@@ -1716,6 +1727,7 @@ class ThermalReceiptLine {
     this.bold = false,
     this.doubleSize = false,
     this.isSeparator = false,
+    this.reportColumns,
   });
 }
 
@@ -1729,7 +1741,6 @@ Uint8List encodeThermalReceiptLines(
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (paperSize == PaperSize.mm58) _fontB,
   ];
   if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) {
     parts.addAll([_alignCenter, prebuiltLogoEscPos]);
@@ -1761,11 +1772,11 @@ Future<Uint8List> encodeThermalReceiptLinesAsync(
   Uint8List? prebuiltLogoEscPos,
   String paperSize = PaperSize.mm80,
 }) async {
+  final is58 = paperSize == PaperSize.mm58;
   final headingSize = _headingSizeFor(paperSize);
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (paperSize == PaperSize.mm58) _fontB,
   ];
   if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) {
     parts.addAll([_alignCenter, prebuiltLogoEscPos]);
@@ -1773,6 +1784,27 @@ Future<Uint8List> encodeThermalReceiptLinesAsync(
   ThermalLineAlign? currentAlign;
 
   for (final line in lines) {
+    final reportCols = line.reportColumns;
+    if (reportCols != null &&
+        (needsUnicodeRaster(reportCols.item) ||
+            needsUnicodeRaster(reportCols.qty) ||
+            needsUnicodeRaster(reportCols.rqty) ||
+            needsUnicodeRaster(reportCols.price))) {
+      final modIndent = is58 ? 18.0 : 22.0;
+      final raster = await rasterizeReportRowToEscPos(
+        qty: reportCols.qty,
+        rqty: reportCols.rqty,
+        item: reportCols.item,
+        price: reportCols.price,
+        paperSize: paperSize,
+        bold: line.bold,
+        itemIndentPx: reportCols.isModifier ? modIndent : 0.0,
+      );
+      if (raster.isNotEmpty) {
+        parts.add(raster);
+        continue;
+      }
+    }
     if (needsUnicodeRaster(line.text)) {
       final raster = await rasterizeTextLineToEscPos(
         line.text,
@@ -1976,18 +2008,26 @@ List<ThermalReceiptLine> buildShiftZReportLines({
     ThermalReceiptLine('--- CASH RECONCILIATION ---', bold: true),
     if (!isToday) ...[
       ThermalReceiptLine(padLine('Opening Float:', formatRs(openingFloat), width)),
-      ThermalReceiptLine(padLine('(+) Cash In / Float In:', formatRs(cashIn), width)),
-      ThermalReceiptLine(padLine('(-) Cash Out / Payouts:', formatRs(cashOut), width)),
+      ThermalReceiptLine(padLine(width <= 32 ? '(+) Cash In:' : '(+) Cash In / Float In:', formatRs(cashIn), width)),
+      ThermalReceiptLine(padLine(width <= 32 ? '(-) Cash Out:' : '(-) Cash Out / Payouts:', formatRs(cashOut), width)),
     ],
-    ThermalReceiptLine(padLine('(+) Cash Sales ($cashOrders orders):', formatRs(cashSales), width)),
-    ThermalReceiptLine(padLine('(-) Cash Refunds ($cashRefundCnt refunds):', formatRs(cashRefunds), width)),
+    ThermalReceiptLine(padLine(
+      width <= 32 ? '(+) Cash Sales ($cashOrders):' : '(+) Cash Sales ($cashOrders orders):',
+      formatRs(cashSales),
+      width,
+    )),
+    ThermalReceiptLine(padLine(
+      width <= 32 ? '(-) Cash Refunds ($cashRefundCnt):' : '(-) Cash Refunds ($cashRefundCnt refunds):',
+      formatRs(cashRefunds),
+      width,
+    )),
     if (!isToday) ...[
       ThermalReceiptLine(sep, isSeparator: true),
-      ThermalReceiptLine(padLine('Expected in Drawer:', formatRs(expectedCash), width), bold: true),
+      ThermalReceiptLine(padLine(width <= 32 ? 'Expected Cash:' : 'Expected in Drawer:', formatRs(expectedCash), width), bold: true),
       if (actualCash != null)
-        ThermalReceiptLine(padLine('Actual Counted Cash:', formatRs(actualCash), width), bold: true),
+        ThermalReceiptLine(padLine(width <= 32 ? 'Actual Cash:' : 'Actual Counted Cash:', formatRs(actualCash), width), bold: true),
       if (discrepancy != null)
-        ThermalReceiptLine(padLine('Discrepancy (Variance):', discrepancyLabel, width), bold: true),
+        ThermalReceiptLine(padLine(width <= 32 ? 'Discrepancy:' : 'Discrepancy (Variance):', discrepancyLabel, width), bold: true),
     ],
     ThermalReceiptLine(sep, isSeparator: true),
   ];
@@ -2246,8 +2286,11 @@ List<ThermalReceiptLine> buildShiftZReportLines({
         indent: 2,
       );
     }
-    addLabelAmountRow('Total Coupon Discount:', totalCouponDiscount,
-        bold: true, indent: 2);
+    addLabelAmountRow(
+        width <= 32 ? 'Total Discount:' : 'Total Coupon Discount:',
+        totalCouponDiscount,
+        bold: true,
+        indent: 2);
 
     // 2. COUPON PROMO CODE
     lines.add(const ThermalReceiptLine('2. COUPON PROMO CODE', bold: true));
@@ -2258,8 +2301,11 @@ List<ThermalReceiptLine> buildShiftZReportLines({
         indent: 2,
       );
     }
-    addLabelAmountRow('Total Coupon Promo Code:', totalCouponPromoCode,
-        bold: true, indent: 2);
+    addLabelAmountRow(
+        width <= 32 ? 'Total Promo Code:' : 'Total Coupon Promo Code:',
+        totalCouponPromoCode,
+        bold: true,
+        indent: 2);
 
     // 3. COUPON VOUCHER
     lines.add(const ThermalReceiptLine('3. COUPON VOUCHER', bold: true));
@@ -2270,8 +2316,11 @@ List<ThermalReceiptLine> buildShiftZReportLines({
         indent: 2,
       );
     }
-    addLabelAmountRow('Total Coupon Voucher:', totalCouponVoucher,
-        bold: true, indent: 2);
+    addLabelAmountRow(
+        width <= 32 ? 'Total Voucher:' : 'Total Coupon Voucher:',
+        totalCouponVoucher,
+        bold: true,
+        indent: 2);
 
     lines.add(ThermalReceiptLine(sep, isSeparator: true));
     lines.add(ThermalReceiptLine(
@@ -2391,8 +2440,16 @@ List<ThermalReceiptLine> buildShiftZReportLines({
     ThermalReceiptLine(sep, isSeparator: true),
     const ThermalReceiptLine(''),
     const ThermalReceiptLine(''),
-    ThermalReceiptLine(padLine('Cashier Signature', 'Manager Signature', width)),
-    ThermalReceiptLine(padLine('_________________', '_________________', width)),
+    ThermalReceiptLine(padLine(
+      width <= 32 ? 'Cashier Sign' : 'Cashier Signature',
+      width <= 32 ? 'Manager Sign' : 'Manager Signature',
+      width,
+    )),
+    ThermalReceiptLine(padLine(
+      width <= 32 ? '____________' : '_________________',
+      width <= 32 ? '____________' : '_________________',
+      width,
+    )),
   ]);
 
   return lines;
@@ -2621,7 +2678,18 @@ List<ThermalReceiptLine> buildProductReportLines({
         final priceStr = formatRs(displayAmount).padLeft(priceWidth);
 
         final wrappedItemLines = _wrapThermalText(prodName, itemWidth);
-        if (wrappedItemLines.isEmpty) {
+        if (needsUnicodeRaster(prodName)) {
+          final previewItem = wrappedItemLines.isEmpty ? prodName : wrappedItemLines[0];
+          lines.add(ThermalReceiptLine(
+            qtyStr + rqtyStr + previewItem.padRight(itemWidth) + priceStr,
+            reportColumns: ThermalReportRowColumns(
+              qty: '$qty',
+              rqty: '$rqty',
+              item: prodName,
+              price: formatRs(displayAmount),
+            ),
+          ));
+        } else if (wrappedItemLines.isEmpty) {
           lines.add(ThermalReceiptLine(
             qtyStr + rqtyStr + ''.padRight(itemWidth) + priceStr,
           ));
@@ -2676,7 +2744,22 @@ List<ThermalReceiptLine> buildProductReportLines({
             final modPriceStr = formatRs(modAmount).padLeft(priceWidth);
 
             final wrappedModLines = _wrapThermalText(modName, modTextWidth);
-            if (wrappedModLines.isEmpty) {
+            if (needsUnicodeRaster(modName)) {
+              final previewMod = wrappedModLines.isEmpty ? modName : wrappedModLines[0];
+              lines.add(ThermalReceiptLine(
+                modQtyStr +
+                    modRqtyStr +
+                    (modIndent + previewMod).padRight(itemWidth) +
+                    modPriceStr,
+                reportColumns: ThermalReportRowColumns(
+                  qty: rawModQty,
+                  rqty: '',
+                  item: '> $modName',
+                  price: formatRs(modAmount),
+                  isModifier: true,
+                ),
+              ));
+            } else if (wrappedModLines.isEmpty) {
               lines.add(ThermalReceiptLine(
                 modQtyStr +
                     modRqtyStr +
@@ -2753,7 +2836,7 @@ List<ThermalReceiptLine> buildProductReportLines({
       ),
     ThermalReceiptLine(sep, isSeparator: true),
     ThermalReceiptLine(
-      padLine('Total Product Sales:', formatRs(totalProductSales), width),
+      padLine(width <= 32 ? 'Total Sales:' : 'Total Product Sales:', formatRs(totalProductSales), width),
       bold: true,
     ),
     ThermalReceiptLine(dSep, isSeparator: true),
@@ -3002,7 +3085,18 @@ List<ThermalReceiptLine> buildCategoryReportLines({
         final priceStr = formatRs(combinedAmount).padLeft(priceWidth);
 
         final wrappedItemLines = _wrapThermalText(prodName, itemWidth);
-        if (wrappedItemLines.isEmpty) {
+        if (needsUnicodeRaster(prodName)) {
+          final previewItem = wrappedItemLines.isEmpty ? prodName : wrappedItemLines[0];
+          lines.add(ThermalReceiptLine(
+            qtyStr + rqtyStr + previewItem.padRight(itemWidth) + priceStr,
+            reportColumns: ThermalReportRowColumns(
+              qty: '$qty',
+              rqty: '$rqty',
+              item: prodName,
+              price: formatRs(combinedAmount),
+            ),
+          ));
+        } else if (wrappedItemLines.isEmpty) {
           lines.add(ThermalReceiptLine(
             qtyStr + rqtyStr + ''.padRight(itemWidth) + priceStr,
           ));
@@ -3063,7 +3157,22 @@ List<ThermalReceiptLine> buildCategoryReportLines({
             final modPriceStr = formatRs(modAmount).padLeft(priceWidth);
 
             final wrappedModLines = _wrapThermalText(modName, modTextWidth);
-            if (wrappedModLines.isEmpty) {
+            if (needsUnicodeRaster(modName)) {
+              final previewMod = wrappedModLines.isEmpty ? modName : wrappedModLines[0];
+              lines.add(ThermalReceiptLine(
+                modQtyStr +
+                    modRqtyStr +
+                    (modIndent + previewMod).padRight(itemWidth) +
+                    modPriceStr,
+                reportColumns: ThermalReportRowColumns(
+                  qty: rawModQty,
+                  rqty: '',
+                  item: '> $modName',
+                  price: formatRs(modAmount),
+                  isModifier: true,
+                ),
+              ));
+            } else if (wrappedModLines.isEmpty) {
               lines.add(ThermalReceiptLine(
                 modQtyStr +
                     modRqtyStr +
@@ -3097,8 +3206,9 @@ List<ThermalReceiptLine> buildCategoryReportLines({
       lines.add(ThermalReceiptLine(
         padLine('Total Return Qty', '$catRefundQty', width),
       ));
+      final subPrefix = width <= 32 ? 'Sub Total' : 'Sub Total ($catName)';
       lines.add(ThermalReceiptLine(
-        padLine('Sub Total ($catName)', formatRs(catSubTotal), width),
+        padLine(subPrefix, formatRs(catSubTotal), width),
         bold: true,
       ));
       lines.add(ThermalReceiptLine(sep, isSeparator: true));
@@ -3460,10 +3570,12 @@ Uint8List buildDailyConsolidatedReport({
     discrepancyLabel = '[SHORT -${formatRs(totalDiscrepancy.abs())}]';
   }
 
+  final is58 = paperSize == PaperSize.mm58;
+  Uint8List bodyLine(String text) => _bytes('$text\n');
+
   final parts = <Uint8List>[
     _init,
     _setLeftMarginZero,
-    if (paperSize == PaperSize.mm58) _fontB,
     _alignCenter,
     if (prebuiltLogoEscPos != null && prebuiltLogoEscPos.isNotEmpty) prebuiltLogoEscPos,
     if (businessName.trim().isNotEmpty) ...[
@@ -3484,63 +3596,63 @@ Uint8List buildDailyConsolidatedReport({
     _boldOff,
     dSep,
     _alignLeft,
-    _bytes('${padLine('Business Date:', targetDate, width)}\n'),
-    _bytes('${padLine('Total Shifts:', '$totalShifts', width)}\n'),
-    _bytes('${padLine('Printed At:', DateTime.now().toString().substring(0, 16), width)}\n'),
+    bodyLine(padLine('Business Date:', targetDate, width)),
+    bodyLine(padLine('Total Shifts:', '$totalShifts', width)),
+    bodyLine(padLine('Printed At:', DateTime.now().toString().substring(0, 16), width)),
     sep,
     _boldOn,
-    _bytes('--- CONSOLIDATED TOTALS ---\n'),
+    bodyLine('--- CONSOLIDATED TOTALS ---'),
     _boldOff,
-    _bytes('${padLine('Total Opening Floats:', formatRs(totalOpeningFloat), width)}\n'),
-    _bytes('${padLine('(+) Total Cash In:', formatRs(totalCashIn), width)}\n'),
-    _bytes('${padLine('(-) Total Cash Out:', formatRs(totalCashOut), width)}\n'),
-    _bytes('${padLine('(+) Total Cash Sales:', formatRs(totalCashSales), width)}\n'),
-    _bytes('${padLine('(-) Total Cash Refunds:', formatRs(totalCashRefunds), width)}\n'),
+    bodyLine(padLine(is58 ? 'Opening Floats:' : 'Total Opening Floats:', formatRs(totalOpeningFloat), width)),
+    bodyLine(padLine(is58 ? '(+) Cash In:' : '(+) Total Cash In:', formatRs(totalCashIn), width)),
+    bodyLine(padLine(is58 ? '(-) Cash Out:' : '(-) Total Cash Out:', formatRs(totalCashOut), width)),
+    bodyLine(padLine(is58 ? '(+) Cash Sales:' : '(+) Total Cash Sales:', formatRs(totalCashSales), width)),
+    bodyLine(padLine(is58 ? '(-) Cash Refunds:' : '(-) Total Cash Refunds:', formatRs(totalCashRefunds), width)),
     sep,
     _boldOn,
-    _bytes('${padLine('Net Expected Cash:', formatRs(totalExpectedCash), width)}\n'),
-    _bytes('${padLine('Total Counted Cash:', formatRs(totalActualCash), width)}\n'),
-    _bytes('${padLine('Net Discrepancy:', discrepancyLabel, width)}\n'),
+    bodyLine(padLine('Net Expected Cash:', formatRs(totalExpectedCash), width)),
+    bodyLine(padLine('Total Counted Cash:', formatRs(totalActualCash), width)),
+    bodyLine(padLine('Net Discrepancy:', discrepancyLabel, width)),
     _boldOff,
     sep,
     _boldOn,
-    _bytes('--- DAILY SALES REVENUE ---\n'),
+    bodyLine('--- DAILY SALES REVENUE ---'),
     _boldOff,
     if (totalCardSales > 0)
-      _bytes('${padLine('Total Card Sales:', formatRs(totalCardSales), width)}\n'),
+      bodyLine(padLine(is58 ? 'Card Sales:' : 'Total Card Sales:', formatRs(totalCardSales), width)),
     if (totalUpiSales > 0)
-      _bytes('${padLine('Total UPI / QR Sales:', formatRs(totalUpiSales), width)}\n'),
+      bodyLine(padLine(is58 ? 'UPI / QR Sales:' : 'Total UPI / QR Sales:', formatRs(totalUpiSales), width)),
     if (totalCreditsSales > 0)
-      _bytes('${padLine('Total Credits Sales:', formatRs(totalCreditsSales), width)}\n'),
+      bodyLine(padLine(is58 ? 'Credits Sales:' : 'Total Credits Sales:', formatRs(totalCreditsSales), width)),
     if (totalPointsSales > 0)
-      _bytes('${padLine('Total Points Sales:', formatRs(totalPointsSales), width)}\n'),
+      bodyLine(padLine(is58 ? 'Points Sales:' : 'Total Points Sales:', formatRs(totalPointsSales), width)),
     if (totalOtherSales > 0)
-      _bytes('${padLine('Total Other Non-Cash:', formatRs(totalOtherSales), width)}\n'),
+      bodyLine(padLine(is58 ? 'Other Non-Cash:' : 'Total Other Non-Cash:', formatRs(totalOtherSales), width)),
     sep,
     _boldOn,
-    _bytes('--- ROUND OFF ---\n'),
+    bodyLine('--- ROUND OFF ---'),
     _boldOff,
-    _bytes('${padLine('Round Off:', dailyRoundOff == 0 ? formatRs(0) : (dailyRoundOff > 0 ? '+${formatRs(dailyRoundOff)}' : '-${formatRs(dailyRoundOff.abs())}'), width)}\n'),
-    _bytes('${padLine('Round Up:', formatRs(dailyRoundUp), width)}\n'),
-    _bytes('${padLine('Round Down:', dailyRoundDown == 0 ? formatRs(0) : '-${formatRs(dailyRoundDown.abs())}', width)}\n'),
+    bodyLine(padLine('Round Off:', dailyRoundOff == 0 ? formatRs(0) : (dailyRoundOff > 0 ? '+${formatRs(dailyRoundOff)}' : '-${formatRs(dailyRoundOff.abs())}'), width)),
+    bodyLine(padLine('Round Up:', formatRs(dailyRoundUp), width)),
+    bodyLine(padLine('Round Down:', dailyRoundDown == 0 ? formatRs(0) : '-${formatRs(dailyRoundDown.abs())}', width)),
     sep,
     _boldOn,
-    _bytes('--- SALES SUMMARY ---\n'),
+    bodyLine('--- SALES SUMMARY ---'),
     _boldOff,
-    _bytes('${padLine('Gross Sales:', formatRs(revGross), width)}\n'),
+    bodyLine(padLine('Gross Sales:', formatRs(revGross), width)),
     if (hasZRev) ...[
-      _bytes('${padLine('Discount:', formatRs(revDiscount), width)}\n'),
-      _bytes('${padLine('Coupons:', formatRs(revCoupons), width)}\n'),
-      _bytes('${padLine('Credits:', formatRs(revCredits), width)}\n'),
-      _bytes('${padLine('Points:', formatRs(revPoints), width)}\n'),
-      _bytes('${padLine('GST:', formatRs(revGst), width)}\n'),
+      bodyLine(padLine('Discount:', formatRs(revDiscount), width)),
+      bodyLine(padLine('Coupons:', formatRs(revCoupons), width)),
+      bodyLine(padLine('Credits:', formatRs(revCredits), width)),
+      bodyLine(padLine('Points:', formatRs(revPoints), width)),
+      bodyLine(padLine('GST:', formatRs(revGst), width)),
     ] else ...[
-      _bytes('${padLine('Total Refunds:', formatRs(totalAllRefunds), width)}\n'),
+      bodyLine(padLine('Total Refunds:', formatRs(totalAllRefunds), width)),
     ],
     sep,
     _boldOn,
-    _bytes('${padLine('Net Sales:', formatRs(dailyNetSales), width)}\n'),
-    _bytes('${padLine('Total Collection:', formatRs(dailyTotalCollection), width)}\n'),
+    bodyLine(padLine('Net Sales:', formatRs(dailyNetSales), width)),
+    bodyLine(padLine('Total Collection:', formatRs(dailyTotalCollection), width)),
     _boldOff,
   ];
 
@@ -3550,9 +3662,9 @@ Uint8List buildDailyConsolidatedReport({
     final parsedDailyTaxBd = OrderTaxBreakdownItem.parseList(
       (zRevTb is List && zRevTb.isNotEmpty) ? zRevTb : summary['tax_breakdown'],
     );
+    final gstLineBytes = bodyLine(padLine('GST:', formatRs(revGst), width));
     if (hasDetailedTaxBreakdown(parsedDailyTaxBd)) {
       // Find the GST line index to insert after it
-      final gstLineBytes = _bytes('${padLine('GST:', formatRs(revGst), width)}\n');
       final gstIdx = parts.indexWhere(
         (b) => b.length == gstLineBytes.length &&
             Iterable<int>.generate(b.length).every((i) => b[i] == gstLineBytes[i]),
@@ -3560,14 +3672,13 @@ Uint8List buildDailyConsolidatedReport({
       final insertIdx = gstIdx >= 0 ? gstIdx + 1 : parts.length;
       final subRows = <Uint8List>[
         for (final t in parsedDailyTaxBd)
-          _bytes('${padLine('  ${t.displayLabel}', formatRs(t.taxAmount), width)}\n'),
-        _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
+          bodyLine(padLine('  ${t.displayLabel}', formatRs(t.taxAmount), width)),
+        bodyLine(padLine('Product Based Tax:', formatRs(revProductBasedTax), width)),
       ];
       if (subRows.isNotEmpty) {
         parts.insertAll(insertIdx, subRows);
       }
     } else {
-      final gstLineBytes = _bytes('${padLine('GST:', formatRs(revGst), width)}\n');
       final gstIdx = parts.indexWhere(
         (b) => b.length == gstLineBytes.length &&
             Iterable<int>.generate(b.length).every((i) => b[i] == gstLineBytes[i]),
@@ -3575,7 +3686,7 @@ Uint8List buildDailyConsolidatedReport({
       if (gstIdx >= 0) {
         parts.insert(
           gstIdx + 1,
-          _bytes('${padLine('Product Based Tax:', formatRs(revProductBasedTax), width)}\n'),
+          bodyLine(padLine('Product Based Tax:', formatRs(revProductBasedTax), width)),
         );
       }
     }
@@ -3585,7 +3696,7 @@ Uint8List buildDailyConsolidatedReport({
     parts.addAll([
       sep,
       _boldOn,
-      _bytes('--- SHIFT SUMMARY BREAKDOWN ---\n'),
+      bodyLine('--- SHIFT SUMMARY BREAKDOWN ---'),
       _boldOff,
     ]);
     for (final s in shifts) {
@@ -3603,16 +3714,24 @@ Uint8List buildDailyConsolidatedReport({
               : (disc != null && disc > 0
                   ? '+${formatRs(disc)}'
                   : '-${formatRs((disc ?? 0).abs())}'));
-      parts.add(_bytes('${padLine('Shift $sNum ($sStatus):', dText, width)}\n'));
-      parts.add(_bytes('${padLine('  Exp: ${formatRs(exp)}', 'Act: ${act != null ? formatRs(act) : "Pending"}', width)}\n'));
+      parts.add(bodyLine(padLine('Shift $sNum ($sStatus):', dText, width)));
+      parts.add(bodyLine(padLine('  Exp: ${formatRs(exp)}', 'Act: ${act != null ? formatRs(act) : "Pending"}', width)));
     }
   }
 
   parts.addAll([
     sep,
     _bytes('\n\n'),
-    _bytes('${padLine('Manager Signature', 'Auditor Signature', width)}\n'),
-    _bytes('${padLine('_________________', '_________________', width)}\n'),
+    bodyLine(padLine(
+      is58 ? 'Manager Sign' : 'Manager Signature',
+      is58 ? 'Auditor Sign' : 'Auditor Signature',
+      width,
+    )),
+    bodyLine(padLine(
+      is58 ? '____________' : '_________________',
+      is58 ? '____________' : '_________________',
+      width,
+    )),
     _feed,
     _cut,
   ]);

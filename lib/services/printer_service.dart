@@ -2951,6 +2951,84 @@ if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     );
   }
 
+  /// Dispatches a report to every eligible printer with `printReports == true`,
+  /// building ESC/POS bytes separately for each printer's own [PrinterSettings.paperSize]
+  /// (`mm58` gets `32`-col formatting; `mm80` gets `48`-col formatting).
+  Future<PrintResult> sendReportPerPrinter({
+    required Future<Uint8List> Function(PrinterSettings printer) buildBytes,
+    String reportName = 'Report',
+  }) async {
+    final allPrinters = await list();
+    final eligiblePrinters = allPrinters.where((p) {
+      if (!p.isEnabled || p.isUsbLabelPrinterMode || !p.printReports) {
+        return false;
+      }
+      if (p.connectionType == 'lan' || p.connectionType == 'wifi') {
+        return p.ipAddress != null && p.ipAddress!.trim().isNotEmpty;
+      }
+      if (p.connectionType == 'bluetooth') {
+        return p.bluetoothAddress != null &&
+            p.bluetoothAddress!.trim().isNotEmpty;
+      }
+      return true;
+    }).toList();
+
+    if (eligiblePrinters.isEmpty) {
+      return const PrintResult(
+        success: false,
+        error:
+            'No printer has report printing enabled. Please enable "Print Reports" in Printer Settings.',
+      );
+    }
+
+    final printed = <String>[];
+    final failures = <String>[];
+
+    for (final printer in eligiblePrinters) {
+      try {
+        final rawBytes = await buildBytes(printer);
+        await PrinterJobQueue.instance.enqueue(
+          PrinterJobQueue.printerLogicalKey(printer),
+          () async {
+            if (reportPrintDispatcherOverride != null) {
+              await reportPrintDispatcherOverride!(printer, rawBytes);
+            } else if (printer.connectionType == 'lan') {
+              await sendToLanPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'wifi') {
+              await sendToWifiPrinter(printer.ipAddress, printer.port, rawBytes);
+            } else if (printer.connectionType == 'bluetooth') {
+              await sendRawToBluetooth(
+                address: printer.bluetoothAddress ?? '',
+                bytes: rawBytes,
+              );
+            } else {
+              await sendRawToUsb(
+                deviceName: printer.usbDeviceKey ?? printer.printerName,
+                bytes: rawBytes,
+              );
+            }
+          },
+        );
+        printed.add(printer.printerName);
+      } catch (err) {
+        failures.add('${printer.printerName}: ${_message(err)}');
+      }
+    }
+
+    if (printed.isEmpty) {
+      return PrintResult(
+        success: false,
+        error: '$reportName printing failed on ${failures.join('; ')}',
+      );
+    }
+
+    return PrintResult(
+      success: true,
+      printerName: printed.join(', '),
+      error: failures.isEmpty ? null : 'Failed on: ${failures.join('; ')}',
+    );
+  }
+
   /// Directly sends a Smart Ordering QR Playcard to configured RPrinter(s).
   ///
   /// Prints the placard text and the QR code image / command directly to the thermal
