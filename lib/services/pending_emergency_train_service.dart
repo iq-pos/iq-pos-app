@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -94,8 +95,10 @@ class PendingTrainCounts {
 /// Coordinates the Pending Emergency Train feature across the app shell:
 /// - **Background API polling** runs every 5 minutes strictly while the toggle
 ///   is ON and the POS is in Online Mode (0 API calls when OFF or Offline).
-/// - **UI display cycle** fires on the configured interval (`15s`, `30s`, `1m`,
-///   or custom minutes) using the cached order list (no extra API calls).
+/// - **Display pass cycle**: opens smoothly, scrolls at the configured `1..100`
+///   speed, holds visible for 10 seconds after completing, closes smoothly,
+///   then waits for the configured Display Interval before opening again
+///   (zero extra API calls).
 class PendingEmergencyTrainService {
   PendingEmergencyTrainService._();
   static final PendingEmergencyTrainService instance =
@@ -107,7 +110,23 @@ class PendingEmergencyTrainService {
   @visibleForTesting
   Duration apiPollInterval = const Duration(minutes: 5);
 
+  Duration postScrollHoldDuration = const Duration(seconds: 10);
+
+  /// Maps speed `1..100` to horizontal scroll velocity in logical pixels/sec.
+  /// `1` -> `6 px/s` (extremely slow), `50` -> `~58.5 px/s`, `100` -> `180 px/s`.
+  static double scrollPixelsPerSecond(int speed) {
+    final safe = speed.clamp(
+      SettingsService.minPendingEmergencyTrainSpeed,
+      SettingsService.maxPendingEmergencyTrainSpeed,
+    );
+    final t = (safe - 1) / 99.0;
+    return 6.0 + 174.0 * math.pow(t, 1.7);
+  }
+
   final ValueNotifier<bool> enabledNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> speedNotifier =
+      ValueNotifier<int>(SettingsService.defaultPendingEmergencyTrainSpeed);
+  final ValueNotifier<bool> isVisibleNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<List<PendingTrainOrder>> ordersNotifier =
       ValueNotifier<List<PendingTrainOrder>>(const []);
   final ValueNotifier<PendingTrainCounts> countsNotifier =
@@ -117,12 +136,14 @@ class PendingEmergencyTrainService {
   bool _started = false;
   bool _isFetching = false;
   Timer? _apiPollTimer;
-  Timer? _displayCycleTimer;
+  Timer? _nextPassWaitTimer;
   int _intervalSeconds =
       SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
+  int _speed = SettingsService.defaultPendingEmergencyTrainSpeed;
 
   bool get isEnabled => enabledNotifier.value;
   int get intervalSeconds => _intervalSeconds;
+  int get speed => _speed;
 
   Future<void> start() async {
     if (_started) {
@@ -134,11 +155,14 @@ class PendingEmergencyTrainService {
         .addListener(_onSettingsChanged);
     SettingsService.instance.pendingTrainIntervalSecondsNotifier
         .addListener(_onSettingsChanged);
+    SettingsService.instance.pendingTrainSpeedNotifier
+        .addListener(_onSettingsChanged);
     AppModeController.instance.modeNotifier.addListener(_onModeChanged);
 
     await Future.wait([
       SettingsService.instance.getPendingEmergencyTrainEnabled(),
       SettingsService.instance.getPendingEmergencyTrainIntervalSeconds(),
+      SettingsService.instance.getPendingEmergencyTrainSpeed(),
     ]);
     await _applyCurrentSettings();
   }
@@ -146,6 +170,7 @@ class PendingEmergencyTrainService {
   void stop() {
     if (!_started) {
       _cancelTimers();
+      isVisibleNotifier.value = false;
       return;
     }
     _started = false;
@@ -153,8 +178,11 @@ class PendingEmergencyTrainService {
         .removeListener(_onSettingsChanged);
     SettingsService.instance.pendingTrainIntervalSecondsNotifier
         .removeListener(_onSettingsChanged);
+    SettingsService.instance.pendingTrainSpeedNotifier
+        .removeListener(_onSettingsChanged);
     AppModeController.instance.modeNotifier.removeListener(_onModeChanged);
     _cancelTimers();
+    isVisibleNotifier.value = false;
   }
 
   void _onSettingsChanged() {
@@ -172,15 +200,25 @@ class PendingEmergencyTrainService {
       SettingsService.minPendingEmergencyTrainIntervalSeconds,
       SettingsService.maxPendingEmergencyTrainIntervalSeconds,
     );
+    final nextSpeed =
+        SettingsService.instance.pendingTrainSpeedNotifier.value.clamp(
+      SettingsService.minPendingEmergencyTrainSpeed,
+      SettingsService.maxPendingEmergencyTrainSpeed,
+    );
     final isOffline = AppModeController.instance.isOfflineMode;
 
     final wasEnabled = enabledNotifier.value;
     final intervalChanged = _intervalSeconds != nextInterval;
     _intervalSeconds = nextInterval;
+    _speed = nextSpeed;
+    if (speedNotifier.value != nextSpeed) {
+      speedNotifier.value = nextSpeed;
+    }
     enabledNotifier.value = enabled;
 
     if (!enabled || isOffline) {
       _cancelTimers();
+      isVisibleNotifier.value = false;
       if (!enabled) {
         ordersNotifier.value = const [];
         countsNotifier.value = const PendingTrainCounts();
@@ -191,8 +229,10 @@ class PendingEmergencyTrainService {
     if (!wasEnabled || _apiPollTimer == null) {
       _startApiPollTimer();
       await fetchNow();
-    } else if (intervalChanged) {
-      _restartDisplayCycleTimer();
+    } else if (intervalChanged &&
+        !isVisibleNotifier.value &&
+        ordersNotifier.value.isNotEmpty) {
+      _scheduleNextPassWait();
     }
   }
 
@@ -201,31 +241,46 @@ class PendingEmergencyTrainService {
     _apiPollTimer = Timer.periodic(apiPollInterval, (_) {
       if (!enabledNotifier.value || AppModeController.instance.isOfflineMode) {
         _cancelTimers();
+        isVisibleNotifier.value = false;
         return;
       }
       unawaited(fetchNow());
     });
   }
 
-  void _restartDisplayCycleTimer() {
-    _displayCycleTimer?.cancel();
-    _displayCycleTimer = null;
+  /// Opens the train bar immediately and notifies listeners to run a new pass.
+  void triggerPass() {
     if (!enabledNotifier.value ||
         AppModeController.instance.isOfflineMode ||
         ordersNotifier.value.isEmpty) {
       return;
     }
-    _displayCycleTimer = Timer.periodic(
+    _nextPassWaitTimer?.cancel();
+    _nextPassWaitTimer = null;
+    isVisibleNotifier.value = true;
+    cycleRevisionNotifier.value = cycleRevisionNotifier.value + 1;
+  }
+
+  /// Called by [PendingEmergencyTrainBar] once its smooth close completes.
+  /// Schedules the next pass after the configured display interval.
+  void notifyPassClosed() {
+    isVisibleNotifier.value = false;
+    _scheduleNextPassWait();
+  }
+
+  void _scheduleNextPassWait() {
+    _nextPassWaitTimer?.cancel();
+    _nextPassWaitTimer = null;
+    if (!enabledNotifier.value ||
+        AppModeController.instance.isOfflineMode ||
+        ordersNotifier.value.isEmpty) {
+      return;
+    }
+    _nextPassWaitTimer = Timer(
       Duration(seconds: _intervalSeconds),
-      (_) {
-        if (!enabledNotifier.value ||
-            AppModeController.instance.isOfflineMode ||
-            ordersNotifier.value.isEmpty) {
-          _displayCycleTimer?.cancel();
-          _displayCycleTimer = null;
-          return;
-        }
-        cycleRevisionNotifier.value = cycleRevisionNotifier.value + 1;
+      () {
+        _nextPassWaitTimer = null;
+        triggerPass();
       },
     );
   }
@@ -233,8 +288,8 @@ class PendingEmergencyTrainService {
   void _cancelTimers() {
     _apiPollTimer?.cancel();
     _apiPollTimer = null;
-    _displayCycleTimer?.cancel();
-    _displayCycleTimer = null;
+    _nextPassWaitTimer?.cancel();
+    _nextPassWaitTimer = null;
   }
 
   /// Fetches pending Quick Sale / Smart Ordering and non-completed Delivery
@@ -279,10 +334,18 @@ class PendingEmergencyTrainService {
         return;
       }
 
+      final wasEmpty = ordersNotifier.value.isEmpty;
       ordersNotifier.value = orders;
       countsNotifier.value = counts;
-      cycleRevisionNotifier.value = cycleRevisionNotifier.value + 1;
-      _restartDisplayCycleTimer();
+
+      if (orders.isEmpty) {
+        _nextPassWaitTimer?.cancel();
+        _nextPassWaitTimer = null;
+        isVisibleNotifier.value = false;
+      } else if (wasEmpty ||
+          (!isVisibleNotifier.value && _nextPassWaitTimer == null)) {
+        triggerPass();
+      }
     } catch (e) {
       debugPrint('PendingEmergencyTrainService fetch error: $e');
     } finally {
@@ -295,10 +358,14 @@ class PendingEmergencyTrainService {
     stop();
     client = http.Client();
     apiPollInterval = const Duration(minutes: 5);
+    postScrollHoldDuration = const Duration(seconds: 10);
     _isFetching = false;
     _intervalSeconds =
         SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
+    _speed = SettingsService.defaultPendingEmergencyTrainSpeed;
     enabledNotifier.value = false;
+    speedNotifier.value = SettingsService.defaultPendingEmergencyTrainSpeed;
+    isVisibleNotifier.value = false;
     ordersNotifier.value = const [];
     countsNotifier.value = const PendingTrainCounts();
     cycleRevisionNotifier.value = 0;

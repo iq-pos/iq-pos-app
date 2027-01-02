@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,6 +12,13 @@ import '../services/settings_service.dart';
 
 /// Global horizontal "train" overlay rendered once directly below [AppHeader]
 /// inside [MainScreen]. Never inserted into individual POS screens.
+///
+/// Pass lifecycle:
+/// 1. Smoothly opens when a pass starts.
+/// 2. Scrolls orders horizontally at the configured `1..100` speed.
+/// 3. Once the train finishes scrolling, holds visible for 10 seconds.
+/// 4. Smoothly collapses closed, then notifies [PendingEmergencyTrainService]
+///    to wait for the configured Display Interval before opening again.
 class PendingEmergencyTrainBar extends StatefulWidget {
   final ValueChanged<PosSection> onNavigateSection;
 
@@ -25,57 +33,220 @@ class PendingEmergencyTrainBar extends StatefulWidget {
 }
 
 class _PendingEmergencyTrainBarState extends State<PendingEmergencyTrainBar> {
+  static const Duration _kToggleAnimDuration = Duration(milliseconds: 320);
+  static const Duration _kStartDelay = Duration(milliseconds: 350);
+
   final ScrollController _scrollCtrl = ScrollController();
   Timer? _startDelayTimer;
+  Timer? _holdTimer;
+  Timer? _closeTimer;
+  int _scrollToken = 0;
+  bool _barOpen = false;
   bool _hovered = false;
   bool _isAnimatingPass = false;
+  bool _inHoldPhase = false;
+  bool _holdExpiredWhileHovered = false;
+  bool _needsScrollResumeOnExit = false;
 
   @override
   void initState() {
     super.initState();
-    PendingEmergencyTrainService.instance.cycleRevisionNotifier
-        .addListener(_scheduleTrainPass);
-    unawaited(PendingEmergencyTrainService.instance.start());
+    final svc = PendingEmergencyTrainService.instance;
+    svc.cycleRevisionNotifier.addListener(_onPassTriggered);
+    svc.enabledNotifier.addListener(_onGuardStateChanged);
+    svc.ordersNotifier.addListener(_onGuardStateChanged);
+    svc.speedNotifier.addListener(_onSpeedChanged);
+    AppModeController.instance.modeNotifier.addListener(_onGuardStateChanged);
+    unawaited(svc.start());
   }
 
   @override
   void dispose() {
-    PendingEmergencyTrainService.instance.cycleRevisionNotifier
-        .removeListener(_scheduleTrainPass);
-    _startDelayTimer?.cancel();
+    final svc = PendingEmergencyTrainService.instance;
+    svc.cycleRevisionNotifier.removeListener(_onPassTriggered);
+    svc.enabledNotifier.removeListener(_onGuardStateChanged);
+    svc.ordersNotifier.removeListener(_onGuardStateChanged);
+    svc.speedNotifier.removeListener(_onSpeedChanged);
+    AppModeController.instance.modeNotifier
+        .removeListener(_onGuardStateChanged);
+    _cancelPassTimers();
     _scrollCtrl.dispose();
-    PendingEmergencyTrainService.instance.stop();
+    svc.stop();
     super.dispose();
   }
 
-  void _scheduleTrainPass() {
+  void _cancelPassTimers() {
+    _scrollToken++;
     _startDelayTimer?.cancel();
-    if (!mounted || _hovered) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _hovered || !_scrollCtrl.hasClients) return;
-      final maxExtent = _scrollCtrl.position.maxScrollExtent;
-      if (maxExtent <= 0) return;
+    _startDelayTimer = null;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _closeTimer?.cancel();
+    _closeTimer = null;
+    _isAnimatingPass = false;
+    _inHoldPhase = false;
+    _holdExpiredWhileHovered = false;
+    _needsScrollResumeOnExit = false;
+  }
 
-      _scrollCtrl.jumpTo(0);
-      _startDelayTimer = Timer(const Duration(milliseconds: 350), () {
-        if (!mounted || _hovered || !_scrollCtrl.hasClients || _isAnimatingPass) {
+  bool get _canShowNow {
+    final svc = PendingEmergencyTrainService.instance;
+    return svc.enabledNotifier.value &&
+        !AppModeController.instance.isOfflineMode &&
+        svc.ordersNotifier.value.isNotEmpty;
+  }
+
+  void _onGuardStateChanged() {
+    if (!_canShowNow && (_barOpen || _startDelayTimer != null || _holdTimer != null || _closeTimer != null)) {
+      _cancelPassTimers();
+      if (mounted && _barOpen) {
+        setState(() => _barOpen = false);
+      }
+    }
+  }
+
+  void _onSpeedChanged() {
+    if (!mounted || !_barOpen || !_isAnimatingPass || _hovered) return;
+    if (_scrollCtrl.hasClients) {
+      _startScrollFromCurrentOffset();
+    }
+  }
+
+  void _onPassTriggered() {
+    if (!mounted || !_canShowNow) return;
+    _cancelPassTimers();
+    setState(() => _barOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_barOpen || !_canShowNow) return;
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0);
+      }
+      _startDelayTimer = Timer(_kStartDelay, () {
+        _startDelayTimer = null;
+        if (!mounted || !_barOpen || !_canShowNow) return;
+        if (_hovered) {
+          _needsScrollResumeOnExit = true;
           return;
         }
-        final target = _scrollCtrl.position.maxScrollExtent;
-        if (target <= 0) return;
-        final ms = (target / 0.045).round().clamp(2500, 28000);
-        _isAnimatingPass = true;
-        _scrollCtrl
-            .animateTo(
-              target,
-              duration: Duration(milliseconds: ms),
-              curve: Curves.linear,
-            )
-            .whenComplete(() {
-          _isAnimatingPass = false;
-        });
+        _startScrollFromCurrentOffset(retryPostFrame: true);
       });
     });
+  }
+
+  void _startScrollFromCurrentOffset({bool retryPostFrame = false}) {
+    if (!mounted || !_barOpen || !_canShowNow) return;
+    if (!_scrollCtrl.hasClients) {
+      if (retryPostFrame) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _barOpen && _canShowNow && !_hovered) {
+            _startScrollFromCurrentOffset(retryPostFrame: false);
+          }
+        });
+      } else {
+        _enterPostScrollHold();
+      }
+      return;
+    }
+
+    final maxExtent = _scrollCtrl.position.maxScrollExtent;
+    final current = _scrollCtrl.offset.clamp(0.0, maxExtent);
+    final remaining = maxExtent - current;
+    if (remaining <= 1.0) {
+      _isAnimatingPass = false;
+      _enterPostScrollHold();
+      return;
+    }
+
+    final pxPerSecond = PendingEmergencyTrainService.scrollPixelsPerSecond(
+      PendingEmergencyTrainService.instance.speedNotifier.value,
+    );
+    // No artificial max cap so speed = 1 genuinely creeps extremely slowly.
+    final ms = math.max(400, ((remaining / pxPerSecond) * 1000).round());
+    final myToken = ++_scrollToken;
+    _isAnimatingPass = true;
+    _needsScrollResumeOnExit = false;
+
+    _scrollCtrl
+        .animateTo(
+          maxExtent,
+          duration: Duration(milliseconds: ms),
+          curve: Curves.linear,
+        )
+        .whenComplete(() {
+      if (!mounted || myToken != _scrollToken) return;
+      _isAnimatingPass = false;
+      if (!_barOpen || !_canShowNow) return;
+      if (_hovered) {
+        _needsScrollResumeOnExit = true;
+        return;
+      }
+      if (_scrollCtrl.hasClients &&
+          (_scrollCtrl.position.maxScrollExtent - _scrollCtrl.offset) <= 1.0) {
+        _enterPostScrollHold();
+      }
+    });
+  }
+
+  void _enterPostScrollHold() {
+    if (!mounted || !_barOpen || !_canShowNow || _inHoldPhase) return;
+    _inHoldPhase = true;
+    _holdExpiredWhileHovered = false;
+    _holdTimer?.cancel();
+    _holdTimer = Timer(
+      PendingEmergencyTrainService.instance.postScrollHoldDuration,
+      () {
+        _holdTimer = null;
+        if (!mounted || !_barOpen || !_canShowNow) return;
+        if (_hovered) {
+          _holdExpiredWhileHovered = true;
+          return;
+        }
+        _beginSmoothClose();
+      },
+    );
+  }
+
+  void _beginSmoothClose() {
+    if (!mounted) return;
+    _scrollToken++;
+    _startDelayTimer?.cancel();
+    _startDelayTimer = null;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _isAnimatingPass = false;
+    _inHoldPhase = false;
+    _holdExpiredWhileHovered = false;
+    _needsScrollResumeOnExit = false;
+
+    setState(() => _barOpen = false);
+
+    _closeTimer?.cancel();
+    _closeTimer = Timer(_kToggleAnimDuration, () {
+      _closeTimer = null;
+      if (!mounted) return;
+      PendingEmergencyTrainService.instance.notifyPassClosed();
+    });
+  }
+
+  void _handleMouseEnter() {
+    _hovered = true;
+    if (_isAnimatingPass && _scrollCtrl.hasClients) {
+      _scrollToken++;
+      _isAnimatingPass = false;
+      _needsScrollResumeOnExit = true;
+      _scrollCtrl.jumpTo(_scrollCtrl.offset);
+    }
+  }
+
+  void _handleMouseExit() {
+    _hovered = false;
+    if (!mounted || !_barOpen || !_canShowNow) return;
+    if (_holdExpiredWhileHovered) {
+      _beginSmoothClose();
+    } else if (_needsScrollResumeOnExit) {
+      _needsScrollResumeOnExit = false;
+      _startScrollFromCurrentOffset();
+    }
   }
 
   void _navigateForOrderType(String orderType) {
@@ -203,7 +374,11 @@ class _PendingEmergencyTrainBarState extends State<PendingEmergencyTrainBar> {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 17, color: count > 0 ? accent : const Color(0xFF94A3B8)),
+            Icon(
+              icon,
+              size: 17,
+              color: count > 0 ? accent : const Color(0xFF94A3B8),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -257,120 +432,138 @@ class _PendingEmergencyTrainBarState extends State<PendingEmergencyTrainBar> {
         final isOffline = AppModeController.instance.isOfflineMode;
         final orders = svc.ordersNotifier.value;
         final counts = svc.countsNotifier.value;
+        final shouldShow = _barOpen && enabled && !isOffline && orders.isNotEmpty;
 
-        if (!enabled || isOffline || orders.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return Container(
-          key: const Key('pending_emergency_train_bar'),
-          height: 42,
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFFBEB),
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFFDE68A), width: 1.2),
-            ),
-          ),
-          child: Row(
-            children: [
-              // Train engine label
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.train_rounded,
-                      size: 14,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'PENDING',
-                      style: GoogleFonts.inter(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Horizontally scrolling train of order pills
-              Expanded(
-                child: MouseRegion(
-                  onEnter: (_) => _hovered = true,
-                  onExit: (_) => _hovered = false,
-                  child: SingleChildScrollView(
-                    controller: _scrollCtrl,
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < orders.length; i++) ...[
-                          _TrainOrderCar(order: orders[i]),
-                          if (i < orders.length - 1)
-                            Container(
-                              width: 14,
-                              height: 2,
-                              color: const Color(0xFFFCD34D),
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Right-side View button opening type counts popup
-              Builder(
-                builder: (btnCtx) => InkWell(
-                  key: const Key('pending_train_view_btn'),
-                  onTap: () => _showCountsPopup(btnCtx, counts),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFFF59E0B),
-                        width: 1.1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.visibility_outlined,
-                          size: 14,
-                          color: Color(0xFFB45309),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'View (${counts.total})',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFFB45309),
+        return ClipRect(
+          child: AnimatedSize(
+            duration: _kToggleAnimDuration,
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeInOut,
+              opacity: shouldShow ? 1.0 : 0.0,
+              child: !shouldShow
+                  ? const SizedBox(width: double.infinity, height: 0)
+                  : Container(
+                      key: const Key('pending_emergency_train_bar'),
+                      height: 42,
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFFFBEB),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Color(0xFFFDE68A),
+                            width: 1.2,
                           ),
                         ),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          // Train engine label
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.train_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'PENDING',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // Horizontally scrolling train of order pills
+                          Expanded(
+                            child: MouseRegion(
+                              onEnter: (_) => _handleMouseEnter(),
+                              onExit: (_) => _handleMouseExit(),
+                              child: SingleChildScrollView(
+                                controller: _scrollCtrl,
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (var i = 0; i < orders.length; i++) ...[
+                                      _TrainOrderCar(order: orders[i]),
+                                      if (i < orders.length - 1)
+                                        Container(
+                                          width: 14,
+                                          height: 2,
+                                          color: const Color(0xFFFCD34D),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // Right-side View button opening type counts popup
+                          Builder(
+                            builder: (btnCtx) => InkWell(
+                              key: const Key('pending_train_view_btn'),
+                              onTap: () => _showCountsPopup(btnCtx, counts),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                height: 30,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 11),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: const Color(0xFFF59E0B),
+                                    width: 1.1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.visibility_outlined,
+                                      size: 14,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'View (${counts.total})',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         );
       },

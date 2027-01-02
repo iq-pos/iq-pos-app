@@ -257,6 +257,13 @@ class SettingsService {
     30,
     60,
   ];
+  static const String prefPendingEmergencyTrainSpeedKey =
+      'configured_pending_emergency_train_speed';
+  static const String prefSyncedPendingEmergencyTrainSpeedKey =
+      'synced_pending_emergency_train_speed';
+  static const int defaultPendingEmergencyTrainSpeed = 50;
+  static const int minPendingEmergencyTrainSpeed = 1;
+  static const int maxPendingEmergencyTrainSpeed = 100;
   static const String prefAutoSwitchOnlineEnabledKey =
       'offline_auto_switch_online_enabled';
   static const String prefAutoSwitchOnlineIntervalSecondsKey =
@@ -284,10 +291,13 @@ class SettingsService {
   bool _cachedPendingTrainEnabled = false;
   int _cachedPendingTrainIntervalSeconds =
       defaultPendingEmergencyTrainIntervalSeconds;
+  int _cachedPendingTrainSpeed = defaultPendingEmergencyTrainSpeed;
   final ValueNotifier<bool> pendingTrainEnabledNotifier =
       ValueNotifier<bool>(false);
   final ValueNotifier<int> pendingTrainIntervalSecondsNotifier =
       ValueNotifier<int>(defaultPendingEmergencyTrainIntervalSeconds);
+  final ValueNotifier<int> pendingTrainSpeedNotifier =
+      ValueNotifier<int>(defaultPendingEmergencyTrainSpeed);
   bool _cachedAutoSwitchOnlineEnabled = false;
   int _cachedAutoSwitchOnlineIntervalSeconds =
       defaultAutoSwitchOnlineIntervalSeconds;
@@ -302,6 +312,7 @@ class SettingsService {
   bool get cachedPendingTrainEnabled => _cachedPendingTrainEnabled;
   int get cachedPendingTrainIntervalSeconds =>
       _cachedPendingTrainIntervalSeconds;
+  int get cachedPendingTrainSpeed => _cachedPendingTrainSpeed;
   bool get cachedAutoSwitchOnlineEnabled => _cachedAutoSwitchOnlineEnabled;
   int get cachedAutoSwitchOnlineIntervalSeconds =>
       _cachedAutoSwitchOnlineIntervalSeconds;
@@ -1577,6 +1588,87 @@ class SettingsService {
     return true;
   }
 
+  /// Gets the Pending Emergency Train scroll speed (1..100, default 50).
+  Future<int> getPendingEmergencyTrainSpeed() async {
+    int? parsed;
+    final sqliteVal = await _getSqliteValue('pending_emergency_train_speed') ??
+        await _getSqliteValue('synced_pending_emergency_train_speed');
+    if (sqliteVal != null) {
+      parsed = int.tryParse(sqliteVal.trim());
+    }
+    if (parsed == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        parsed = prefs.getInt(prefPendingEmergencyTrainSpeedKey) ??
+            prefs.getInt(prefSyncedPendingEmergencyTrainSpeedKey);
+      } catch (_) {}
+    }
+    final safe = parsed != null
+        ? parsed.clamp(
+            minPendingEmergencyTrainSpeed,
+            maxPendingEmergencyTrainSpeed,
+          )
+        : defaultPendingEmergencyTrainSpeed;
+    _cachedPendingTrainSpeed = safe;
+    if (pendingTrainSpeedNotifier.value != safe) {
+      pendingTrainSpeedNotifier.value = safe;
+    }
+    return safe;
+  }
+
+  Future<void> _persistPendingEmergencyTrainSpeedLocal(
+    int speed, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final safe = speed.clamp(
+      minPendingEmergencyTrainSpeed,
+      maxPendingEmergencyTrainSpeed,
+    );
+    _cachedPendingTrainSpeed = safe;
+    await _setSqliteValue('pending_emergency_train_speed', safe.toString());
+    await _setSqliteValue(
+      'synced_pending_emergency_train_speed',
+      safe.toString(),
+    );
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setInt(prefPendingEmergencyTrainSpeedKey, safe);
+      await prefs?.setInt(prefSyncedPendingEmergencyTrainSpeedKey, safe);
+    } catch (_) {}
+    if (pendingTrainSpeedNotifier.value != safe) {
+      pendingTrainSpeedNotifier.value = safe;
+    }
+  }
+
+  Future<bool> setPendingEmergencyTrainSpeed(int speed) async {
+    final safe = speed.clamp(
+      minPendingEmergencyTrainSpeed,
+      maxPendingEmergencyTrainSpeed,
+    );
+    await _persistPendingEmergencyTrainSpeedLocal(safe);
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final bId = await _resolveBusinessId();
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if (bId.isNotEmpty) 'business_id': bId,
+            'setting_key': 'pending_emergency_train_speed',
+            'setting_value': safe.toString(),
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    return true;
+  }
+
   // ── Floor Plan Display Mode ──────────────────────────────────────
   /// Get floor plan display mode (always returns 'fixed')
   Future<String> getFloorPlanMode() async {
@@ -2769,6 +2861,7 @@ class SettingsService {
     bool? directCloseTicket;
     bool? pendingTrainEnabled;
     int? pendingTrainIntervalSeconds;
+    int? pendingTrainSpeed;
     int? qrOrderType;
     Map<String, dynamic>? settingsObj;
     List<FloorModel>? floors;
@@ -2933,6 +3026,19 @@ class SettingsService {
               pendingTrainIntervalSeconds = parsedInt.clamp(
                 minPendingEmergencyTrainIntervalSeconds,
                 maxPendingEmergencyTrainIntervalSeconds,
+              );
+            }
+          }
+          if (body.containsKey('pending_emergency_train_speed') ||
+              (settingsObj != null &&
+                  settingsObj.containsKey('pending_emergency_train_speed'))) {
+            final rawSpeed = body['pending_emergency_train_speed'] ??
+                settingsObj?['pending_emergency_train_speed'];
+            final parsedSpeed = int.tryParse(rawSpeed?.toString().trim() ?? '');
+            if (parsedSpeed != null) {
+              pendingTrainSpeed = parsedSpeed.clamp(
+                minPendingEmergencyTrainSpeed,
+                maxPendingEmergencyTrainSpeed,
               );
             }
           }
@@ -3134,6 +3240,20 @@ class SettingsService {
                 pendingTrainIntervalSeconds = parsedInt.clamp(
                   minPendingEmergencyTrainIntervalSeconds,
                   maxPendingEmergencyTrainIntervalSeconds,
+                );
+              }
+            }
+            if (pendingTrainSpeed == null &&
+                (body.containsKey('pending_emergency_train_speed') ||
+                    s.containsKey('pending_emergency_train_speed'))) {
+              final rawSpeed = body['pending_emergency_train_speed'] ??
+                  s['pending_emergency_train_speed'];
+              final parsedSpeed =
+                  int.tryParse(rawSpeed?.toString().trim() ?? '');
+              if (parsedSpeed != null) {
+                pendingTrainSpeed = parsedSpeed.clamp(
+                  minPendingEmergencyTrainSpeed,
+                  maxPendingEmergencyTrainSpeed,
                 );
               }
             }
@@ -3505,6 +3625,14 @@ class SettingsService {
       );
     } else {
       await getPendingEmergencyTrainIntervalSeconds();
+    }
+    if (pendingTrainSpeed != null) {
+      await _persistPendingEmergencyTrainSpeedLocal(
+        pendingTrainSpeed,
+        prefsOverride: prefs,
+      );
+    } else {
+      await getPendingEmergencyTrainSpeed();
     }
 
     final persistedAny = tax != null ||

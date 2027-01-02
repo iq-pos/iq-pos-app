@@ -359,10 +359,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
   bool _savedPendingTrainIsCustom = false;
   bool _draftPendingTrainIsCustom = false;
+  int _savedPendingTrainSpeed =
+      SettingsService.defaultPendingEmergencyTrainSpeed;
+  int _draftPendingTrainSpeed =
+      SettingsService.defaultPendingEmergencyTrainSpeed;
   final TextEditingController _pendingTrainIntervalCtrl = TextEditingController(
     text: '1',
   );
   _CardFeedback? _pendingTrainFeedback;
+
+  String _pendingTrainSpeedLabel(int speed) {
+    if (speed <= 15) return 'Extremely Slow';
+    if (speed <= 35) return 'Slow';
+    if (speed <= 65) return 'Normal';
+    if (speed <= 85) return 'Fast';
+    return 'Very Fast';
+  }
 
   String _pendingTrainPresetLabel(int seconds) {
     switch (seconds) {
@@ -380,6 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool get _isPendingTrainDirty {
     if (_draftPendingTrainEnabled != _savedPendingTrainEnabled) return true;
     if (!_draftPendingTrainEnabled) return false;
+    if (_draftPendingTrainSpeed != _savedPendingTrainSpeed) return true;
     if (_draftPendingTrainIsCustom != _savedPendingTrainIsCustom) return true;
     if (_draftPendingTrainIsCustom) {
       final mins = int.tryParse(_pendingTrainIntervalCtrl.text.trim());
@@ -6308,6 +6321,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await SettingsService.instance.getPendingEmergencyTrainEnabled();
     final interval = await SettingsService.instance
         .getPendingEmergencyTrainIntervalSeconds();
+    final speed =
+        await SettingsService.instance.getPendingEmergencyTrainSpeed();
     final isPreset = SettingsService.presetPendingEmergencyTrainIntervalsSeconds
         .contains(interval);
     final customMins = (interval / 60).round().clamp(
@@ -6320,6 +6335,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _draftPendingTrainEnabled = enabled;
       _savedPendingTrainIntervalSeconds = interval;
       _draftPendingTrainIntervalSeconds = interval;
+      _savedPendingTrainSpeed = speed;
+      _draftPendingTrainSpeed = speed;
       _savedPendingTrainIsCustom = !isPreset;
       _draftPendingTrainIsCustom = !isPreset;
       _pendingTrainIntervalCtrl.text = isPreset ? '1' : '$customMins';
@@ -6362,7 +6379,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _pendingTrainFeedback = null;
     });
 
+    final speed = _draftPendingTrainSpeed.clamp(
+      SettingsService.minPendingEmergencyTrainSpeed,
+      SettingsService.maxPendingEmergencyTrainSpeed,
+    );
     if (enabled) {
+      await SettingsService.instance.setPendingEmergencyTrainSpeed(speed);
       await SettingsService.instance
           .setPendingEmergencyTrainIntervalSeconds(interval);
     }
@@ -6377,6 +6399,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _savedPendingTrainEnabled = enabled;
       _savedPendingTrainIntervalSeconds = interval;
       _draftPendingTrainIntervalSeconds = interval;
+      _savedPendingTrainSpeed = speed;
+      _draftPendingTrainSpeed = speed;
       _savedPendingTrainIsCustom = !savedIsPreset;
       _draftPendingTrainIsCustom = !savedIsPreset;
       if (!savedIsPreset) {
@@ -6384,7 +6408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       _pendingTrainFeedback = _CardFeedback(
         enabled
-            ? 'Pending Emergency Train enabled — displays every ${_formatAutoSwitchInterval(interval)}.'
+            ? 'Pending Emergency Train enabled — displays every ${_formatAutoSwitchInterval(interval)} at speed $speed%.'
             : 'Pending Emergency Train disabled.',
       );
     });
@@ -6818,6 +6842,158 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             ),
                                           ),
                                         ),
+                                ),
+                                const SizedBox(height: 14),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.speed_rounded,
+                                            size: 18,
+                                            color: AppConstants.posGreenDark,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Train Scroll Speed',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppConstants.posTextDark,
+                                            ).copyWith(
+                                              fontFamilyFallback: const [
+                                                'Inter',
+                                                'NotoSansTamil',
+                                              ],
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppConstants.posGreenLight,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color:
+                                                    AppConstants.posGreenBorder,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              '$_draftPendingTrainSpeed% · ${_pendingTrainSpeedLabel(_draftPendingTrainSpeed)}',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    AppConstants.posGreenDark,
+                                              ).copyWith(
+                                                fontFamilyFallback: const [
+                                                  'Inter',
+                                                  'NotoSansTamil',
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Adjust how fast the train scrolls across orders (1 = extremely slow, 100 = very fast). After finishing, it stays visible for 10 seconds and closes smoothly.',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          color: AppConstants.posTextMedium,
+                                        ).copyWith(
+                                          fontFamilyFallback: const [
+                                            'Inter',
+                                            'NotoSansTamil',
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          activeTrackColor:
+                                              AppConstants.posGreen,
+                                          inactiveTrackColor:
+                                              const Color(0xFFE2E8F0),
+                                          thumbColor: AppConstants.posGreenDark,
+                                          overlayColor: AppConstants.posGreen
+                                              .withValues(alpha: 0.14),
+                                          trackHeight: 5,
+                                        ),
+                                        child: Slider(
+                                          key: const ValueKey(
+                                            'pending_train_speed_slider',
+                                          ),
+                                          value:
+                                              _draftPendingTrainSpeed.toDouble(),
+                                          min: SettingsService
+                                              .minPendingEmergencyTrainSpeed
+                                              .toDouble(),
+                                          max: SettingsService
+                                              .maxPendingEmergencyTrainSpeed
+                                              .toDouble(),
+                                          divisions: 99,
+                                          label: '$_draftPendingTrainSpeed%',
+                                          onChanged: (val) => setState(() {
+                                            _draftPendingTrainSpeed = val
+                                                .round()
+                                                .clamp(
+                                                  SettingsService
+                                                      .minPendingEmergencyTrainSpeed,
+                                                  SettingsService
+                                                      .maxPendingEmergencyTrainSpeed,
+                                                );
+                                            _pendingTrainFeedback = null;
+                                          }),
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            '1 · Extremely Slow',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                          Text(
+                                            '50 · Normal',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                          Text(
+                                            '100 · Very Fast',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
                                 Container(
