@@ -758,7 +758,10 @@ class SocketService {
         if (_isOwnTerminalEcho(payload)) return true;
         try {
           final prod = ProductModel.fromJson(payload);
-          await ProductCatalog.instance.saveProduct(prod);
+          await ProductCatalog.instance.saveProduct(
+            prod,
+            authoritativeModifierSets: payload.containsKey('modifier_sets'),
+          );
           return true;
         } catch (_) {}
         unawaited(ProductCatalog.instance.syncPendingUpdates());
@@ -768,7 +771,10 @@ class SocketService {
         if (_isOwnTerminalEcho(payload)) return true;
         try {
           final prod = ProductModel.fromJson(payload);
-          await ProductCatalog.instance.saveProduct(prod);
+          await ProductCatalog.instance.saveProduct(
+            prod,
+            authoritativeModifierSets: payload.containsKey('modifier_sets'),
+          );
         } catch (_) {
           unawaited(ProductCatalog.instance.syncPendingUpdates());
         }

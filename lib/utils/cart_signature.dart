@@ -74,10 +74,48 @@ String cartSignatureV2({
   return '${product.id}|${parts.join(';')}|${unitPrice.toStringAsFixed(2)}$noteSuffix';
 }
 
+bool _sameIntList(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _sameModifierSets(List<ModifierSetModel> a, List<ModifierSetModel> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final sa = a[i];
+    final sb = b[i];
+    if (sa.id != sb.id ||
+        sa.name != sb.name ||
+        sa.minSelection != sb.minSelection ||
+        sa.maxSelection != sb.maxSelection ||
+        sa.status != sb.status ||
+        sa.displayOrder != sb.displayOrder ||
+        !_sameIntList(sa.productIds, sb.productIds) ||
+        !_sameIntList(sa.modifierIds, sb.modifierIds) ||
+        sa.inlineModifiers.length != sb.inlineModifiers.length) {
+      return false;
+    }
+    for (var j = 0; j < sa.inlineModifiers.length; j++) {
+      final ma = sa.inlineModifiers[j];
+      final mb = sb.inlineModifiers[j];
+      if (ma.id != mb.id ||
+          ma.name != mb.name ||
+          ma.price != mb.price ||
+          ma.status != mb.status) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /// Reconciles one cart item's product, modifier entries, and combo selections
 /// against the freshly synchronized [allModifiers] / [allModifierSets] /
-/// [productLookup] so modifier renames, price edits, deactivations, and deletions
-/// take effect immediately in Quick Sale & Dine-In carts.
+/// [productLookup] so modifier renames, price edits, deactivations, unlinks,
+/// and deletions take effect immediately in Quick Sale & Dine-In carts.
 ({
   ProductModel product,
   ProductVariationModel? selectedVariation,
@@ -107,7 +145,12 @@ String cartSignatureV2({
   final baseAfter = nextVar?.price ?? nextProd.price;
   final priceDelta = baseAfter - baseBefore;
   bool changed = (latestProd != null &&
-          (latestProd.name != product.name || latestProd.price != product.price)) ||
+          (latestProd.name != product.name ||
+              latestProd.price != product.price ||
+              !_sameModifierSets(
+                latestProd.modifierSets,
+                product.modifierSets,
+              ))) ||
       (latestVar != null &&
           selectedVariation != null &&
           (latestVar.combinationLabel != selectedVariation.combinationLabel ||
@@ -120,16 +163,28 @@ String cartSignatureV2({
   final setsById = {for (final s in allModifierSets) s.id: s};
 
   List<SelectedModifierEntry> reconcileEntries(
-    List<SelectedModifierEntry> entries,
-  ) {
-    if (!hasModifierCatalog || entries.isEmpty) return entries;
+    List<SelectedModifierEntry> entries, {
+    required int ownerProductId,
+    required ProductModel? ownerProduct,
+  }) {
+    if (entries.isEmpty) return entries;
+    final canVerifyDeletedLastSet = !hasModifierCatalog && ownerProduct != null;
+    if (!hasModifierCatalog && !canVerifyDeletedLastSet) return entries;
     final out = <SelectedModifierEntry>[];
     for (final e in entries) {
       ModifierSetModel? matchedSet;
       if (e.modifierSetId != null && e.modifierSetId! > 0) {
         matchedSet = setsById[e.modifierSetId!];
-        if (allModifierSets.isNotEmpty &&
-            (matchedSet == null || !matchedSet.isActive)) {
+        if (allModifierSets.isNotEmpty) {
+          if (matchedSet == null ||
+              !matchedSet.isActive ||
+              !matchedSet.productIds.contains(ownerProductId)) {
+            changed = true;
+            continue;
+          }
+        } else if (ownerProduct != null &&
+            !ownerProduct.modifierSets
+                .any((s) => s.id == e.modifierSetId && s.isActive)) {
           changed = true;
           continue;
         }
@@ -170,14 +225,27 @@ String cartSignatureV2({
     return out;
   }
 
-  final nextEntries = reconcileEntries(modifierEntries);
+  final nextEntries = reconcileEntries(
+    modifierEntries,
+    ownerProductId: nextProd.id,
+    ownerProduct: latestProd,
+  );
   final nextCombos = comboSelections.map((ci) {
     final latestInc = productLookup(ci.includedProduct.id);
     final nextInc = latestInc ?? ci.includedProduct;
-    if (latestInc != null && latestInc.name != ci.includedProduct.name) {
+    if (latestInc != null &&
+        (latestInc.name != ci.includedProduct.name ||
+            !_sameModifierSets(
+              latestInc.modifierSets,
+              ci.includedProduct.modifierSets,
+            ))) {
       changed = true;
     }
-    final nextNestedMods = reconcileEntries(ci.selectedModifiers);
+    final nextNestedMods = reconcileEntries(
+      ci.selectedModifiers,
+      ownerProductId: nextInc.id,
+      ownerProduct: latestInc,
+    );
     return SelectedComboItemConfig(
       includedProduct: nextInc,
       selectedModifiers: nextNestedMods,

@@ -1425,9 +1425,11 @@ class _InventoryScreenState extends State<InventoryScreen>
       // and its image in SQLite + shared state without an unnecessary full API call.
       final saved = res['product'];
       if (saved is Map) {
+        final savedMap = Map<String, dynamic>.from(saved);
         unawaited(
           ProductCatalog.instance.saveProduct(
-            ProductModel.fromJson(Map<String, dynamic>.from(saved)),
+            ProductModel.fromJson(savedMap),
+            authoritativeModifierSets: savedMap.containsKey('modifier_sets'),
           ),
         );
       } else {
@@ -1490,7 +1492,13 @@ class _InventoryScreenState extends State<InventoryScreen>
       // "Sold out" is the edit the floor needs fastest: update ONLY this product
       // in SQLite and shared state without triggering a full catalog reload.
       if (updated != null) {
-        unawaited(ProductCatalog.instance.saveProduct(updated));
+        final productMap = res['product'] as Map<String, dynamic>;
+        unawaited(
+          ProductCatalog.instance.saveProduct(
+            updated,
+            authoritativeModifierSets: productMap.containsKey('modifier_sets'),
+          ),
+        );
       } else {
         unawaited(ProductCatalog.instance.refresh());
       }

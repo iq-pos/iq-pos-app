@@ -451,6 +451,7 @@ class ProductCatalog extends ChangeNotifier {
               modifiers: reconciled.modifiers,
               modifierSets: reconciled.modifierSets,
               syncedAt: DateTime.now(),
+              modifierCatalogAuthoritative: true,
             );
           }
 
@@ -635,6 +636,7 @@ class ProductCatalog extends ChangeNotifier {
         modifiers: result.modifiers,
         modifierSets: result.modifierSets,
         syncedAt: result.syncedAt,
+        modifierCatalogAuthoritative: true,
       );
       _lastError = null;
       _status = ProductCatalogStatus.ready;
@@ -677,7 +679,10 @@ class ProductCatalog extends ChangeNotifier {
   /// Adds or replaces one product, everywhere, keeping its local image file
   /// in Android storage synchronized (downloading new images and deleting old
   /// ones when the image is updated or cleared).
-  Future<void> saveProduct(ProductModel product) async {
+  Future<void> saveProduct(
+    ProductModel product, {
+    bool authoritativeModifierSets = false,
+  }) async {
     final previous = _byId[product.id];
     final prevUrl = previous?.imageUrl ?? previous?.resolvedImageUrl;
     final nextUrl = product.imageUrl ?? product.resolvedImageUrl;
@@ -733,18 +738,20 @@ class ProductCatalog extends ChangeNotifier {
 
     final byId = {for (final p in _products) p.id: p};
     byId[immediateProduct.id] = immediateProduct;
-    final reconciledMods = immediateProduct.modifierSets.isNotEmpty
-        ? _reconcileModifierSetsFromProducts(
-            products: [immediateProduct],
-            baseModifiers: _modifiers,
-            baseModifierSets: _modifierSets,
-            unlinkMissingForProducts: false,
-          )
-        : null;
+    final reconciledMods =
+        (authoritativeModifierSets || immediateProduct.modifierSets.isNotEmpty)
+            ? _reconcileModifierSetsFromProducts(
+                products: [immediateProduct],
+                baseModifiers: _modifiers,
+                baseModifierSets: _modifierSets,
+                unlinkMissingForProducts: authoritativeModifierSets,
+              )
+            : null;
     _republish(
       products: byId.values.toList(growable: false),
       modifiers: reconciledMods?.modifiers,
       modifierSets: reconciledMods?.modifierSets,
+      modifierCatalogAuthoritative: authoritativeModifierSets,
     );
 
     final persisted = await repository.saveProduct(
@@ -939,7 +946,10 @@ class ProductCatalog extends ChangeNotifier {
     final byId = {for (final m in _modifiers) m.id: m};
     byId[modifier.id] = modifier;
     final nextMods = byId.values.toList(growable: false);
-    _republish(modifiers: nextMods);
+    _republish(
+      modifiers: nextMods,
+      modifierCatalogAuthoritative: true,
+    );
     await repository.saveModifier(biz, modifier);
   }
 
@@ -965,7 +975,11 @@ class ProductCatalog extends ChangeNotifier {
         updatedAt: ms.updatedAt,
       );
     }).toList(growable: false);
-    _republish(modifiers: nextMods, modifierSets: nextSets);
+    _republish(
+      modifiers: nextMods,
+      modifierSets: nextSets,
+      modifierCatalogAuthoritative: true,
+    );
     await repository.removeModifier(biz, id);
   }
 
@@ -976,7 +990,10 @@ class ProductCatalog extends ChangeNotifier {
     final byId = {for (final s in _modifierSets) s.id: s};
     byId[modifierSet.id] = modifierSet;
     final nextSets = byId.values.toList(growable: false);
-    _republish(modifierSets: nextSets);
+    _republish(
+      modifierSets: nextSets,
+      modifierCatalogAuthoritative: true,
+    );
     await repository.saveModifierSet(biz, modifierSet);
   }
 
@@ -986,7 +1003,10 @@ class ProductCatalog extends ChangeNotifier {
     _businessId = biz;
     final nextSets =
         _modifierSets.where((s) => s.id != id).toList(growable: false);
-    _republish(modifierSets: nextSets);
+    _republish(
+      modifierSets: nextSets,
+      modifierCatalogAuthoritative: true,
+    );
     await repository.removeModifierSet(biz, id);
   }
 
@@ -1016,6 +1036,7 @@ class ProductCatalog extends ChangeNotifier {
     List<CategoryModel>? categories,
     List<ModifierModel>? modifiers,
     List<ModifierSetModel>? modifierSets,
+    bool modifierCatalogAuthoritative = false,
   }) {
     _publish(
       products: products ?? _products,
@@ -1023,6 +1044,7 @@ class ProductCatalog extends ChangeNotifier {
       modifiers: modifiers,
       modifierSets: modifierSets,
       syncedAt: _lastSyncedAt,
+      modifierCatalogAuthoritative: modifierCatalogAuthoritative,
     );
     notifyListeners();
   }
@@ -1089,6 +1111,7 @@ class ProductCatalog extends ChangeNotifier {
     List<ModifierModel>? modifiers,
     List<ModifierSetModel>? modifierSets,
     DateTime? syncedAt,
+    bool modifierCatalogAuthoritative = false,
   }) {
     _products = List<ProductModel>.unmodifiable(products);
     _categories = List<CategoryModel>.unmodifiable(categories);
@@ -1098,9 +1121,10 @@ class ProductCatalog extends ChangeNotifier {
     if (modifierSets != null) {
       _modifierSets = List<ModifierSetModel>.unmodifiable(modifierSets);
     }
-    if (modifiers != null || modifierSets != null) {
-      _hasModifierCatalogData = _modifiers.isNotEmpty || _modifierSets.isNotEmpty;
-    }
+    _hasModifierCatalogData = modifierCatalogAuthoritative ||
+        _hasModifierCatalogData ||
+        _modifiers.isNotEmpty ||
+        _modifierSets.isNotEmpty;
 
     _modifiersById = Map<int, ModifierModel>.unmodifiable({
       for (final m in _modifiers) m.id: m,
