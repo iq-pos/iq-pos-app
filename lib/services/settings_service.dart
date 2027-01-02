@@ -239,6 +239,24 @@ class SettingsService {
       'configured_direct_close_ticket';
   static const String prefSyncedDirectCloseTicketKey =
       'synced_direct_close_ticket';
+  static const String prefPendingEmergencyTrainEnabledKey =
+      'configured_pending_emergency_train_enabled';
+  static const String prefSyncedPendingEmergencyTrainEnabledKey =
+      'synced_pending_emergency_train_enabled';
+  static const String prefPendingEmergencyTrainIntervalSecondsKey =
+      'configured_pending_emergency_train_interval_seconds';
+  static const String prefSyncedPendingEmergencyTrainIntervalSecondsKey =
+      'synced_pending_emergency_train_interval_seconds';
+  static const int defaultPendingEmergencyTrainIntervalSeconds = 30;
+  static const int minPendingEmergencyTrainIntervalSeconds = 15;
+  static const int maxPendingEmergencyTrainIntervalSeconds = 3600;
+  static const int minCustomPendingEmergencyTrainMinutes = 1;
+  static const int maxCustomPendingEmergencyTrainMinutes = 60;
+  static const List<int> presetPendingEmergencyTrainIntervalsSeconds = [
+    15,
+    30,
+    60,
+  ];
   static const String prefAutoSwitchOnlineEnabledKey =
       'offline_auto_switch_online_enabled';
   static const String prefAutoSwitchOnlineIntervalSecondsKey =
@@ -263,6 +281,13 @@ class SettingsService {
   bool _cachedSalesCommissionEnabled = false;
   int _cachedKdsSyncWindowMinutes = 15;
   bool _cachedDirectCloseTicket = true;
+  bool _cachedPendingTrainEnabled = false;
+  int _cachedPendingTrainIntervalSeconds =
+      defaultPendingEmergencyTrainIntervalSeconds;
+  final ValueNotifier<bool> pendingTrainEnabledNotifier =
+      ValueNotifier<bool>(false);
+  final ValueNotifier<int> pendingTrainIntervalSecondsNotifier =
+      ValueNotifier<int>(defaultPendingEmergencyTrainIntervalSeconds);
   bool _cachedAutoSwitchOnlineEnabled = false;
   int _cachedAutoSwitchOnlineIntervalSeconds =
       defaultAutoSwitchOnlineIntervalSeconds;
@@ -274,6 +299,9 @@ class SettingsService {
   bool get cachedSalesCommissionEnabled => _cachedSalesCommissionEnabled;
   int get cachedKdsSyncWindowMinutes => _cachedKdsSyncWindowMinutes;
   bool get cachedDirectCloseTicket => _cachedDirectCloseTicket;
+  bool get cachedPendingTrainEnabled => _cachedPendingTrainEnabled;
+  int get cachedPendingTrainIntervalSeconds =>
+      _cachedPendingTrainIntervalSeconds;
   bool get cachedAutoSwitchOnlineEnabled => _cachedAutoSwitchOnlineEnabled;
   int get cachedAutoSwitchOnlineIntervalSeconds =>
       _cachedAutoSwitchOnlineIntervalSeconds;
@@ -1395,6 +1423,153 @@ class SettingsService {
             if (bId.isNotEmpty) 'business_id': bId,
             'setting_key': 'direct_close_ticket',
             'setting_value': enabled ? 'true' : 'false',
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  /// Gets whether the global Pending Emergency Train overlay bar is enabled (default false).
+  Future<bool> getPendingEmergencyTrainEnabled() async {
+    final val = await _getSyncedBoolFeature(
+      sqliteKey: 'pending_emergency_train_enabled',
+      syncedSqliteKey: 'synced_pending_emergency_train_enabled',
+      prefKey: prefPendingEmergencyTrainEnabledKey,
+      syncedPrefKey: prefSyncedPendingEmergencyTrainEnabledKey,
+      settingsMapKey: 'pending_emergency_train_enabled',
+      fallback: false,
+    );
+    _cachedPendingTrainEnabled = val;
+    if (pendingTrainEnabledNotifier.value != val) {
+      pendingTrainEnabledNotifier.value = val;
+    }
+    return val;
+  }
+
+  Future<void> _persistPendingEmergencyTrainEnabledLocal(
+    bool enabled, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    _cachedPendingTrainEnabled = enabled;
+    final strVal = enabled ? 'true' : 'false';
+    await _setSqliteValue('pending_emergency_train_enabled', strVal);
+    await _setSqliteValue('synced_pending_emergency_train_enabled', strVal);
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setBool(prefPendingEmergencyTrainEnabledKey, enabled);
+      await prefs?.setBool(prefSyncedPendingEmergencyTrainEnabledKey, enabled);
+    } catch (_) {}
+    if (pendingTrainEnabledNotifier.value != enabled) {
+      pendingTrainEnabledNotifier.value = enabled;
+    }
+  }
+
+  Future<bool> setPendingEmergencyTrainEnabled(bool enabled) async {
+    await _persistPendingEmergencyTrainEnabledLocal(enabled);
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final bId = await _resolveBusinessId();
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if (bId.isNotEmpty) 'business_id': bId,
+            'setting_key': 'pending_emergency_train_enabled',
+            'setting_value': enabled ? 'true' : 'false',
+          }),
+        ).timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  /// Gets the Pending Emergency Train display cycle interval in seconds (15..3600, default 30).
+  Future<int> getPendingEmergencyTrainIntervalSeconds() async {
+    int? parsed;
+    final sqliteVal = await _getSqliteValue('pending_emergency_train_interval_seconds') ??
+        await _getSqliteValue('synced_pending_emergency_train_interval_seconds');
+    if (sqliteVal != null) {
+      parsed = int.tryParse(sqliteVal.trim());
+    }
+    if (parsed == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        parsed = prefs.getInt(prefPendingEmergencyTrainIntervalSecondsKey) ??
+            prefs.getInt(prefSyncedPendingEmergencyTrainIntervalSecondsKey);
+      } catch (_) {}
+    }
+    final safe = (parsed != null && parsed >= minPendingEmergencyTrainIntervalSeconds)
+        ? parsed.clamp(
+            minPendingEmergencyTrainIntervalSeconds,
+            maxPendingEmergencyTrainIntervalSeconds,
+          )
+        : defaultPendingEmergencyTrainIntervalSeconds;
+    _cachedPendingTrainIntervalSeconds = safe;
+    if (pendingTrainIntervalSecondsNotifier.value != safe) {
+      pendingTrainIntervalSecondsNotifier.value = safe;
+    }
+    return safe;
+  }
+
+  Future<void> _persistPendingEmergencyTrainIntervalLocal(
+    int seconds, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final safe = seconds.clamp(
+      minPendingEmergencyTrainIntervalSeconds,
+      maxPendingEmergencyTrainIntervalSeconds,
+    );
+    _cachedPendingTrainIntervalSeconds = safe;
+    await _setSqliteValue(
+      'pending_emergency_train_interval_seconds',
+      safe.toString(),
+    );
+    await _setSqliteValue(
+      'synced_pending_emergency_train_interval_seconds',
+      safe.toString(),
+    );
+    SharedPreferences? prefs = prefsOverride;
+    if (prefs == null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {}
+    }
+    try {
+      await prefs?.setInt(prefPendingEmergencyTrainIntervalSecondsKey, safe);
+      await prefs?.setInt(
+        prefSyncedPendingEmergencyTrainIntervalSecondsKey,
+        safe,
+      );
+    } catch (_) {}
+    if (pendingTrainIntervalSecondsNotifier.value != safe) {
+      pendingTrainIntervalSecondsNotifier.value = safe;
+    }
+  }
+
+  Future<bool> setPendingEmergencyTrainIntervalSeconds(int seconds) async {
+    final safe = seconds.clamp(
+      minPendingEmergencyTrainIntervalSeconds,
+      maxPendingEmergencyTrainIntervalSeconds,
+    );
+    await _persistPendingEmergencyTrainIntervalLocal(safe);
+    if (!AppModeController.instance.isOfflineMode) {
+      try {
+        final bId = await _resolveBusinessId();
+        final uri = Uri.parse('${AppConstants.baseUrl}/api/settings');
+        await client.post(
+          uri,
+          headers: await _headers(isJson: true),
+          body: jsonEncode({
+            if (bId.isNotEmpty) 'business_id': bId,
+            'setting_key': 'pending_emergency_train_interval_seconds',
+            'setting_value': safe.toString(),
           }),
         ).timeout(const Duration(seconds: 5));
       } catch (_) {}
@@ -2592,6 +2767,8 @@ class SettingsService {
     String? syncedTaxMode;
     int? kdsSyncWindowMinutes;
     bool? directCloseTicket;
+    bool? pendingTrainEnabled;
+    int? pendingTrainIntervalSeconds;
     int? qrOrderType;
     Map<String, dynamic>? settingsObj;
     List<FloorModel>? floors;
@@ -2733,6 +2910,31 @@ class SettingsService {
               body['direct_close_ticket'] ?? settingsObj?['direct_close_ticket'],
               fallback: true,
             );
+          }
+          if (body.containsKey('pending_emergency_train_enabled') ||
+              (settingsObj != null &&
+                  settingsObj.containsKey('pending_emergency_train_enabled'))) {
+            pendingTrainEnabled = _parseBoolSetting(
+              body['pending_emergency_train_enabled'] ??
+                  settingsObj?['pending_emergency_train_enabled'],
+              fallback: false,
+            );
+          }
+          if (body.containsKey('pending_emergency_train_interval_seconds') ||
+              (settingsObj != null &&
+                  settingsObj.containsKey(
+                    'pending_emergency_train_interval_seconds',
+                  ))) {
+            final rawInt = body['pending_emergency_train_interval_seconds'] ??
+                settingsObj?['pending_emergency_train_interval_seconds'];
+            final parsedInt = int.tryParse(rawInt?.toString().trim() ?? '');
+            if (parsedInt != null &&
+                parsedInt >= minPendingEmergencyTrainIntervalSeconds) {
+              pendingTrainIntervalSeconds = parsedInt.clamp(
+                minPendingEmergencyTrainIntervalSeconds,
+                maxPendingEmergencyTrainIntervalSeconds,
+              );
+            }
           }
 
           if (body['floors'] is List) {
@@ -2909,6 +3111,31 @@ class SettingsService {
                 body['direct_close_ticket'] ?? s['direct_close_ticket'],
                 fallback: true,
               );
+            }
+            if (pendingTrainEnabled == null &&
+                (body.containsKey('pending_emergency_train_enabled') ||
+                    s.containsKey('pending_emergency_train_enabled'))) {
+              pendingTrainEnabled = _parseBoolSetting(
+                body['pending_emergency_train_enabled'] ??
+                    s['pending_emergency_train_enabled'],
+                fallback: false,
+              );
+            }
+            if (pendingTrainIntervalSeconds == null &&
+                (body.containsKey('pending_emergency_train_interval_seconds') ||
+                    s.containsKey(
+                      'pending_emergency_train_interval_seconds',
+                    ))) {
+              final rawInt = body['pending_emergency_train_interval_seconds'] ??
+                  s['pending_emergency_train_interval_seconds'];
+              final parsedInt = int.tryParse(rawInt?.toString().trim() ?? '');
+              if (parsedInt != null &&
+                  parsedInt >= minPendingEmergencyTrainIntervalSeconds) {
+                pendingTrainIntervalSeconds = parsedInt.clamp(
+                  minPendingEmergencyTrainIntervalSeconds,
+                  maxPendingEmergencyTrainIntervalSeconds,
+                );
+              }
             }
           } else {
             final msg = body['message']?.toString().trim() ?? '';
@@ -3262,6 +3489,22 @@ class SettingsService {
       );
     } else {
       _cachedDirectCloseTicket = await getDirectCloseTicket();
+    }
+    if (pendingTrainEnabled != null) {
+      await _persistPendingEmergencyTrainEnabledLocal(
+        pendingTrainEnabled,
+        prefsOverride: prefs,
+      );
+    } else {
+      await getPendingEmergencyTrainEnabled();
+    }
+    if (pendingTrainIntervalSeconds != null) {
+      await _persistPendingEmergencyTrainIntervalLocal(
+        pendingTrainIntervalSeconds,
+        prefsOverride: prefs,
+      );
+    } else {
+      await getPendingEmergencyTrainIntervalSeconds();
     }
 
     final persistedAny = tax != null ||

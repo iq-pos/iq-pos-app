@@ -41,7 +41,7 @@ class _CardFeedback {
   const _CardFeedback(this.message, {this.isError = false});
 }
 
-/// The 7 settings categories selectable from the right-side navigation section.
+/// The 8 settings categories selectable from the right-side navigation section.
 enum SettingsCategory {
   syncSettings,
   gridLayout,
@@ -50,6 +50,7 @@ enum SettingsCategory {
   smartOrdering,
   emailSettings,
   offlineModeSettings,
+  pendingEmergencyTrain,
 }
 
 class _SettingsNavOption {
@@ -117,6 +118,13 @@ const List<_SettingsNavOption> _kSettingsCategories = [
     title: 'Offline Mode Settings',
     subtitle: 'Automatic switch back to Online Mode',
     icon: Icons.cloud_sync_rounded,
+  ),
+  _SettingsNavOption(
+    category: SettingsCategory.pendingEmergencyTrain,
+    index: 8,
+    title: 'Pending Emergency Train',
+    subtitle: 'Scrolling bar for pending & active delivery orders',
+    icon: Icons.train_rounded,
   ),
 ];
 
@@ -340,6 +348,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _draftAutoSwitchIntervalSeconds != _savedAutoSwitchIntervalSeconds;
   }
 
+  // ── Pending Emergency Train Settings ─────────────────────
+  bool _isLoadingPendingTrain = true;
+  bool _isSavingPendingTrain = false;
+  bool _savedPendingTrainEnabled = false;
+  bool _draftPendingTrainEnabled = false;
+  int _savedPendingTrainIntervalSeconds =
+      SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
+  int _draftPendingTrainIntervalSeconds =
+      SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
+  bool _savedPendingTrainIsCustom = false;
+  bool _draftPendingTrainIsCustom = false;
+  final TextEditingController _pendingTrainIntervalCtrl = TextEditingController(
+    text: '1',
+  );
+  _CardFeedback? _pendingTrainFeedback;
+
+  String _pendingTrainPresetLabel(int seconds) {
+    switch (seconds) {
+      case 15:
+        return '15 Sec';
+      case 30:
+        return '30 Sec';
+      case 60:
+        return '1 Min';
+      default:
+        return _formatAutoSwitchInterval(seconds);
+    }
+  }
+
+  bool get _isPendingTrainDirty {
+    if (_draftPendingTrainEnabled != _savedPendingTrainEnabled) return true;
+    if (!_draftPendingTrainEnabled) return false;
+    if (_draftPendingTrainIsCustom != _savedPendingTrainIsCustom) return true;
+    if (_draftPendingTrainIsCustom) {
+      final mins = int.tryParse(_pendingTrainIntervalCtrl.text.trim());
+      if (mins == null) return true;
+      return (mins * 60) != _savedPendingTrainIntervalSeconds;
+    }
+    return _draftPendingTrainIntervalSeconds !=
+        _savedPendingTrainIntervalSeconds;
+  }
+
   bool get _isPointsDirty {
     final pv = int.tryParse(_pointsValueCtrl.text.trim());
     final minO = double.tryParse(_pointsMinOrderCtrl.text.trim());
@@ -430,6 +480,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadPointsSettings();
     _loadQrOrderType();
     _loadOfflineModeSettings();
+    _loadPendingTrainSettings();
   }
 
   void _onExternalSettingsSync() {
@@ -441,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadPointsSettings();
     _loadViewOrdersSettings();
     _loadQrOrderType();
+    _loadPendingTrainSettings();
   }
 
   Future<void> _loadQrOrderType() async {
@@ -462,6 +514,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _pointsMinOrderCtrl.dispose();
     _pointsRedeemAmountCtrl.dispose();
     _autoSwitchIntervalCtrl.dispose();
+    _pendingTrainIntervalCtrl.dispose();
     super.dispose();
   }
 
@@ -1946,6 +1999,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return _buildSyncSettingsCard();
         }
         return _buildOfflineModeSettingsCard();
+      case SettingsCategory.pendingEmergencyTrain:
+        return _buildPendingEmergencyTrainCard();
     }
   }
 
@@ -6237,6 +6292,583 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onSave: _saveOfflineModeSettings,
               feedback: _offlineModeFeedback,
               label: 'Save Offline Settings',
+            ),
+    );
+  }
+
+  // ══════════════════════════════════════════════════
+  //  PENDING EMERGENCY TRAIN SETTINGS CARD
+  // ══════════════════════════════════════════════════
+
+  Future<void> _loadPendingTrainSettings() async {
+    if (mounted) {
+      setState(() => _isLoadingPendingTrain = true);
+    }
+    final enabled =
+        await SettingsService.instance.getPendingEmergencyTrainEnabled();
+    final interval = await SettingsService.instance
+        .getPendingEmergencyTrainIntervalSeconds();
+    final isPreset = SettingsService.presetPendingEmergencyTrainIntervalsSeconds
+        .contains(interval);
+    final customMins = (interval / 60).round().clamp(
+          SettingsService.minCustomPendingEmergencyTrainMinutes,
+          SettingsService.maxCustomPendingEmergencyTrainMinutes,
+        );
+    if (!mounted) return;
+    setState(() {
+      _savedPendingTrainEnabled = enabled;
+      _draftPendingTrainEnabled = enabled;
+      _savedPendingTrainIntervalSeconds = interval;
+      _draftPendingTrainIntervalSeconds = interval;
+      _savedPendingTrainIsCustom = !isPreset;
+      _draftPendingTrainIsCustom = !isPreset;
+      _pendingTrainIntervalCtrl.text = isPreset ? '1' : '$customMins';
+      _isLoadingPendingTrain = false;
+    });
+  }
+
+  Future<void> _savePendingTrainSettings() async {
+    final enabled = _draftPendingTrainEnabled;
+    int interval = _savedPendingTrainIntervalSeconds;
+    final bool isCustom = _draftPendingTrainIsCustom;
+
+    if (enabled) {
+      if (isCustom) {
+        final raw = _pendingTrainIntervalCtrl.text.trim();
+        final parsedMins = int.tryParse(raw);
+        if (parsedMins == null ||
+            parsedMins < SettingsService.minCustomPendingEmergencyTrainMinutes ||
+            parsedMins >
+                SettingsService.maxCustomPendingEmergencyTrainMinutes) {
+          setState(() {
+            _pendingTrainFeedback = const _CardFeedback(
+              'Enter a valid custom interval between 1 and 60 minutes.',
+              isError: true,
+            );
+          });
+          return;
+        }
+        interval = parsedMins * 60;
+      } else {
+        interval = SettingsService.presetPendingEmergencyTrainIntervalsSeconds
+                .contains(_draftPendingTrainIntervalSeconds)
+            ? _draftPendingTrainIntervalSeconds
+            : SettingsService.defaultPendingEmergencyTrainIntervalSeconds;
+      }
+    }
+
+    setState(() {
+      _isSavingPendingTrain = true;
+      _pendingTrainFeedback = null;
+    });
+
+    if (enabled) {
+      await SettingsService.instance
+          .setPendingEmergencyTrainIntervalSeconds(interval);
+    }
+    await SettingsService.instance.setPendingEmergencyTrainEnabled(enabled);
+
+    if (!mounted) return;
+    final savedIsPreset = SettingsService
+        .presetPendingEmergencyTrainIntervalsSeconds
+        .contains(interval);
+    setState(() {
+      _isSavingPendingTrain = false;
+      _savedPendingTrainEnabled = enabled;
+      _savedPendingTrainIntervalSeconds = interval;
+      _draftPendingTrainIntervalSeconds = interval;
+      _savedPendingTrainIsCustom = !savedIsPreset;
+      _draftPendingTrainIsCustom = !savedIsPreset;
+      if (!savedIsPreset) {
+        _pendingTrainIntervalCtrl.text = '${(interval / 60).round()}';
+      }
+      _pendingTrainFeedback = _CardFeedback(
+        enabled
+            ? 'Pending Emergency Train enabled — displays every ${_formatAutoSwitchInterval(interval)}.'
+            : 'Pending Emergency Train disabled.',
+      );
+    });
+  }
+
+  Widget _buildPendingEmergencyTrainCard() {
+    final currentCustomMins =
+        (int.tryParse(_pendingTrainIntervalCtrl.text.trim()) ??
+                (_draftPendingTrainIntervalSeconds / 60).round())
+            .clamp(
+      SettingsService.minCustomPendingEmergencyTrainMinutes,
+      SettingsService.maxCustomPendingEmergencyTrainMinutes,
+    );
+
+    void updateCustomMinutes(int mins) {
+      final clamped = mins.clamp(
+        SettingsService.minCustomPendingEmergencyTrainMinutes,
+        SettingsService.maxCustomPendingEmergencyTrainMinutes,
+      );
+      setState(() {
+        _pendingTrainIntervalCtrl.text = '$clamped';
+        _draftPendingTrainIntervalSeconds = clamped * 60;
+        _pendingTrainFeedback = null;
+      });
+    }
+
+    return _configCard(
+      icon: Icons.train_rounded,
+      title: 'Pending Emergency Train',
+      subtitle:
+          'Show a global scrolling bar below the header for pending Quick Sale, Smart Ordering, and active Delivery orders.',
+      child: _isLoadingPendingTrain
+          ? _cardLoader()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: _draftPendingTrainEnabled
+                        ? const Color(0xFFF0FDF4)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _draftPendingTrainEnabled
+                          ? const Color(0xFF86EFAC)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: _draftPendingTrainEnabled
+                              ? AppConstants.posGreenLight
+                              : const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.train_rounded,
+                          size: 20,
+                          color: _draftPendingTrainEnabled
+                              ? AppConstants.posGreenDark
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Enable Pending Emergency Train',
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppConstants.posTextDark,
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _draftPendingTrainEnabled
+                                  ? 'Enabled: Displays pending order numbers, order types, and statuses in a scrolling bar below the header with a quick View counts button.'
+                                  : 'Disabled: The train bar is hidden and no background pending-train API requests are sent.',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: AppConstants.posTextMedium,
+                                height: 1.4,
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      _buildPosSwitch(
+                        key: const ValueKey('pending_emergency_train_toggle'),
+                        value: _draftPendingTrainEnabled,
+                        onChanged: (val) => setState(() {
+                          _draftPendingTrainEnabled = val;
+                          _pendingTrainFeedback = null;
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: !_draftPendingTrainEnabled
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border:
+                                  Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.timer_outlined,
+                                      size: 18,
+                                      color: AppConstants.posGreenDark,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Train Display Interval',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppConstants.posTextDark,
+                                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppConstants.posGreenLight,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppConstants.posGreenBorder,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Every ${_formatAutoSwitchInterval(_draftPendingTrainIntervalSeconds)}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppConstants.posGreenDark,
+                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Choose how often the scrolling train replays cached pending orders below the header (default: 30 Sec).',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: AppConstants.posTextMedium,
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                ),
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final sec in SettingsService
+                                        .presetPendingEmergencyTrainIntervalsSeconds)
+                                      _buildAutoCheckIntervalOption(
+                                        key: ValueKey('pending_train_preset_$sec'),
+                                        label: _pendingTrainPresetLabel(sec),
+                                        icon: Icons.schedule_rounded,
+                                        selected: !_draftPendingTrainIsCustom &&
+                                            _draftPendingTrainIntervalSeconds ==
+                                                sec,
+                                        onTap: () => setState(() {
+                                          _draftPendingTrainIsCustom = false;
+                                          _draftPendingTrainIntervalSeconds = sec;
+                                          _pendingTrainFeedback = null;
+                                        }),
+                                      ),
+                                    _buildAutoCheckIntervalOption(
+                                      key: const ValueKey(
+                                        'pending_train_preset_custom',
+                                      ),
+                                      label: 'Custom',
+                                      icon: Icons.tune_rounded,
+                                      selected: _draftPendingTrainIsCustom,
+                                      onTap: () => setState(() {
+                                        _draftPendingTrainIsCustom = true;
+                                        final parsedMins = int.tryParse(
+                                          _pendingTrainIntervalCtrl.text.trim(),
+                                        );
+                                        final effectiveMins = (parsedMins !=
+                                                    null &&
+                                                parsedMins >=
+                                                    SettingsService
+                                                        .minCustomPendingEmergencyTrainMinutes &&
+                                                parsedMins <=
+                                                    SettingsService
+                                                        .maxCustomPendingEmergencyTrainMinutes)
+                                            ? parsedMins
+                                            : (_draftPendingTrainIntervalSeconds /
+                                                    60)
+                                                .round()
+                                                .clamp(
+                                                  SettingsService
+                                                      .minCustomPendingEmergencyTrainMinutes,
+                                                  SettingsService
+                                                      .maxCustomPendingEmergencyTrainMinutes,
+                                                );
+                                        _pendingTrainIntervalCtrl.text =
+                                            '$effectiveMins';
+                                        _draftPendingTrainIntervalSeconds =
+                                            effectiveMins * 60;
+                                        _pendingTrainFeedback = null;
+                                      }),
+                                    ),
+                                  ],
+                                ),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topLeft,
+                                  child: !_draftPendingTrainIsCustom
+                                      ? const SizedBox.shrink()
+                                      : Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 14),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFFE2E8F0),
+                                              ),
+                                            ),
+                                            child: Wrap(
+                                              spacing: 12,
+                                              runSpacing: 10,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  'Custom Interval',
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppConstants
+                                                        .posTextDark,
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                                ),
+                                                Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    _buildStepperIconButton(
+                                                      key: const ValueKey(
+                                                        'pending_train_interval_dec',
+                                                      ),
+                                                      icon: Icons.remove_rounded,
+                                                      onTap: currentCustomMins >
+                                                              SettingsService
+                                                                  .minCustomPendingEmergencyTrainMinutes
+                                                          ? () =>
+                                                              updateCustomMinutes(
+                                                                currentCustomMins -
+                                                                    1,
+                                                              )
+                                                          : null,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    SizedBox(
+                                                      width: 108,
+                                                      child: TextField(
+                                                        key: const ValueKey(
+                                                          'pending_train_interval_input',
+                                                        ),
+                                                        controller:
+                                                            _pendingTrainIntervalCtrl,
+                                                        keyboardType:
+                                                            TextInputType
+                                                                .number,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: AppConstants
+                                                              .posTextDark,
+                                                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                                        inputFormatters: [
+                                                          FilteringTextInputFormatter
+                                                              .digitsOnly,
+                                                        ],
+                                                        onChanged: (val) {
+                                                          final parsedMins =
+                                                              int.tryParse(
+                                                            val.trim(),
+                                                          );
+                                                          setState(() {
+                                                            if (parsedMins !=
+                                                                null) {
+                                                              _draftPendingTrainIntervalSeconds =
+                                                                  parsedMins *
+                                                                      60;
+                                                            }
+                                                            _pendingTrainFeedback =
+                                                                null;
+                                                          });
+                                                        },
+                                                        decoration:
+                                                            InputDecoration(
+                                                          isDense: true,
+                                                          suffixText: 'min',
+                                                          suffixStyle:
+                                                              GoogleFonts.inter(
+                                                            fontSize: 11.5,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: const Color(
+                                                              0xFF64748B,
+                                                            ),
+                                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                                          filled: true,
+                                                          fillColor: const Color(
+                                                            0xFFF8FAFC,
+                                                          ),
+                                                          contentPadding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 10,
+                                                          ),
+                                                          border:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: Color(
+                                                                0xFFD1D5DB,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          enabledBorder:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: Color(
+                                                                0xFFD1D5DB,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          focusedBorder:
+                                                              OutlineInputBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              9,
+                                                            ),
+                                                            borderSide:
+                                                                const BorderSide(
+                                                              color: AppConstants
+                                                                  .posGreen,
+                                                              width: 1.5,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    _buildStepperIconButton(
+                                                      key: const ValueKey(
+                                                        'pending_train_interval_inc',
+                                                      ),
+                                                      icon: Icons.add_rounded,
+                                                      onTap: currentCustomMins <
+                                                              SettingsService
+                                                                  .maxCustomPendingEmergencyTrainMinutes
+                                                          ? () =>
+                                                              updateCustomMinutes(
+                                                                currentCustomMins +
+                                                                    1,
+                                                              )
+                                                          : null,
+                                                    ),
+                                                  ],
+                                                ),
+                                                Text(
+                                                  'Range: 1–60 minutes',
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: const Color(
+                                                      0xFF64748B,
+                                                    ),
+                                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFFDE68A),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.info_outline_rounded,
+                                        size: 15,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Background API refresh runs every 5 minutes while enabled.',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF92400E),
+                                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+      footer: _isLoadingPendingTrain
+          ? null
+          : _cardFooter(
+              isDirty: _isPendingTrainDirty,
+              isSaving: _isSavingPendingTrain,
+              onSave: _savePendingTrainSettings,
+              feedback: _pendingTrainFeedback,
+              label: 'Save Train Settings',
             ),
     );
   }

@@ -21,6 +21,7 @@ import '../widgets/cash_float/drawer_status_pill.dart';
 import '../widgets/cash_float/register_closed_dialog.dart';
 import '../widgets/offline_mode_dialog.dart';
 import '../widgets/offline_module_restricted_card.dart';
+import '../widgets/pending_emergency_train_bar.dart';
 import '../widgets/pending_print_jobs_banner.dart';
 import '../widgets/sidebar_widget.dart';
 import '../widgets/today_report_notification_banner.dart';
@@ -402,6 +403,9 @@ class _MainScreenState extends State<MainScreen> {
                 activeSection: _selectedSection,
                 onSectionSelected: _selectSection,
                 onSwitchedToOffline: _handleSwitchedToOffline,
+              ),
+              PendingEmergencyTrainBar(
+                onNavigateSection: _selectSection,
               ),
               Expanded(
                 child: Row(
